@@ -344,10 +344,27 @@ button {
   border-radius: 5px;
 }
 
-.grid-controls-box {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed #cbd5e1;
+.grid-controls-box .form-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.grid-controls-box .form-group {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  margin-bottom: 0 !important;
+}
+
+.grid-controls-box .small-label {
+  display: flex;
+  align-items: flex-end;
+  min-height: 32px;
+  line-height: 1.25;
+  margin-bottom: 4px;
 }
 
 /* প্রিন্ট এরিয়া (স্ক্রিনে লুকানো, প্রিন্টে দৃশ্যমান) */
