@@ -272,16 +272,29 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   window.editProduct = (id) => {
-    const p = products.find((item) => item.id === id);
+    const p = products.find((item) => String(item.id) === String(id));
     if (!p) return;
 
+    const buyVal = p.buyPrice ?? p.buy_price ?? 0;
+    const sellVal = p.sellPrice ?? p.sell_price ?? 0;
+    const stockVal = p.stock ?? p.current_stock ?? 0;
+
     if (productIdInput) productIdInput.value = p.id;
-    if (productNameInput) productNameInput.value = p.name;
-    if (productSkuInput) productSkuInput.value = p.sku;
+    if (productNameInput) productNameInput.value = p.name || '';
+    if (productSkuInput) productSkuInput.value = p.sku || '';
     if (productBrandInput) productBrandInput.value = p.brand || 'Kaya';
-    if (productBuyPriceInput) productBuyPriceInput.value = p.buyPrice ?? 0;
-    if (productSellPriceInput) productSellPriceInput.value = p.sellPrice ?? 0;
-    if (productStockInput) productStockInput.value = p.stock ?? 0;
+
+    if (productBuyPriceInput) productBuyPriceInput.value = buyVal;
+    if (productSellPriceInput) productSellPriceInput.value = sellVal;
+    if (productStockInput) productStockInput.value = stockVal;
+
+    // Fallback: DOM element ID দিয়েও সরাসরি ভ্যালু সেট করা
+    const buyEl = document.getElementById('product-buy-price');
+    const sellEl = document.getElementById('product-sell-price');
+    const stockEl = document.getElementById('product-stock');
+    if (buyEl) buyEl.value = buyVal;
+    if (sellEl) sellEl.value = sellVal;
+    if (stockEl) stockEl.value = stockVal;
 
     if (formTitle) formTitle.textContent = 'পণ্য এডিট করুন';
     if (saveProductBtn) saveProductBtn.textContent = 'আপডেট সেভ করুন';
