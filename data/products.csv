@@ -1,0 +1,433 @@
+TownStore POS — Direct CSV Export Sheet (File -> Save As -> CSV UTF-8),,,,,
+,,,,,
+sku,name,brand,buy_price,sell_price,stock
+KY-1001,A2 Milk ( Ç4] 1L,Kaya,0.,110.,13.
+KY-1002,ABF Broiler 1Kg,Kaya,340.,400.,71.37
+KY-1003,Afghani Dried Fig 100gm,Kaya,0.,250.,17.
+KY-1004,Ajwa Dates 1Kg,Kaya,0.,1500.,12.
+KY-1005,Ajwa Dates 3Kg,Kaya,0.,4200.,0.
+KY-1006,Ajwa Dates 500gm,Kaya,0.,780.,24.
+KY-1007,Ajwain ( 50gm,Kaya,0.,40.,31.
+KY-1008,Akher Beej Gur W 500gm,Kaya,0.,280.,12.
+KY-1009,Akher Gur Handi 1.5kg,Kaya,0.,450.,0.
+KY-1010,Akher Guti Dana Gur 1kg,Kaya,0.,320.,10.
+KY-1011,Akher Guti Dana Gur 500gm,Kaya,0.,160.,20.
+KY-1012,Akher Jhola Gur 1kg,Kaya,0.,300.,74.
+KY-1013,Akher Liquid Gur (HomemadeJ 500gm,Kaya,0.,250.,0.
+KY-1014,Akher Patali Gur 1kg,Kaya,0.,300.,104.
+KY-1015,Akher Powder Gur 1kg,Kaya,0.,350.,5.
+KY-1016,Akher Powder Gur 5O0gm,Kaya,0.,180.,187.
+KY-1017,Alkushi Powder 100gm,Kaya,0.,300.,1.
+KY-1018,Almond 250gm,Kaya,0.,380.,0.
+KY-1019,Almond 250gm (RoastedJ,Kaya,0.,410.,52.
+KY-1020,Alubukhara 25Ogm,Kaya,0.,190.,8.
+KY-1021,Alubukhara Pickle 460gm,Kaya,0.,490.,0.
+KY-1022,Amloki Powder 100gm,Kaya,0.,110.,12.
+KY-1023,Amropali Mango 1kg,Kaya,0.,180.,0.
+KY-1024,Antibiotic Free Egg 1Dz,Kaya,0.,195.,17.
+KY-1025,Apple Cider Vinegar with Mother 500mI (Homemade),Kaya,0.,580.,10.
+KY-1026,Apple Cider Vinegar with Mother 940mI (HomemadeJ,Kaya,0.,990.,2.
+KY-1027,Arhar Dal 500gm,Kaya,0.,140.,12.
+KY-1028,Arjun Powder 1O0gm,Kaya,0.,90.,12.
+KY-1029,Ashwagandha Powder 100gm,Kaya,0.,200.,12.
+KY-1030,Atap Rice Flour 1Kg,Kaya,0.,140.,18.
+KY-1031,Bamboo Chalni - Large,Kaya,0.,350.,32.
+KY-1032,Bamboo 3huri - Small,Kaya,0.,150.,32.
+KY-1033,Bamboo Kula — Large,Kaya,0.,210.,32.
+KY-1034,Bamboo Wastebin,Kaya,0.,450.,0.
+KY-1035,Banglamoti Rice 1Kg,Kaya,0.,120.,123.
+KY-1036,Bari-4 Mango 1kg,Kaya,0.,150.,0.
+KY-1037,Barley f1our &lÉf] 5O0gm,Kaya,0.,100.,5.
+KY-1038,Basil seeds ( 100gm,Kaya,0.,50.,22.
+KY-1039,Bee Pollen 25gm,Kaya,0.,250.,0.
+KY-1040,Beef ( 1kg,Kaya,0.,810.,12.
+KY-1041,Beef Pickle 250gm,Kaya,0.,450.,5.
+KY-1042,Bitroot 1kg,Kaya,0.,200.,0.
+KY-1043,Bitroot Powder (Deshi) 100gm,Kaya,0.,300.,48.
+KY-1044,Bitroot Powder 100gm,Kaya,0.,250.,48.
+KY-1045,Black Cardamom 4 50gm,Kaya,0.,220.,0.
+KY-1046,Black Pepper C 50gm,Kaya,0.,100.,38.
+KY-1047,Black Pepper Powder 50gm,Kaya,0.,120.,31.
+KY-1048,Black Raisins 120gm,Kaya,0.,120.,72.
+KY-1049,Black Rice 1Kg,Kaya,0.,250.,5.
+KY-1050,Black Rice 500gm,Kaya,0.,125.,12.
+KY-1051,Black Salt W4’î} 100gm,Kaya,0.,30.,0.
+KY-1052,Black Sesame ( F°fD T 100gm,Kaya,0.,80.,10.
+KY-1053,Black Tea (GBOP) 200gm,Kaya,0.,150.,2.
+KY-1054,Black Tea (GBOP) 400gm,Kaya,0.,290.,41.
+KY-1055,Blackseed ÛÎ I@î4f] 100gm,Kaya,0.,80.,251.
+KY-1056,Blackseed Powder 100gm,Kaya,0.,100.,72.
+KY-1057,Blackseed Honey 250gm,Kaya,0.,400.,44.
+KY-1058,Blackseed Honey 500gm,Kaya,0.,780.,0.
+KY-1059,Blackseed Oil 100mI,Kaya,0.,250.,102.
+KY-1060,Bombai Chilli Pickle 400gm,Kaya,0.,490.,18.
+KY-1061,Boot (LflÏÑ 1kg,Kaya,0.,150.,20.
+KY-1062,Boot (? 'Ï GUI f] 500gm,Kaya,0.,75.,5.
+KY-1063,Booter Dal (Deshi) 1Kg,Kaya,0.,160.,5.
+KY-1064,Booter Dal (Deshi) 500gm,Kaya,0.,80.,40.
+KY-1065,Boroi Honey 250gm,Kaya,0.,300.,144.25
+KY-1066,Boroi Honey 500gm,Kaya,0.,580.,72.
+KY-1067,Brain Game 3igsaw Puzzle 24 pieces,Kaya,0.,100.,0.
+KY-1068,Brain Game Wooden 3igsaw Puzzle 60pcs,Kaya,0.,300.,0.
+KY-1069,Brain Game Wooden 3igsaw Puzzle 9Pcs,Kaya,0.,85.,0.
+KY-1070,Brown Flattenned Rice Û ïd 250gm,Kaya,0.,35.,158.
+KY-1071,Brown Flattenned Rice ( fd ÏÈ?iTl 500gm,Kaya,0.,70.,112.
+KY-1072,Brown Puffed Rice f?°°Id 500gm,Kaya,0.,90.,28.
+KY-1073,Brown Suger 1kg,Kaya,0.,180.,192.
+KY-1074,Brown Suger 500gm,Kaya,0.,90.,100.
+KY-1075,Brown Wheat f1our 1Kg,Kaya,0.,90.,474.
+KY-1076,Brown Wheat flour 2Kg,Kaya,0.,180.,0.
+KY-1077,Buffalo 1kg,Kaya,0.,820.,0.
+KY-1078,Butter (DeshiJ 250gm,Kaya,0.,350.,1.
+KY-1079,Butter (Deshi] 5O0gm,Kaya,0.,680.,2.
+KY-1080,Butter (Imported) 250gm,Kaya,0.,250.,52.
+KY-1081,Calendar PineappIe-L 1Pc,Kaya,0.,90.,0.
+KY-1082,Cardamom 50gm,Kaya,0.,380.,40.
+KY-1083,Cashew Nut 250gm,Kaya,0.,500.,5.
+KY-1084,Cashew Nut 250gm (RoastedJ,Kaya,0.,540.,72.
+KY-1085,Castor Oil (Deshi) 100ml,Kaya,0.,160.,8.
+KY-1086,Ceylon Cinnamon 100gm,Kaya,0.,180.,18.
+KY-1087,Ceylon Cinnamon 50gm,Kaya,0.,100.,30.
+KY-1088,Chamara Rice (Half Fiber) 1Kg,Kaya,0.,80.,150.
+KY-1089,Chamara Rice (Half Fiber) 25Kg,Kaya,0.,850.,0.
+KY-1090,Champa Banana 1Pc,Kaya,0.,7.5,200.
+KY-1091,Chia Seed 100gm,Kaya,0.,80.,1.
+KY-1092,Chia Seed 250gm,Kaya,0.,180.,140.
+KY-1093,Chia Seed 500gm,Kaya,0.,350.,88.
+KY-1094,Chickpeas 6@ 1Kg,Kaya,0.,200.,0.
+KY-1095,Chilli Powder 100gm,Kaya,0.,90.,32.
+KY-1096,Chilli Powder 200gm,Kaya,0.,170.,7.
+KY-1097,Chingri Balachao 100gm,Kaya,0.,200.,73.
+KY-1098,Chingri Balachao 200gm,Kaya,0.,380.,0.
+KY-1099,Chinigura Aromatic Rice 1kg,Kaya,0.,160.,559.
+KY-1100,Chirota Powder 100gm,Kaya,0.,400.,0.
+KY-1101,Chora Baila Fish 1kg,Kaya,0.,480.,0.
+KY-1102,Chuijhal,Kaya,0.,140.,32.
+KY-1103,Chuijhal Muri Masla 200gm,Kaya,0.,250.,15.
+KY-1104,Chuijhal Muri Masla 400gm,Kaya,0.,480.,8.
+KY-1105,Cinnamon Powder 6\Sf} 50gm,Kaya,0.,120.,0.
+KY-1106,Classical Bason,Kaya,0.,90.,32.
+KY-1107,Clay Half Plate/Snacks Plate,Kaya,0.,150.,0.
+KY-1108,Clay Water Glass,Kaya,0.,100.,12.
+KY-1109,Clay Water 3ug (Premium),Kaya,0.,450.,0.
+KY-1110,Clay Water 3ug (Standards,Kaya,0.,380.,0.
+KY-1111,Clay Water Pot and Dispenser 8L,Kaya,0.,1850.,0.
+KY-1112,Clove 50gm,Kaya,0.,130.,29.
+KY-1113,Coconut Oil (Cold Pressed) 100mI,Kaya,0.,190.,47.
+KY-1114,Coconut Oil (Cold Pressed) 250mI,Kaya,0.,450.,346.
+KY-1115,Coconut Oil (Cold Pressed) 500mI,Kaya,0.,880.,532.
+KY-1116,Coconut Oil 100mI,Kaya,0.,160.,20.
+KY-1117,Coconut Oil 250ml,Kaya,0.,400.,1.
+KY-1118,Coconut Oil 500mI,Kaya,0.,780.,5.
+KY-1119,Coffee/Water Mug,Kaya,0.,110.,20.
+KY-1120,Coriander Powder (tfÉfóf 100gm,Kaya,0.,60.,193.
+KY-1121,Coriander Powder,Kaya,0.,110.,35.
+KY-1122,Cumin 100gm,Kaya,0.,120.,22.
+KY-1123,Cumin Powder @ 100gm,Kaya,0.,150.,0.
+KY-1124,Cumin Powder Ó 20Ogm,Kaya,0.,290.,0.
+KY-1125,Cup Doi,Kaya,0.,40.,179.
+KY-1126,Curry Bowl (Large),Kaya,0.,180.,0.
+KY-1127,Curry Bowl (Medium) (y,Kaya,0.,150.,0.
+KY-1128,Curry Bowl (Small),Kaya,0.,120.,0.
+KY-1129,Curry Bowl (Tiny),Kaya,0.,90.,8.
+KY-1130,Curry Bowl (XL),Kaya,0.,210.,48.
+KY-1131,Deshi Chicken 1kg,Kaya,0.,850.,12.02
+KY-1132,Deshi Duck ( 1Kg (y,Kaya,0.,800.,19.28
+KY-1133,Deshi Onion 1Kg,Kaya,0.,80.,13.
+KY-1134,Deshi Potato 1Kg,Kaya,0.,50.,15.
+KY-1135,Deshi Rolled Oats 300gm,Kaya,0.,220.,32.
+KY-1136,Design Serving Dish (Large),Kaya,0.,250.,32.
+KY-1137,Design Serving Dish (Medium),Kaya,0.,200.,32.
+KY-1138,Dinner Full Plate (Bogi],Kaya,0.,180.,0.
+KY-1139,Dinner Full Plate (ChinaJ,Kaya,0.,180.,0.
+KY-1140,Dragon Fruits 1kg,Kaya,0.,280.,0.
+KY-1141,Drinking Yogurt 250mI,Kaya,0.,50.,54.
+KY-1142,Extra Virgin Olive Oil 100ml,Kaya,0.,290.,0.
+KY-1143,Extra Virgin Olive {\9 É ] Oil 250mI,Kaya,0.,700.,12.
+KY-1144,Extra Virgin Olive Oil 500mI,Kaya,0.,1.38,0.
+KY-1145,Fency Bowl,Kaya,0.,160.,32.
+KY-1146,Fennel ( 100gm,Kaya,0.,50.,52.
+KY-1147,Finger Millet Flour fl 500g,Kaya,0.,150.,8.
+KY-1148,Firni Bowl,Kaya,0.,120.,40.
+KY-1149,Flaxseed 100gm,Kaya,0.,80.,28.
+KY-1150,Flaxseed Oil 100ml,Kaya,0.,140.,8.
+KY-1151,Floral Bason (j,Kaya,0.,120.,0.
+KY-1152,Flower Vase (Large),Kaya,0.,480.,0.
+KY-1153,Foxtail Millet 1kg,Kaya,0.,250.,19.
+KY-1154,Foxtail millet 500gm,Kaya,0.,130.,24.
+KY-1155,Ganjia Rice (Hall Fiber) 1Kg,Kaya,0.,95.,50.
+KY-1156,Ganjia Rice (Hall Fiber) 25Kg (j,Kaya,0.,2.35,0.
+KY-1157,Garlic Honey 500gm,Kaya,0.,780.,0.
+KY-1158,Gawa ghee 200gm,Kaya,0.,320.,155.
+KY-1159,Gawa ghee 450gm,Kaya,0.,700.,76.
+KY-1160,Ginger Powder '0 100gm,Kaya,0.,200.,0.
+KY-1161,Golden Raisins 100gm,Kaya,0.,130.,108.
+KY-1162,Golden Raisins 250gm (j,Kaya,0.,320.,48.
+KY-1163,Gouromoti Mango 1Kg,Kaya,0.,180.,32.
+KY-1164,Gram Flour }É5d 25Ogm,Kaya,0.,50.,38.
+KY-1165,Gram Flour 500gm,Kaya,0.,100.,3.
+KY-1166,Green Moong Dal QX 500gm,Kaya,0.,120.,5.
+KY-1167,Green Mustard Oil (Cold Pressed) 0.25L (j,Kaya,0.,90.,120.
+KY-1168,Green Mustard Oil (Cold Pressed) O.5OL,Kaya,0.,170.,5.
+KY-1169,Green Mustard Oil (Cold PressedJ 1L,Kaya,0.,320.,59.
+KY-1170,Green Mustard Oil (Cold PressedJ 2L,Kaya,0.,620.,59.
+KY-1171,Green Mustard Oil (Cold PressedJ 5L,Kaya,0.,1500.,120.
+KY-1172,Green Tea 100gm,Kaya,0.,200.,0.
+KY-1173,Grihostho t I ustard Oil (Cold Pressed) 1L,Kaya,0.,280.,4.
+KY-1174,Grihostho Mustard Oil (Cold Pressed) 2L,Kaya,0.,550.,0.
+KY-1175,Grihostho Mustard Oil (Cold Pressed) 5L,Kaya,0.,1350.,4.
+KY-1176,Handloom Shotoronji 3’/5',Kaya,0.,1.85,0.
+KY-1177,Handmade Suger 500gm,Kaya,0.,150.,32.
+KY-1178,Healthy Life Gastromer 100gm,Kaya,0.,250.,0.
+KY-1179,Hilsha Fish,Kaya,0.,950.,0.
+KY-1180,Himalayan Pink Salt 250gm,Kaya,0.,120.,41.
+KY-1181,Homemade Chilli Olive Pickle 410gm,Kaya,0.,400.,20.
+KY-1182,Homemade Garlic Pickle 215gm,Kaya,0.,270.,32.
+KY-1183,Homemade Garlic Pickle 415gm,Kaya,0.,490.,0.
+KY-1184,Homemade 3olpai Pickle 425gm,Kaya,0.,420.,0.
+KY-1185,Homemade 3olpai Sweet Pickle 410gm,Kaya,0.,390.,48.
+KY-1186,Honey Nuts 450gm,Kaya,0.,980.,0.
+KY-1187,Ikabena Neem Soap 90gm,Kaya,0.,250.,0.
+KY-1188,Ikebana Charcoal Soap 90gm,Kaya,0.,300.,0.
+KY-1189,Ikebana Herbs Blend Soap 90gm,Kaya,0.,300.,0.
+KY-1190,Ikebana Orange Mist Spray 100mI,Kaya,0.,150.,0.
+KY-1191,Ikebana Rose Mist Spray 100mI,Kaya,0.,150.,0.
+KY-1192,Ikebana Saffron Soap 90gm,Kaya,0.,550.,0.
+KY-1193,Ikebana Saffron-Goatmilk Soap 90gm,Kaya,0.,350.,0.
+KY-1194,Insaf Mustard Oil (Cold PressedJ 1L,Kaya,0.,280.,0.
+KY-1195,Insaf Mustard Oil (Cold Pressed] 2L,Kaya,0.,550.,3.
+KY-1196,Insaf Mustard Oil (Cold PressedJ 5L,Kaya,0.,1400.,8.
+KY-1197,Isabgol Bhusi (Psyllium Husk) 100gm,Kaya,0.,190.,27.
+KY-1198,Isabgol Bhusi (Psyllium Husk) 50gm,Kaya,0.,100.,0.
+KY-1199,Isabgol Seed 100gm,Kaya,0.,90.,0.
+KY-1200,3olpai Spicy BaII Pickle 350gm,Kaya,0.,320.,28.
+KY-1201,3osti Modhu Powder 100gm,Kaya,0.,110.,0.
+KY-1202,Kalojira Aromatic Rice 1kg,Kaya,0.,170.,50.
+KY-1203,Kalomegh Powder 6 100 gm,Kaya,0.,100.,0.
+KY-1204,Kashmiri Raisins 100gm,Kaya,0.,120.,84.
+KY-1205,Kashmiri Raisins 250gm,Kaya,0.,280.,8.
+KY-1206,Kasundi 200gm,Kaya,0.,120.,0.
+KY-1207,Kasundi 400gm,Kaya,0.,230.,1.
+KY-1208,Katari Nazir Rice 1Kg,Kaya,0.,95.,24.
+KY-1209,Katari Nazir Rice 25Kg,Kaya,0.,2300.,12.
+KY-1210,Katila Gum 100gm,Kaya,0.,120.,0.
+KY-1211,Khejurer Beej Gur 1Kg,Kaya,0.,800.,15.
+KY-1212,Khejurer Beej Gur 500gm,Kaya,0.,400.,0.
+KY-1213,Khejurer Danadar Gur (3essore] 1Kg,Kaya,0.,550.,8.
+KY-1214,Khejurer Danadar Gur (3essore] 500gm,Kaya,0.,290.,0.
+KY-1215,Khejurer Danadar Gur (Rajshahi) 1Kg,Kaya,0.,480.,0.
+KY-1216,Khejurer Liquid Gur 1Kg,Kaya,0.,480.,25.
+KY-1217,Khejurer Liquid Gur 500gm,Kaya,0.,250.,0.
+KY-1218,Khejurer Patali Gur (ChuadangaJ 1Kg,Kaya,0.,580.,15.
+KY-1219,Khejurer Patali Gur (3essoreJ 1Kg,Kaya,0.,650.,0.
+KY-1220,Khejurer Patali Gur (jhenaidahJ 1Kg,Kaya,0.,650.,0.
+KY-1221,Khejurer Patali Gur (Rajshahi) 1Kg,Kaya,0.,480.,0.
+KY-1222,khesari dal 1Kg,Kaya,0.,170.,5.
+KY-1223,khesari dal 500gm,Kaya,0.,85.,72.
+KY-1224,Khoi 250gm,Kaya,0.,60.,200.
+KY-1225,Kumro Bori 250gm,Kaya,0.,190.,20.
+KY-1226,Lacerta Shemai (Butter+GheeJ 200gm,Kaya,0.,280.,202.
+KY-1227,Laccha Shemai (Peanut Oil) 200gm,Kaya,0.,140.,227.
+KY-1228,Lacerta Shemai (Regular) 200gm,Kaya,0.,90.,18.
+KY-1229,Laccha Shemai (Regular) 400gm,Kaya,0.,160.,25.
+KY-1230,Lamb,Kaya,0.,1200.,0.
+KY-1231,Learn Arabic Activity Flash Cards,Kaya,0.,350.,0.
+KY-1232,Learn Bangla Activity Flash Cards,Kaya,0.,350.,0.
+KY-1233,Learn English Activity Flash Cards,Kaya,0.,350.,0.
+KY-1234,Lichu Honey 250gm,Kaya,0.,250.,0.
+KY-1235,Lichu Honey 500gm,Kaya,0.,480.,0.
+KY-1236,Loitta Shutki 250gm,Kaya,0.,490.,12.
+KY-1237,Lokkhidigha Rice (Half FiberJ 1Kg,Kaya,0.,80.,0.
+KY-1238,Lokkhidigha Rice (Half Fiber] 25Kg,Kaya,0.,1.95,0.
+KY-1239,Long Pepper °f 50gm,Kaya,0.,120.,0.
+KY-1240,Mabroom Dates 1Kg,Kaya,0.,1100.,12.
+KY-1241,Mabroom Dates 3Kg,Kaya,0.,3.1,0.
+KY-1242,Mabroom Dates 500gm,Kaya,0.,580.,24.
+KY-1243,Nace 25gm,Kaya,0.,120.,19.
+KY-1244,Maryam Dates 1Kg,Kaya,0.,1300.,15.
+KY-1245,Maryam Dates 500gm,Kaya,0.,680.,30.
+KY-1246,Maryam Dates 5Kg,Kaya,0.,6100.,0.
+KY-1247,Mashkalai Dal 500gm,Kaya,0.,120.,532.
+KY-1248,Mashkalai Dal Powder 5O0gm,Kaya,0.,150.,530.
+KY-1249,Medjool Dates 1Kg,Kaya,0.,1700.,5.
+KY-1250,Medjool Dates 500gm,Kaya,0.,880.,20.
+KY-1251,Mehedi Powder 100gm,Kaya,0.,120.,52.
+KY-1252,Nelon Seeds l00gm,Kaya,0.,150.,2.
+KY-1253,Methi 100gm,Kaya,0.,60.,112.
+KY-1254,Nethi Mix Powder 250gm,Kaya,0.,450.,8.
+KY-1255,Methi Powder 100gm,Kaya,0.,80.,90.
+KY-1256,Milk 500mI,Kaya,0.,50.,28.
+KY-1257,Mixed Balachao 100gm,Kaya,0.,220.,18.
+KY-1258,Mixed Balachao 200gm,Kaya,0.,420.,0.
+KY-1259,Nixed Dal 500gm,Kaya,0.,100.,22.
+KY-1260,Mixed Nuts and Dry Fruits 250gm,Kaya,0.,250.,0.
+KY-1261,Moong Dal @X 500gm,Kaya,0.,100.,173.
+KY-1262,Moringa Powder 100gm,Kaya,0.,120.,58.
+KY-1263,Moringa Powder 200gm,Kaya,0.,230.,3.
+KY-1264,Moshur Dal 1kg,Kaya,0.,180.,71.
+KY-1265,Moshur Dal 500gm,Kaya,0.,90.,145.
+KY-1266,Motka Doi 1Pc,Kaya,0.,60.,50.
+KY-1267,mozzarella cheese 250gm,Kaya,0.,250.,0.
+KY-1268,Multani Mud Powder 100gm,Kaya,0.,120.,12.
+KY-1269,Multigrain Flour 1Kg,Kaya,0.,200.,5.
+KY-1270,Mustard Flower Honey 250gm,Kaya,0.,200.,143.
+KY-1271,Mustard Flower Honey 500gm,Kaya,0.,380.,0.
+KY-1272,Naga Hot Pickle 400gm,Kaya,0.,490.,18.
+KY-1273,Nakfojli Mango 1kg,Kaya,0.,120.,18.
+KY-1274,Natural Honey (khudi maasi) 250gm,Kaya,0.,550.,84.
+KY-1275,Natural Honey (khudi maasi] 500gm,Kaya,0.,1.08,32.
+KY-1276,Natural Lufa ( 1Pc,Kaya,0.,50.,0.
+KY-1277,Neem Oil 100mI,Kaya,0.,150.,10.
+KY-1278,Neem Powder 100gm,Kaya,0.,120.,0.
+KY-1279,Nokshi Haari Doi (800-900gmJ,Kaya,0.,320.,0.
+KY-1280,Nutmeg 50gm,Kaya,0.,80.,0.
+KY-1281,Paddle Loom Shotoronji S'/5',Kaya,0.,250.,0.
+KY-1282,Pakhi Fish 800gm,Kaya,0.,550.,0.
+KY-1283,Panch Phoron,Kaya,0.,60.,51.
+KY-1284,Panchamukhi Kachu,Kaya,0.,120.,20.
+KY-1285,Pancho Vut 1O0gm,Kaya,0.,200.,0.
+KY-1286,Para Swandesh (Chocolate Pack) 1Kg,Kaya,0.,950.,8.
+KY-1287,Para Swandesh (Chocolate Pack) 200gm,Kaya,0.,200.,10.
+KY-1288,Para Swandesh 1Kg,Kaya,0.,850.,8.
+KY-1289,Para Swandesh 1Pc,Kaya,0.,30.,0.
+KY-1290,Para Swandesh 250gm,Kaya,0.,220.,12.
+KY-1291,Peanut ( 4Fîf4] 500gm,Kaya,0.,160.,70.
+KY-1292,Peanut 250gm (RoastedJ,Kaya,0.,130.,15.
+KY-1293,Peanut Butter 250gm,Kaya,0.,270.,0.
+KY-1294,Peanut Butter 500gm,Kaya,0.,530.,0.
+KY-1295,Peanut Oil 10OmI (Glass Pack),Kaya,0.,100.,0.
+KY-1296,Pesta Badam 125gm,Kaya,0.,410.,0.
+KY-1297,Pestacio 200gm (RoastedJ,Kaya,0.,550.,0.
+KY-1298,Phillipine Black Sugercane 'T ÆÇ,Kaya,0.,30.,40.
+KY-1299,Posto Dana (Poppy Seed) 50gm,Kaya,0.,180.,9.
+KY-1300,Premium Seeds and Nuts 250gm,Kaya,0.,350.,40.
+KY-1301,Puffed Rice 500gm,Kaya,0.,90.,0.
+KY-1302,Pumpkin Seed 15Ogm,Kaya,0.,150.,102.
+KY-1303,Quinoa 250gm,Kaya,0.,180.,20.
+KY-1304,Quinoa 500gm,Kaya,0.,350.,10.
+KY-1305,Raaj Hash 1Kg,Kaya,0.,950.,0.
+KY-1306,Raw Turmeric Powder 75gm,Kaya,0.,190.,0.
+KY-1307,Red Mustard Seed 250gm,Kaya,0.,60.,0.
+KY-1308,Rice Bowl (Large),Kaya,0.,250.,0.
+KY-1309,Rice Bowl (NlediumJ,Kaya,0.,200.,0.
+KY-1310,Ritha Powder Õ 100gm,Kaya,0.,200.,0.
+KY-1311,Roasted Barley Flour [9L4ó 250gm,Kaya,0.,100.,107.
+KY-1312,Roasted Barley Flour T? ït 500gm,Kaya,0.,190.,12.
+KY-1313,Roasted Mixed Flour,Kaya,0.,190.,0.
+KY-1314,Roasted Mixed Flour 500gm,Kaya,0.,360.,0.
+KY-1315,Rosella Tea 25gm,Kaya,0.,300.,0.
+KY-1316,Rosemary 50gm,Kaya,0.,200.,20.
+KY-1317,Sabri Banana 1Pc,Kaya,0.,12.,200.
+KY-1318,Sabudana (Sago) 500gm,Kaya,0.,150.,93.
+KY-1319,Safawi Dates 1Kg (j,Kaya,0.,1000.,12.
+KY-1320,Safawi Dates 3Kg,Kaya,0.,2.75,0.
+KY-1321,Safawi Dates 500gm,Kaya,0.,530.,24.
+KY-1322,Sakura Palm 200gm,Kaya,0.,250.,8.
+KY-1323,Salt Bowl with Spoon,Kaya,0.,150.,0.
+KY-1324,Sandal Wood Powder DÎf ï 50gm,Kaya,0.,110.,20.
+KY-1325,Serving Bowl (Large),Kaya,0.,350.,32.
+KY-1326,Serving Bowl (Medium),Kaya,0.,300.,10.
+KY-1327,Serving Bowl (Small),Kaya,0.,250.,0.
+KY-1328,Sesame Oil 100mI,Kaya,0.,120.,52.
+KY-1329,Shahi dana 100gm,Kaya,0.,80.,10.
+KY-1330,Shahi Garam Masala 100gm,Kaya,0.,290.,0.
+KY-1331,Shahi Garam Masala 50gm,Kaya,0.,150.,72.
+KY-1332,Shahi 3ira 50gm,Kaya,0.,120.,20.
+KY-1333,Shanki Plate (Large) (j,Kaya,0.,180.,0.
+KY-1334,Shanki Plate (Medium),Kaya,0.,150.,0.
+KY-1335,Shanki Plate (Small),Kaya,0.,120.,0.
+KY-1336,Sharbat Seed Mix 150gm,Kaya,0.,190.,58.
+KY-1337,Sheetal Paati 5'xó',Kaya,0.,1.95,0.
+KY-1338,Sheetal Paati 6'x7',Kaya,0.,2350.,0.
+KY-1339,Shikakai Powder Ü 100gm,Kaya,0.,100.,0.
+KY-1340,Shimul Powder 100gm,Kaya,0.,95.,4.
+KY-1341,Shotomul Powder 100gm,Kaya,0.,175.,4.
+KY-1342,Sinan Sukhda Churna 100gm,Kaya,0.,350.,0.
+KY-1343,Sinan Sukhda Churna 50gm,Kaya,0.,200.,0.
+KY-1344,Smashed 3olpai Pickle 450gm,Kaya,0.,460.,0.
+KY-1345,Sona Pata Powder 100gm,Kaya,0.,100.,12.
+KY-1346,Sora/Haari Doi (500-600gmJ,Kaya,0.,280.,11.
+KY-1347,Soup Bowl,Kaya,0.,120.,48.
+KY-1348,Sour & Sweet Mango Bar 250gm,Kaya,0.,120.,0.
+KY-1349,Sour & Sweet Mango Bar 500gm,Kaya,0.,220.,12.
+KY-1350,Spicy Mango Bar 250gm,Kaya,0.,150.,80.
+KY-1351,Spicy Mango Bar 500gm,Kaya,0.,290.,44.
+KY-1352,Star Anise 50pm,Kaya,0.,120.,0.
+KY-1353,Stevia Powder 50gm,Kaya,0.,190.,0.
+TS-1354,Story Book-ToonToon (BanglaJ Level 1,None,0.,900.,0.
+KY-1355,Suji 250gm,Kaya,0.,30.,0.
+KY-1356,Sukkari Mufattal Dates 1Kg,Kaya,0.,900.,11.75
+KY-1357,Sukkari Mufattal Dates 3Kg,Kaya,0.,2500.,0.
+KY-1358,Sukkaru Mufattal Dates 500gm,Kaya,0.,480.,24.
+KY-1359,Sundarban Khalisha Natural Honey 250gm,Kaya,0.,550.,140.
+KY-1360,Sundarban Khalisha Natural Honey 500gm,Kaya,0.,1.08,40.
+KY-1361,Sunflower Oil 500mI,Kaya,0.,180.,0.
+KY-1362,Sunflower Seeds 100gm,Kaya,0.,100.,0.
+KY-1363,Suri Fish 1kg,Kaya,0.,720.,0.
+KY-1364,Sweet Butter 250gm,Kaya,0.,300.,22.
+KY-1365,Sweet I ?ango Bar 250gm,Kaya,0.,150.,12.
+KY-1366,Taal Gur ( ?I•lhIg €W) 1Kg,Kaya,0.,480.,10.
+KY-1367,[????? ??? ????? #367],Kaya,0.,480.,10.
+KY-1368,Taal Gur 500gm,Kaya,0.,230.,12.
+KY-1369,Talmakhana 100gm,Kaya,0.,100.,0.
+KY-1370,Talmisri 250gm,Kaya,0.,100.,108.
+KY-1371,Talmisri 500gm,Kaya,0.,190.,8.
+KY-1372,Tamarind ( Pickle 450gm,Kaya,0.,420.,12.
+KY-1373,Tamarind ( 250gm,Kaya,0.,90.,0.
+KY-1374,Tamarind,Kaya,0.,180.,50.
+KY-1375,Taposhi Fish 800gm,Kaya,0.,420.,0.
+KY-1376,Tea Cup & Saucer,Kaya,0.,120.,3.
+KY-1377,Tooth Powder 40gm,Kaya,0.,90.,98.
+KY-1378,Trifola Powder l00gm,Kaya,0.,120.,0.
+KY-1379,Tulshi Biz 100gm,Kaya,0.,180.,0.
+KY-1380,Tulshi Powder 100gm,Kaya,0.,100.,4.
+KY-1381,Turmeric Powder W\?Î] 100gm,Kaya,0.,90.,0.
+KY-1382,Turmeric Powder W 200gm,Kaya,0.,170.,58.
+KY-1383,Walnut (ØÏ 100gm,Kaya,0.,180.,72.
+KY-1384,Wheat Straw Snacks Plate,Kaya,0.,220.,48.
+KY-1385,White Pepper T CQ 50gm,Kaya,0.,120.,20.
+KY-1386,White Pepper Powder 50gm,Kaya,0.,140.,20.
+KY-1387,White Sesame Tf T 140gm,Kaya,0.,100.,78.
+KY-1388,Zero Allergy 1 x 60 piece,Kaya,0.,1050.,0.
+TS-1389,[????? ??? ????? #389],None,0.,540.,0.
+TS-1390,[????? ??? ????? #390],None,0.,240.,0.
+TS-1391,[????? ??? ????? #391],None,0.,300.,0.
+TS-1392,[????? ??? ????? #392],None,0.,410.,0.
+TS-1393,[????? ??? ????? #393],None,0.,170.,0.
+TS-1394,[????? ??? ????? #394],None,0.,620.,0.
+TS-1395,[????? ??? ????? #395],None,0.,150.,0.
+TS-1396,[????? ??? ????? #396],None,0.,90.,0.
+TS-1397,[????? ??? ????? #397],None,0.,85.,0.
+TS-1398,[????? ??? ????? #398],None,0.,30.,0.
+TS-1399,[????? ??? ????? #399],None,0.,310.,0.
+TS-1400,[????? ??? ????? #400],None,0.,80.,0.
+TS-1401,[????? ??? ????? #401],None,0.,190.,0.
+TS-1402,[????? ??? ????? #402],None,0.,130.,0.
+TS-1403,[????? ??? ????? #403],None,0.,550.,0.
+TS-1404,[????? ??? ????? #404],None,0.,150.,0.
+TS-1405,[????? ??? ????? #405],None,0.,160.,0.
+TS-1406,[????? ??? ????? #406],None,0.,300.,0.
+TS-1407,[????? ??? ????? #407],None,0.,85.,0.
+TS-1408,[????? ??? ????? #408],None,0.,110.,0.
+TS-1409,[????? ??? ????? #409],None,0.,130.,0.
+TS-1410,[????? ??? ????? #410],None,0.,320.,0.
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
+,,,,,
