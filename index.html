@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TownStore POS & Inventory</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- বারকোড জেনারেট করার লাইব্রেরি -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+</head>
+<body>
+
+  <!-- টপ বার (প্রিন্টের সময় লুকানো থাকবে) -->
+  <header class="topbar no-print">
+    <div class="brand-area">
+      <h1>TownStore <span>POS & হিসাব</span></h1>
+    </div>
+    <nav class="nav-tabs">
+      <button class="tab-btn active" data-tab="products-tab">পণ্য ও বারকোড</button>
+      <button class="tab-btn" data-tab="pos-tab" disabled title="পরবর্তী ধাপে যুক্ত হবে">POS সেল (শীঘ্রই)</button>
+      <button class="tab-btn" data-tab="accounts-tab" disabled title="পরবর্তী ধাপে যুক্ত হবে">ক্রয়, খরচ ও বাকি</button>
+    </nav>
+  </header>
+
+  <main class="container no-print">
+    <!-- সেকশন ১: পণ্য ও বারকোড স্টিকার মডিউল -->
+    <section id="products-tab" class="tab-content active">
+      
+      <div class="grid-two-col">
+        <!-- বাম পাশ: নতুন পণ্য যোগ / এডিট ফর্ম -->
+        <div class="card">
+          <h2 id="form-title">নতুন পণ্য যোগ করুন</h2>
+          <form id="product-form">
+            <input type="hidden" id="product-id" />
+
+            <div class="form-group">
+              <label for="product-name">পণ্যের নাম *</label>
+              <input type="text" id="product-name" placeholder="যেমন: খাঁটি সরিষার তেল ১ লিটার" required />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="product-sku">বারকোড / SKU *</label>
+                <div class="input-with-btn">
+                  <input type="text" id="product-sku" placeholder="যেমন: KY-1001" required />
+                  <button type="button" id="generate-sku-btn" class="btn-secondary">অটো</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="product-brand">ব্র্যান্ড (স্টিকারের জন্য)</label>
+                <select id="product-brand">
+                  <option value="Kaya">Kaya (দেশীয় পণ্য)</option>
+                  <option value="None">ব্র্যান্ড নাম ছাড়া</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="buy-price">ক্রয়মূল্য (৳)</label>
+                <input type="number" id="buy-price" min="0" step="0.01" placeholder="0" />
+              </div>
+
+              <div class="form-group">
+                <label for="sell-price">বিক্রয়মূল্য (৳) *</label>
+                <input type="number" id="sell-price" min="0" step="0.01" placeholder="0" required />
+              </div>
+
+              <div class="form-group">
+                <label for="stock-qty">বর্তমান স্টক</label>
+                <input type="number" id="stock-qty" min="0" placeholder="0" />
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="save-product-btn">পণ্য সেভ করুন</button>
+              <button type="button" class="btn-outline hidden" id="cancel-edit-btn">বাতিল</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- ডান পাশ: বারকোড স্টিকার প্রিন্ট সেটিংস ও প্রিন্ট কিউ -->
+        <div class="card">
+          <h2>বারকোড স্টিকার প্রিন্ট কিউ</h2>
+          
+          <!-- Kaya লোগো ও প্রিন্ট অপশন -->
+          <div class="sticker-settings">
+            <div class="setting-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="show-kaya-logo" checked />
+                <span>স্টিকারে <strong>Kaya</strong> লোগো দেখান</span>
+              </label>
+
+              <label class="checkbox-label">
+                <input type="checkbox" id="show-sticker-price" checked />
+                <span>দাম (৳) দেখান</span>
+              </label>
+            </div>
+
+            <div class="logo-upload-box">
+              <label for="kaya-logo-upload" class="small-label">Kaya লোগো আপলোড করুন (ঐচ্ছিক - সাদা-কালো বা পরিষ্কার PNG ভালো):</label>
+              <div class="logo-controls">
+                <input type="file" id="kaya-logo-upload" accept="image/*" />
+                <button type="button" id="reset-logo-btn" class="btn-small">ডিফল্ট লোগো</button>
+              </div>
+            </div>
+
+            <div class="setting-row" style="margin-top: 10px;">
+              <label for="sticker-size">স্টিকার সাইজ:</label>
+              <select id="sticker-size">
+                <option value="size-38x25">38mm × 25mm (স্ট্যান্ডার্ড লেবেল)</option>
+                <option value="size-50x30">50mm × 30mm (বড় লেবেল)</option>
+                <option value="size-a4-grid">A4 শীটে গ্রিড প্রিন্ট</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- নির্বাচিত প্রিন্ট তালিকা -->
+          <div class="queue-list-wrapper">
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>পণ্য</th>
+                  <th>স্টিকার সংখ্যা</th>
+                  <th>মুছুন</th>
+                </tr>
+              </thead>
+              <tbody id="print-queue-body">
+                <tr>
+                  <td colspan="3" class="empty-msg">নিচের তালিকা থেকে "+ স্টিকার" বাটনে ক্লিক করে যোগ করুন</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="queue-actions">
+            <span id="total-stickers-count">মোট স্টিকার: <strong>0</strong> টি</span>
+            <div>
+              <button type="button" id="clear-queue-btn" class="btn-outline">সব মুছুন</button>
+              <button type="button" id="print-stickers-btn" class="btn-success">বারকোড প্রিন্ট করুন</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- নিচের অংশ: সংরক্ষিত পণ্যের তালিকা -->
+      <div class="card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h2>পণ্যের তালিকা (<span id="product-count">0</span>)</h2>
+          <input type="text" id="search-product" placeholder="নাম বা বারকোড দিয়ে খুঁজুন..." />
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>বারকোড / SKU</th>
+                <th>পণ্যের নাম</th>
+                <th>ব্র্যান্ড</th>
+                <th>ক্রয়মূল্য</th>
+                <th>বিক্রয়মূল্য</th>
+                <th>স্টক</th>
+                <th>স্টিকার প্রিন্ট</th>
+                <th>অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody id="product-list-body">
+              <!-- জাভাস্ক্রিপ্ট দিয়ে লোড হবে -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- প্রিন্ট করার সময় শুধু এই অংশটুকু প্রিন্ট হবে -->
+  <div id="print-area" class="print-only"></div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
