@@ -538,7 +538,17 @@ const syncLiveCsvBtn = document.getElementById('sync-live-csv-btn');
     renderProducts(searchInput.value);
     renderPrintQueue();
   };
-
+function getDefaultMfgExp() {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear()).slice(-2);
+  const nextYy = String(now.getFullYear() + 1).slice(-2);
+  return {
+    mfg: `${dd}/${mm}/${yy}`,
+    exp: `${dd}/${mm}/${nextYy}`
+  };
+}
   window.addToPrintQueue = (id) => {
     const p = products.find((item) => item.id === id);
     if (!p) return;
