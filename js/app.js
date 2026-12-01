@@ -275,25 +275,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const p = products.find((item) => String(item.id) === String(id) || String(item.sku) === String(id));
     if (!p) return;
 
-    const buyVal = p.buyPrice ?? p.buy_price ?? p.costPrice ?? p.cost ?? 0;
-    const sellVal = p.sellPrice ?? p.sell_price ?? p.salePrice ?? p.price ?? 0;
-    const stockVal = p.stock ?? p.current_stock ?? p.quantity ?? 0;
+    const buyVal = p.buyPrice ?? p.buy_price ?? p.cost ?? 0;
+    const sellVal = p.sellPrice ?? p.sell_price ?? p.price ?? 0;
+    const stockVal = p.stock ?? p.current_stock ?? p.qty ?? 0;
 
-    const idField = document.getElementById('product-id');
-    const nameField = document.getElementById('product-name');
-    const skuField = document.getElementById('product-sku');
-    const brandField = document.getElementById('product-brand');
-    const buyField = document.getElementById('product-buy-price');
-    const sellField = document.getElementById('product-sell-price');
-    const stockField = document.getElementById('product-stock');
+    const idEl = document.getElementById('product-id') || document.querySelector('[name="product-id"]');
+    const nameEl = document.getElementById('product-name') || document.querySelector('[name="product-name"]');
+    const skuEl = document.getElementById('product-sku') || document.querySelector('[name="product-sku"]');
+    const brandEl = document.getElementById('product-brand') || document.querySelector('[name="product-brand"]');
+    const buyEl = document.getElementById('product-buy-price') || document.querySelector('[name="buy_price"]') || document.querySelector('[name="buyPrice"]');
+    const sellEl = document.getElementById('product-sell-price') || document.querySelector('[name="sell_price"]') || document.querySelector('[name="sellPrice"]');
+    const stockEl = document.getElementById('product-stock') || document.querySelector('[name="stock"]');
 
-    if (idField) idField.value = p.id || '';
-    if (nameField) nameField.value = p.name || '';
-    if (skuField) skuField.value = p.sku || '';
-    if (brandField) brandField.value = p.brand || 'Kaya';
-    if (buyField) buyField.value = buyVal;
-    if (sellField) sellField.value = sellVal;
-    if (stockField) stockField.value = stockVal;
+    if (idEl) idEl.value = p.id || '';
+    if (nameEl) nameEl.value = p.name || '';
+    if (skuEl) skuEl.value = p.sku || '';
+    if (brandEl) brandEl.value = p.brand || 'Kaya';
+    if (buyEl) buyEl.value = Number(buyVal) || 0;
+    if (sellEl) sellEl.value = Number(sellVal) || 0;
+    if (stockEl) stockEl.value = Number(stockVal) || 0;
 
     if (formTitle) formTitle.textContent = 'পণ্য এডিট করুন';
     if (saveProductBtn) saveProductBtn.textContent = 'আপডেট সেভ করুন';
