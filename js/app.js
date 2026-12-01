@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let products = Storage.getProducts();
   let brandSettings = Storage.getBrandSettings();
   let printQueue = []; // { id, name, sku, sellPrice, brand, qty }
+  let csvDraftItems = []; // CSV থেকে পার্স করা অস্থায়ী পণ্য তালিকা
 
   // DOM এলিমেন্ট
   const productForm = document.getElementById('product-form');
@@ -16,6 +17,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const stockQtyInput = document.getElementById('stock-qty');
   const cancelEditBtn = document.getElementById('cancel-edit-btn');
   const generateSkuBtn = document.getElementById('generate-sku-btn');
+
+  const downloadSampleCsvBtn = document.getElementById('download-sample-csv-btn');
+  const csvFileInput = document.getElementById('csv-file-input');
+  const csvDefaultBrand = document.getElementById('csv-default-brand');
+  const csvPreviewCard = document.getElementById('csv-preview-card');
+  const csvPreviewCount = document.getElementById('csv-preview-count');
+  const csvPreviewBody = document.getElementById('csv-preview-body');
+  const confirmCsvImportBtn = document.getElementById('confirm-csv-import-btn');
+  const cancelCsvImportBtn = document.getElementById('cancel-csv-import-btn');
 
   const productListBody = document.getElementById('product-list-body');
   const productCountSpan = document.getElementById('product-count');
@@ -34,9 +44,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const printArea = document.getElementById('print-area');
 
   // অটো SKU জেনারেটর
+  function makeUniqueSku(prefix = 'KY') {
+    let sku = '';
+    let exists = true;
+    while (exists) {
+      const randomNum = Math.floor(100000 + Math.random() * 900000);
+      sku = `${prefix}-${randomNum}`;
+      exists =
+        products.some((p) => p.sku.toLowerCase() === sku.toLowerCase()) ||
+        csvDraftItems.some((d) => d.sku.toLowerCase() === sku.toLowerCase());
+    }
+    return sku;
+  }
+
   generateSkuBtn.addEventListener('click', () => {
-    const randomNum = Math.floor(100000 + Math.random() * 900000);
-    productSkuInput.value = `KY-${randomNum}`;
+    const prefix = productBrandInput.value === 'Kaya' ? 'KY' : 'TS';
+    productSkuInput.value = makeUniqueSku(prefix);
   });
 
   // পণ্য সেভ বা আপডেট করা
@@ -51,7 +74,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const sellPrice = parseFloat(sellPriceInput.value) || 0;
     const stock = parseInt(stockQtyInput.value) || 0;
 
-    // একই SKU অন্য পণ্যে আছে কি না তা যাচাই
     const duplicate = products.find((p) => p.sku.toLowerCase() === sku.toLowerCase() && p.id !== id);
     if (duplicate) {
       alert(`"${sku}" বারকোডটি ইতিমধ্যে "${duplicate.name}" পণ্যে ব্যবহৃত হয়েছে!`);
@@ -59,15 +81,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (id) {
-      // এডিট মোড
       const index = products.findIndex((p) => p.id === id);
       if (index !== -1) {
         products[index] = { ...products[index], name, sku, brand, buyPrice, sellPrice, stock };
       }
     } else {
-      // নতুন পণ্য
       const newProduct = {
-        id: 'prod_' + Date.now(),
+        id: 'prod_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         name,
         sku,
         brand,
@@ -92,7 +112,299 @@ document.addEventListener('DOMContentLoaded', () => {
 
   cancelEditBtn.addEventListener('click', resetForm);
 
-  // পণ্য তালিকা রেন্ডার করা
+  // ==========================================
+  // স্যাম্পল CSV ডাউনলোড ও CSV ইমপোর্ট
+  // ==========================================
+  downloadSampleCsvBtn.addEventListener('click', () => {
+    const sampleRows = [
+      ['sku', 'name', 'brand', 'buy_price', 'sell_price', 'stock'],
+      ['KY-1001', 'খাঁটি সরিষার তেল ১ লিটার', 'Kaya', '240', '290', '25'],
+      ['KY-1002', 'সুন্দরবনের প্রাকৃতিক মধু ৫০০ গ্রাম', 'Kaya', '380', '460', '15'],
+      ['TS-2001', 'ইমপোর্টেড চকলেট প্যাক', 'None', '150', '195', '30']
+    ];
+
+    const csvContent =
+      '\uFEFF' +
+      sampleRows
+        .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'townstore-sample-products.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  });
+
+  csvFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const cleanText = text.replace(/^\uFEFF/, '').trim();
+      if (!cleanText) {
+        alert('CSV ফাইলটি খালি।');
+        csvFileInput.value = '';
+        return;
+      }
+
+      const rows = parseCsvRows(cleanText);
+      const brandChoice = csvDefaultBrand.value;
+      const skuPrefix = brandChoice === 'Kaya' ? 'KY' : 'TS';
+
+      csvDraftItems = mapCsvRowsToProducts(rows, brandChoice, skuPrefix);
+
+      if (csvDraftItems.length === 0) {
+        alert('CSV ফাইল থেকে কোনো বৈধ পণ্যের তথ্য পাওয়া যায়নি।');
+        csvFileInput.value = '';
+        return;
+      }
+
+      renderCsvPreview();
+    } catch (err) {
+      console.error(err);
+      alert('CSV ফাইলটি পড়তে সমস্যা হয়েছে। সঠিক CSV ফাইল নির্বাচন করুন।');
+    }
+  });
+
+  function parseCsvRows(text) {
+    // প্রথম নন-এম্পটি লাইন থেকে ডিলিমিটার (, বা ;) নির্ণয়
+    const firstLine = text.split(/\r?\n/).find((l) => l.trim().length > 0) || '';
+    const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+
+    const rows = [];
+    let currentRow = [];
+    let currentCell = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      const nextChar = text[i + 1];
+
+      if (char === '"') {
+        if (inQuotes && nextChar === '"') {
+          currentCell += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === delimiter && !inQuotes) {
+        currentRow.push(currentCell.trim());
+        currentCell = '';
+      } else if ((char === '\n' || (char === '\r' && nextChar === '\n')) && !inQuotes) {
+        if (char === '\r') i++;
+        currentRow.push(currentCell.trim());
+        if (currentRow.some((c) => c !== '')) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+        currentCell = '';
+      } else if (char === '\r' && !inQuotes) {
+        currentRow.push(currentCell.trim());
+        if (currentRow.some((c) => c !== '')) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+        currentCell = '';
+      } else {
+        currentCell += char;
+      }
+    }
+
+    if (currentCell.length > 0 || currentRow.length > 0) {
+      currentRow.push(currentCell.trim());
+      if (currentRow.some((c) => c !== '')) {
+        rows.push(currentRow);
+      }
+    }
+
+    return rows;
+  }
+
+  function mapCsvRowsToProducts(rows, defaultBrand, skuPrefix) {
+    if (!rows || rows.length === 0) return [];
+
+    // প্রথম লাইন হেডার কি না যাচাই
+    const firstRowLower = rows[0].map((c) => c.toLowerCase());
+    const hasHeader = firstRowLower.some((c) =>
+      ['name', 'title', 'product', 'sku', 'barcode', 'price', 'sell_price', 'mrp', 'নাম', 'দাম', 'স্টক'].includes(c)
+    );
+
+    const colMap = {
+      sku: -1,
+      name: -1,
+      brand: -1,
+      buyPrice: -1,
+      sellPrice: -1,
+      stock: -1
+    };
+
+    let startIndex = 0;
+
+    if (hasHeader) {
+      startIndex = 1;
+      firstRowLower.forEach((col, idx) => {
+        if (['sku', 'barcode', 'code', 'বারকোড'].includes(col)) colMap.sku = idx;
+        else if (['name', 'product', 'product_name', 'title', 'item', 'পণ্যের নাম', 'নাম'].includes(col)) colMap.name = idx;
+        else if (['brand', 'ব্র্যান্ড'].includes(col)) colMap.brand = idx;
+        else if (['buy_price', 'buy', 'cost', 'cost_price', 'ক্রয়মূল্য'].includes(col)) colMap.buyPrice = idx;
+        else if (['sell_price', 'sell', 'price', 'mrp', 'sale_price', 'বিক্রয়মূল্য', 'দাম'].includes(col)) colMap.sellPrice = idx;
+        else if (['stock', 'qty', 'quantity', 'স্টক'].includes(col)) colMap.stock = idx;
+      });
+    }
+
+    const mapped = [];
+
+    for (let i = startIndex; i < rows.length; i++) {
+      const r = rows[i];
+      let sku = '';
+      let name = '';
+      let brand = defaultBrand;
+      let buyPrice = 0;
+      let sellPrice = 0;
+      let stock = 0;
+
+      if (hasHeader) {
+        sku = colMap.sku >= 0 ? (r[colMap.sku] || '').trim() : '';
+        name = colMap.name >= 0 ? (r[colMap.name] || '').trim() : (r[0] || '').trim();
+        const rawBrand = colMap.brand >= 0 ? (r[colMap.brand] || '').trim() : '';
+        if (rawBrand) {
+          brand = rawBrand.toLowerCase() === 'kaya' ? 'Kaya' : 'None';
+        }
+        buyPrice = colMap.buyPrice >= 0 ? parseNum(r[colMap.buyPrice]) : 0;
+        sellPrice = colMap.sellPrice >= 0 ? parseNum(r[colMap.sellPrice]) : 0;
+        stock = colMap.stock >= 0 ? parseInt(parseNum(r[colMap.stock])) || 0 : 0;
+      } else {
+        // হেডার না থাকলে ডিফল্ট কলাম ক্রম: sku, name, brand, buy_price, sell_price, stock
+        sku = (r[0] || '').trim();
+        name = (r[1] || '').trim();
+        const rawBrand = (r[2] || '').trim();
+        if (rawBrand) {
+          brand = rawBrand.toLowerCase() === 'kaya' ? 'Kaya' : 'None';
+        }
+        buyPrice = parseNum(r[3]);
+        sellPrice = parseNum(r[4]);
+        stock = parseInt(parseNum(r[5])) || 0;
+      }
+
+      if (!name) continue;
+      if (!sku) {
+        sku = `${skuPrefix}-${1001 + products.length + mapped.length}`;
+      }
+
+      mapped.push({
+        tempId: 'csv_' + i + '_' + Date.now(),
+        sku,
+        name,
+        brand,
+        buyPrice,
+        sellPrice,
+        stock
+      });
+    }
+
+    return mapped;
+  }
+
+  function parseNum(val) {
+    if (!val) return 0;
+    const cleaned = String(val).replace(/[^0-9.]/g, '');
+    return parseFloat(cleaned) || 0;
+  }
+
+  function renderCsvPreview() {
+    csvPreviewCard.classList.remove('hidden');
+    csvPreviewCount.textContent = csvDraftItems.length;
+
+    csvPreviewBody.innerHTML = csvDraftItems
+      .map(
+        (item, index) => `
+        <tr>
+          <td><input type="text" value="${escapeHtml(item.sku)}" onchange="updateCsvDraftField(${index}, 'sku', this.value)" /></td>
+          <td><input type="text" value="${escapeHtml(item.name)}" onchange="updateCsvDraftField(${index}, 'name', this.value)" /></td>
+          <td>
+            <select onchange="updateCsvDraftField(${index}, 'brand', this.value)">
+              <option value="Kaya" ${item.brand === 'Kaya' ? 'selected' : ''}>Kaya</option>
+              <option value="None" ${item.brand !== 'Kaya' ? 'selected' : ''}>ব্র্যান্ড ছাড়া</option>
+            </select>
+          </td>
+          <td><input type="number" step="0.01" value="${item.buyPrice}" style="width:90px" onchange="updateCsvDraftField(${index}, 'buyPrice', this.value)" /></td>
+          <td><input type="number" step="0.01" value="${item.sellPrice}" style="width:90px" onchange="updateCsvDraftField(${index}, 'sellPrice', this.value)" /></td>
+          <td><input type="number" value="${item.stock}" style="width:80px" onchange="updateCsvDraftField(${index}, 'stock', this.value)" /></td>
+          <td><button type="button" class="btn-danger" onclick="removeCsvDraftItem(${index})">×</button></td>
+        </tr>
+      `
+      )
+      .join('');
+  }
+
+  window.updateCsvDraftField = (index, field, value) => {
+    if (!csvDraftItems[index]) return;
+    if (field === 'buyPrice' || field === 'sellPrice') {
+      csvDraftItems[index][field] = parseFloat(value) || 0;
+    } else if (field === 'stock') {
+      csvDraftItems[index][field] = parseInt(value) || 0;
+    } else {
+      csvDraftItems[index][field] = value.trim();
+    }
+  };
+
+  window.removeCsvDraftItem = (index) => {
+    csvDraftItems.splice(index, 1);
+    if (csvDraftItems.length === 0) {
+      closeCsvPreview();
+    } else {
+      renderCsvPreview();
+    }
+  };
+
+  function closeCsvPreview() {
+    csvDraftItems = [];
+    csvFileInput.value = '';
+    csvPreviewCard.classList.add('hidden');
+    csvPreviewBody.innerHTML = '';
+  }
+
+  cancelCsvImportBtn.addEventListener('click', closeCsvPreview);
+
+  confirmCsvImportBtn.addEventListener('click', () => {
+    let addedCount = 0;
+
+    csvDraftItems.forEach((draft, idx) => {
+      if (!draft.name) return;
+
+      let finalSku = draft.sku || makeUniqueSku(draft.brand === 'Kaya' ? 'KY' : 'TS');
+      const duplicateSku = products.some((p) => p.sku.toLowerCase() === finalSku.toLowerCase());
+      if (duplicateSku) {
+        finalSku = `${finalSku}-${idx + 1}`;
+      }
+
+      products.unshift({
+        id: 'prod_' + Date.now() + '_' + idx,
+        name: draft.name,
+        sku: finalSku,
+        brand: draft.brand,
+        buyPrice: draft.buyPrice,
+        sellPrice: draft.sellPrice,
+        stock: draft.stock
+      });
+      addedCount++;
+    });
+
+    Storage.saveProducts(products);
+    renderProducts(searchInput.value);
+    closeCsvPreview();
+    alert(`${addedCount}টি পণ্য সফলভাবে তালিকায় যোগ করা হয়েছে!`);
+  });
+
+  // ==========================================
+  // পণ্য তালিকা রেন্ডার ও স্টিকার প্রিন্ট
+  // ==========================================
   function renderProducts(filterText = '') {
     const query = filterText.toLowerCase().trim();
     const filtered = products.filter(
@@ -133,7 +445,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderProducts(e.target.value);
   });
 
-  // গ্লোবাল ফাংশন (এডিট, ডিলিট, স্টিকার কিউ)
   window.editProduct = (id) => {
     const p = products.find((item) => item.id === id);
     if (!p) return;
@@ -232,7 +543,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderPrintQueue();
   });
 
-  // Kaya লোগো আপলোড ও রিসেট
   kayaLogoUpload.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -253,7 +563,6 @@ document.addEventListener('DOMContentLoaded', () => {
     alert('ডিফল্ট Kaya লোগো সেট করা হয়েছে।');
   });
 
-  // বারকোড স্টিকার প্রিন্ট জেনারেশন
   printStickersBtn.addEventListener('click', () => {
     if (printQueue.length === 0) {
       alert('প্রিন্ট করার জন্য অন্তত একটি পণ্য স্টিকার কিউতে যোগ করুন।');
@@ -273,7 +582,6 @@ document.addEventListener('DOMContentLoaded', () => {
         counter++;
         const svgId = `barcode-svg-${counter}`;
 
-        // লোগো অপশন চালু থাকলে এবং পণ্যটি Kaya ব্র্যান্ডের হলে লোগো দেখাবে
         const logoHtml =
           showLogo && item.brand === 'Kaya'
             ? `<img src="${brandSettings.kayaLogo}" class="sticker-logo" alt="Kaya" />`
@@ -297,7 +605,6 @@ document.addEventListener('DOMContentLoaded', () => {
     stickersHtml += `</div>`;
     printArea.innerHTML = stickersHtml;
 
-    // প্রতিটি SVG-তে বারকোড আঁকা
     barcodeRenderTasks.forEach((task) => {
       JsBarcode(`#${task.svgId}`, task.sku, {
         format: 'CODE128',
@@ -309,7 +616,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    // সামান্য বিরতি দিয়ে প্রিন্ট ডায়ালগ ওপেন করা যাতে ছবি ও SVG লোড হয়
     setTimeout(() => {
       window.print();
     }, 150);
@@ -324,7 +630,6 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/"/g, '&quot;');
   }
 
-  // প্রাথমিক রেন্ডার
   renderProducts();
   renderPrintQueue();
 });
