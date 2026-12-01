@@ -310,7 +310,75 @@ document.addEventListener('DOMContentLoaded', () => {
 
     return mapped;
   }
+const syncLiveCsvBtn = document.getElementById('sync-live-csv-btn');
+  const liveCsvUrlInput = document.getElementById('live-csv-url');
+  const autoSyncCsvCheckbox = document.getElementById('auto-sync-csv');
 
+  async function syncProductsFromLiveCsv(showAlert = true) {
+    const url = (liveCsvUrlInput?.value || 'data/products.csv').trim();
+    if (!url) return;
+
+    try {
+      const rawText = await Storage.fetchCsvFromUrl(url);
+      const cleanText = rawText.replace(/^\uFEFF/, '').trim();
+      if (!cleanText) {
+        if (showAlert) alert('CSV ফাইলটি খালি পাওয়া গেছে।');
+        return;
+      }
+
+      const rows = parseCsvRows(cleanText);
+      const brandChoice = csvDefaultBrand?.value || 'Kaya';
+      const skuPrefix = brandChoice === 'Kaya' ? 'KY' : 'TS';
+      const importedItems = mapCsvRowsToProducts(rows, brandChoice, skuPrefix);
+
+      if (importedItems.length === 0) {
+        if (showAlert) alert('CSV ফাইল থেকে কোনো বৈধ পণ্যের তথ্য পাওয়া যায়নি।');
+        return;
+      }
+
+      // বিদ্যমান প্রোডাক্টের সাথে SKU মিলিয়ে আপডেট বা নতুন যোগ করা
+      const existingBySku = new Map(products.map((p) => [p.sku.toLowerCase(), p]));
+
+      const mergedProducts = importedItems.map((item, idx) => {
+        const existing = existingBySku.get(item.sku.toLowerCase());
+        return {
+          id: existing ? existing.id : `prod_${Date.now()}_${idx}`,
+          name: item.name,
+          sku: item.sku,
+          brand: item.brand,
+          buyPrice: item.buyPrice > 0 ? item.buyPrice : (existing ? existing.buyPrice : 0),
+          sellPrice: item.sellPrice,
+          stock: item.stock
+        };
+      });
+
+      // যেসব পণ্য CSV-তে নেই কিন্তু অ্যাপে ম্যানুয়ালি যুক্ত হয়েছিল, সেগুলো ধরে রাখা
+      const importedSkuSet = new Set(importedItems.map((i) => i.sku.toLowerCase()));
+      const manualOnlyProducts = products.filter((p) => !importedSkuSet.has(p.sku.toLowerCase()));
+
+      products = [...mergedProducts, ...manualOnlyProducts];
+      Storage.saveProducts(products);
+      renderProducts(searchInput.value);
+
+      if (showAlert) {
+        alert(`${importedItems.length}টি পণ্য লাইভ CSV থেকে আপডেট হয়েছে!`);
+      }
+    } catch (err) {
+      console.error(err);
+      if (showAlert) {
+        alert(`CSV সিঙ্ক করা যায়নি: ${err.message}`);
+      }
+    }
+  }
+
+  if (syncLiveCsvBtn) {
+    syncLiveCsvBtn.addEventListener('click', () => syncProductsFromLiveCsv(true));
+  }
+
+  // পেজ লোড হলে অটো সিঙ্ক চালু থাকলে ব্যাকগ্রাউন্ডে আপডেট নেওয়া
+  if (autoSyncCsvCheckbox?.checked) {
+    syncProductsFromLiveCsv(false);
+  }
   function parseNum(val) {
     if (!val) return 0;
     const cleaned = String(val).replace(/[^0-9.]/g, '');
