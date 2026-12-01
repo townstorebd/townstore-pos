@@ -328,94 +328,118 @@ button {
 /* ==========================================
    প্রিন্ট স্টাইল (শুধুমাত্র বারকোড স্টিকারের জন্য)
 ========================================== */
+/* স্টিকার কিউতে Mfg / Exp তারিখ ও কাস্টম রো/কলাম কন্ট্রোল */
+.date-inline-inputs {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.date-inline-inputs input {
+  width: 96px;
+  padding: 4px 6px;
+  font-size: 0.78rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+}
+
+.grid-controls-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+/* প্রিন্ট এরিয়া (স্ক্রিনে লুকানো, প্রিন্টে দৃশ্যমান) */
+.print-only {
+  display: none;
+}
+
 @media print {
   .no-print {
     display: none !important;
-  }
-
-  body {
-    background: #fff;
-    margin: 0;
-    padding: 0;
   }
 
   .print-only {
     display: block !important;
   }
 
-  /* থার্মাল লেবেল প্রিন্টার মোড (একটির পর একটি লেবেল) */
-  .sticker-sheet.size-38x25 .sticker-item {
-    width: 38mm;
-    height: 25mm;
-    page-break-after: always;
-    break-after: page;
+  @page {
+    margin: 6mm;
   }
 
-  .sticker-sheet.size-50x30 .sticker-item {
-    width: 50mm;
-    height: 30mm;
-    page-break-after: always;
-    break-after: page;
-  }
-
-  /* A4 শীট গ্রিড মোড */
-  .sticker-sheet.size-a4-grid {
+  .sticker-sheet {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4mm;
-    padding: 5mm;
+    grid-template-columns: repeat(var(--sticker-cols, 3), minmax(0, 1fr));
+    gap: var(--sticker-gap, 4px);
+    width: 100%;
+    align-items: stretch;
   }
 
-  .sticker-sheet.size-a4-grid .sticker-item {
-    border: 1px dashed #999;
-    height: 32mm;
+  .sticker-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    border: 0.75px solid #334155;
+    padding: 4px 6px;
+    min-height: var(--sticker-height, 34mm);
+    box-sizing: border-box;
+    break-inside: avoid;
     page-break-inside: avoid;
+    background: #fff;
+    color: #000;
   }
 
-  .sticker-item {
+  .sticker-left {
+    width: 34%;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 1.5mm;
-    overflow: hidden;
-    background: #fff;
-    color: #000;
+    border-right: 0.5px dashed #94a3b8;
+    padding-right: 4px;
   }
 
-  .sticker-logo {
-    max-height: 6mm;
-    max-width: 24mm;
-    object-fit: contain;
-    margin-bottom: 1px;
-  }
-
-  .sticker-brand-text {
-    font-size: 9pt;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    margin-bottom: 1px;
-  }
-
-  .sticker-title {
-    font-size: 7.5pt;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .sticker-left img {
     max-width: 100%;
+    max-height: 26mm;
+    object-fit: contain;
+  }
+
+  .sticker-right {
+    width: 66%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.15;
+  }
+
+  .sticker-prod-name {
+    font-size: 9.5px;
+    font-weight: 700;
+    margin-bottom: 2px;
+    word-break: break-word;
   }
 
   .sticker-barcode-svg {
-    width: 92%;
-    height: auto;
-    max-height: 11mm;
+    width: 100%;
+    max-width: 115px;
+    height: 22px;
   }
 
-  .sticker-price {
-    font-size: 8pt;
-    font-weight: 700;
+  .sticker-meta-line {
+    font-size: 8px;
+    font-weight: 600;
+    margin-top: 1px;
+  }
+
+  .sticker-price-line {
+    font-size: 9px;
+    font-weight: 800;
+    margin-top: 1px;
   }
 }
