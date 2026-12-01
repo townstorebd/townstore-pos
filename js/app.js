@@ -393,6 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const rawStock = parseFloat(String(r[5] || '0').replace(/[^0-9.-]/g, '')) || 0;
 
       if (!rawName && !rawSku) continue;
+      if (rawSku.includes('Direct CSV Export') || rawName.includes('Direct CSV Export')) continue;
       if (rawSku.toLowerCase() === 'sku' && rawName.toLowerCase() === 'name') continue;
 
       const finalBrand = rawBrand || defaultBrand || 'Kaya';
