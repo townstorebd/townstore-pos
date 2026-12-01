@@ -272,26 +272,35 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   window.editProduct = (id) => {
-  const p = products.find((item) => String(item.id) === String(id));
-  if (!p) return;
+    const p = products.find((item) => String(item.id) === String(id) || String(item.sku) === String(id));
+    if (!p) return;
 
-  const buyVal = p.buyPrice ?? p.buy_price ?? 0;
-  const sellVal = p.sellPrice ?? p.sell_price ?? 0;
-  const stockVal = p.stock ?? p.current_stock ?? 0;
+    const buyVal = p.buyPrice ?? p.buy_price ?? p.costPrice ?? p.cost ?? 0;
+    const sellVal = p.sellPrice ?? p.sell_price ?? p.salePrice ?? p.price ?? 0;
+    const stockVal = p.stock ?? p.current_stock ?? p.quantity ?? 0;
 
-  document.getElementById('product-id').value = p.id;
-  document.getElementById('product-name').value = p.name || '';
-  document.getElementById('product-sku').value = p.sku || '';
-  document.getElementById('product-brand').value = p.brand || 'Kaya';
-  document.getElementById('product-buy-price').value = buyVal;
-  document.getElementById('product-sell-price').value = sellVal;
-  document.getElementById('product-stock').value = stockVal;
+    const idField = document.getElementById('product-id');
+    const nameField = document.getElementById('product-name');
+    const skuField = document.getElementById('product-sku');
+    const brandField = document.getElementById('product-brand');
+    const buyField = document.getElementById('product-buy-price');
+    const sellField = document.getElementById('product-sell-price');
+    const stockField = document.getElementById('product-stock');
 
-  if (formTitle) formTitle.textContent = 'পণ্য এডিট করুন';
-  if (saveProductBtn) saveProductBtn.textContent = 'আপডেট সেভ করুন';
-  cancelEditBtn?.style.setProperty('display', 'inline-block');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-};
+    if (idField) idField.value = p.id || '';
+    if (nameField) nameField.value = p.name || '';
+    if (skuField) skuField.value = p.sku || '';
+    if (brandField) brandField.value = p.brand || 'Kaya';
+    if (buyField) buyField.value = buyVal;
+    if (sellField) sellField.value = sellVal;
+    if (stockField) stockField.value = stockVal;
+
+    if (formTitle) formTitle.textContent = 'পণ্য এডিট করুন';
+    if (saveProductBtn) saveProductBtn.textContent = 'আপডেট সেভ করুন';
+    if (cancelEditBtn) cancelEditBtn.style.display = 'inline-block';
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   window.deleteProduct = (id) => {
     if (!confirm('আপনি কি এই পণ্যটি তালিকা থেকে মুছে ফেলতে চান?')) return;
