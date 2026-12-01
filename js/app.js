@@ -1,15 +1,102 @@
 /**
- * TownStore & Kaya POS - Main Application Logic
- * Features:
- * - Add / Edit / Delete Products
- * - CSV Manual Import & Live Auto-Sync (data/products.csv)
- * - Barcode Sticker Queue with Editable Mfg & Exp Dates
- * - A4 / Custom Sheet Multi-Row & Multi-Column Grid Print
+ * TownStore & Kaya POS - Complete Main Application Logic
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  // DOM Elements - Product Form & List
-  const productForm = document.getElementById('product-form');
+  const FALLBACK_KAYA_SVG =
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60">
+        <rect width="120" height="60" rx="8" fill="#ffffff"/>
+        <path d="M18 38 C20 22, 34 14, 46 18 C38 24, 34 32, 34 42 Z" fill="#2e7d32"/>
+        <text x="68" y="36" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#1b5e20" text-anchor="middle">KAYA</text>
+      </svg>`
+    );
+
+  const DEFAULT_LOGO =
+    typeof DEFAULT_KAYA_SVG !== 'undefined' && DEFAULT_KAYA_SVG
+      ? DEFAULT_KAYA_SVG
+      : FALLBACK_KAYA_SVG;
+
+  const PRODUCTS_STORAGE_KEY = 'townstore_pos_products_v1';
+  const BRAND_STORAGE_KEY = 'townstore_pos_brand_v1';
+
+  // Safe Storage Adapter
+  function loadProductsSafe() {
+    try {
+      if (typeof Storage !== 'undefined' && typeof Storage.getProducts === 'function') {
+        const list = Storage.getProducts();
+        if (Array.isArray(list)) return list;
+      }
+      const raw = localStorage.getItem(PRODUCTS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.error('Error loading products:', e);
+      return [];
+    }
+  }
+
+  function saveProductsSafe(list) {
+    try {
+      localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(list));
+      if (typeof Storage !== 'undefined' && typeof Storage.saveProducts === 'function') {
+        Storage.saveProducts(list);
+      }
+    } catch (e) {
+      console.error('Error saving products:', e);
+    }
+  }
+
+  function loadBrandSettingsSafe() {
+    try {
+      if (typeof Storage !== 'undefined' && typeof Storage.getBrandSettings === 'function') {
+        const s = Storage.getBrandSettings();
+        if (s && typeof s === 'object') {
+          return {
+            showLogo: typeof s.showLogo === 'boolean' ? s.showLogo : true,
+            showPrice: typeof s.showPrice === 'boolean' ? s.showPrice : true,
+            kayaLogo: s.kayaLogo || DEFAULT_LOGO
+          };
+        }
+      }
+      const raw = localStorage.getItem(BRAND_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        showLogo: typeof parsed.showLogo === 'boolean' ? parsed.showLogo : true,
+        showPrice: typeof parsed.showPrice === 'boolean' ? parsed.showPrice : true,
+        kayaLogo: parsed.kayaLogo || DEFAULT_LOGO
+      };
+    } catch (e) {
+      return { showLogo: true, showPrice: true, kayaLogo: DEFAULT_LOGO };
+    }
+  }
+
+  function saveBrandSettingsSafe(settings) {
+    try {
+      localStorage.setItem(BRAND_STORAGE_KEY, JSON.stringify(settings));
+      if (typeof Storage !== 'undefined' && typeof Storage.saveBrandSettings === 'function') {
+        Storage.saveBrandSettings(settings);
+      }
+    } catch (e) {
+      console.error('Error saving brand settings:', e);
+    }
+  }
+
+  async function fetchCsvTextSafe(url) {
+    if (typeof Storage !== 'undefined' && typeof Storage.fetchCsvFromUrl === 'function') {
+      return await Storage.fetchCsvFromUrl(url);
+    }
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.text();
+  }
+
+  // DOM Elements
+  const productForm = document.getElementById('product-form') || document.querySelector('form');
   const productIdInput = document.getElementById('product-id');
   const productNameInput = document.getElementById('product-name');
   const productSkuInput = document.getElementById('product-sku');
@@ -26,7 +113,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const productCountSpan = document.getElementById('product-count');
   const searchInput = document.getElementById('search-product');
 
-  // DOM Elements - CSV Import & Live Auto-Sync
   const csvFileInput = document.getElementById('csv-file-input');
   const csvDefaultBrand = document.getElementById('csv-default-brand');
   const downloadSampleCsvBtn = document.getElementById('download-sample-csv-btn');
@@ -40,7 +126,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const liveCsvUrlInput = document.getElementById('live-csv-url');
   const autoSyncCsvCheckbox = document.getElementById('auto-sync-csv');
 
-  // DOM Elements - Sticker Queue & Print Controls
   const showKayaLogoCheckbox = document.getElementById('show-kaya-logo');
   const showStickerPriceCheckbox = document.getElementById('show-sticker-price');
   const showMfgExpCheckbox = document.getElementById('show-mfg-exp');
@@ -58,12 +143,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const printArea = document.getElementById('print-area');
 
   // State
-  let products = Storage.getProducts();
-  let brandSettings = Storage.getBrandSettings();
+  let products = loadProductsSafe();
+  let brandSettings = loadBrandSettingsSafe();
   let printQueue = [];
   let pendingCsvItems = [];
 
-  // Helper: Escape HTML safely
   function escapeHtml(str) {
     if (str === null || str === undefined) return '';
     return String(str)
@@ -74,7 +158,6 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/'/g, '&#039;');
   }
 
-  // Helper: Default Mfg (today) & Exp (+1 year) in DD/MM/YY
   function getDefaultMfgExp() {
     const now = new Date();
     const dd = String(now.getDate()).padStart(2, '0');
@@ -87,7 +170,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // Helper: Auto-generate unique SKU
   function generateUniqueSku(brand = 'Kaya') {
     const prefix = brand === 'Kaya' ? 'KY' : 'TS';
     const existingSkus = new Set(products.map((p) => String(p.sku || '').toUpperCase()));
@@ -100,25 +182,64 @@ document.addEventListener('DOMContentLoaded', () => {
     return candidate;
   }
 
-  // Initialize Brand Settings UI
-  if (showKayaLogoCheckbox && typeof brandSettings.showLogo === 'boolean') {
-    showKayaLogoCheckbox.checked = brandSettings.showLogo;
-  }
-  if (showStickerPriceCheckbox && typeof brandSettings.showPrice === 'boolean') {
-    showStickerPriceCheckbox.checked = brandSettings.showPrice;
+  function getFormNumberInputs() {
+    if (!productForm) return [];
+    return Array.from(productForm.querySelectorAll('input[type="number"]'));
   }
 
-  function saveCurrentBrandSettings() {
+  function setFormValues({ id = '', name = '', sku = '', brand = 'Kaya', buyPrice = 0, sellPrice = 0, stock = 0 }) {
+    if (productIdInput) productIdInput.value = id;
+    if (productNameInput) productNameInput.value = name;
+    if (productSkuInput) productSkuInput.value = sku;
+    if (productBrandInput) productBrandInput.value = brand;
+
+    const numInputs = getFormNumberInputs();
+    if (productBuyPriceInput) productBuyPriceInput.value = buyPrice;
+    else if (numInputs[0]) numInputs[0].value = buyPrice;
+
+    if (productSellPriceInput) productSellPriceInput.value = sellPrice;
+    else if (numInputs[1]) numInputs[1].value = sellPrice;
+
+    if (productStockInput) productStockInput.value = stock;
+    else if (numInputs[2]) numInputs[2].value = stock;
+  }
+
+  function readFormValues() {
+    const numInputs = getFormNumberInputs();
+    const name = (productNameInput?.value || '').trim();
+    const brand = productBrandInput?.value || 'Kaya';
+    const sku = (productSkuInput?.value || '').trim() || generateUniqueSku(brand);
+
+    const buyRaw = productBuyPriceInput ? productBuyPriceInput.value : numInputs[0]?.value;
+    const sellRaw = productSellPriceInput ? productSellPriceInput.value : numInputs[1]?.value;
+    const stockRaw = productStockInput ? productStockInput.value : numInputs[2]?.value;
+
+    return {
+      name,
+      sku,
+      brand,
+      buyPrice: parseFloat(buyRaw) || 0,
+      sellPrice: parseFloat(sellRaw) || 0,
+      stock: parseFloat(stockRaw) || 0
+    };
+  }
+
+  // Initialize Brand Controls
+  if (showKayaLogoCheckbox) showKayaLogoCheckbox.checked = brandSettings.showLogo;
+  if (showStickerPriceCheckbox) showStickerPriceCheckbox.checked = brandSettings.showPrice;
+
+  function updateBrandSettings() {
     brandSettings = {
       ...brandSettings,
       showLogo: showKayaLogoCheckbox ? showKayaLogoCheckbox.checked : true,
-      showPrice: showStickerPriceCheckbox ? showStickerPriceCheckbox.checked : true
+      showPrice: showStickerPriceCheckbox ? showStickerPriceCheckbox.checked : true,
+      kayaLogo: brandSettings.kayaLogo || DEFAULT_LOGO
     };
-    Storage.saveBrandSettings(brandSettings);
+    saveBrandSettingsSafe(brandSettings);
   }
 
-  showKayaLogoCheckbox?.addEventListener('change', saveCurrentBrandSettings);
-  showStickerPriceCheckbox?.addEventListener('change', saveCurrentBrandSettings);
+  showKayaLogoCheckbox?.addEventListener('change', updateBrandSettings);
+  showStickerPriceCheckbox?.addEventListener('change', updateBrandSettings);
 
   kayaLogoUploadInput?.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
@@ -126,20 +247,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const reader = new FileReader();
     reader.onload = () => {
       brandSettings.kayaLogo = reader.result;
-      Storage.saveBrandSettings(brandSettings);
+      saveBrandSettingsSafe(brandSettings);
       alert('Kaya লোগো আপডেট হয়েছে!');
     };
     reader.readAsDataURL(file);
   });
 
   resetLogoBtn?.addEventListener('click', () => {
-    brandSettings.kayaLogo = DEFAULT_KAYA_SVG;
-    Storage.saveBrandSettings(brandSettings);
+    brandSettings.kayaLogo = DEFAULT_LOGO;
+    saveBrandSettingsSafe(brandSettings);
     if (kayaLogoUploadInput) kayaLogoUploadInput.value = '';
     alert('ডিফল্ট KAYA লোগো রিসেট হয়েছে।');
   });
 
-  // Sync preset row/col when sticker size changes
+  // Sticker size preset helper
   stickerSizeSelect?.addEventListener('change', () => {
     const val = stickerSizeSelect.value;
     if (val === 'size-a4-grid') {
@@ -155,21 +276,26 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Generate SKU button
   generateSkuBtn?.addEventListener('click', () => {
-    productSkuInput.value = generateUniqueSku(productBrandInput?.value || 'Kaya');
+    if (productSkuInput) {
+      productSkuInput.value = generateUniqueSku(productBrandInput?.value || 'Kaya');
+    }
   });
 
-  // Reset form
   function resetProductForm() {
     productForm?.reset();
-    if (productIdInput) productIdInput.value = '';
-    if (productBuyPriceInput) productBuyPriceInput.value = 0;
-    if (productSellPriceInput) productSellPriceInput.value = 0;
-    if (productStockInput) productStockInput.value = 0;
+    setFormValues({
+      id: '',
+      name: '',
+      sku: '',
+      brand: 'Kaya',
+      buyPrice: 0,
+      sellPrice: 0,
+      stock: 0
+    });
     if (formTitle) formTitle.textContent = 'নতুন পণ্য যোগ করুন';
     if (saveProductBtn) saveProductBtn.textContent = 'পণ্য সেভ করুন';
-    cancelEditBtn?.style.setProperty('display', 'none');
+    if (cancelEditBtn) cancelEditBtn.style.display = 'none';
   }
 
   cancelEditBtn?.addEventListener('click', resetProductForm);
@@ -177,23 +303,17 @@ document.addEventListener('DOMContentLoaded', () => {
   // Add / Update Product
   productForm?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const name = productNameInput.value.trim();
-    const sku = productSkuInput.value.trim() || generateUniqueSku(productBrandInput?.value || 'Kaya');
-    const brand = productBrandInput?.value || 'Kaya';
-    onst numInputs = productForm.querySelectorAll('input[type="number"]');
-    const buyPrice = parseFloat(productBuyPriceInput?.value) || 0;
-    const sellPrice = parseFloat(productSellPriceInput?.value) || 0;
-    const stock = parseFloat(productStockInput?.value) || 0;
+    const { name, sku, brand, buyPrice, sellPrice, stock } = readFormValues();
 
     if (!name) {
       alert('পণ্যের নাম লিখুন।');
       return;
     }
 
-    const editId = productIdInput?.value;
+    const editId = (productIdInput?.value || '').trim();
     if (editId) {
       products = products.map((item) =>
-        item.id === editId
+        String(item.id) === editId
           ? { ...item, name, sku, brand, buyPrice, sellPrice, stock }
           : item
       );
@@ -216,14 +336,14 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    Storage.saveProducts(products);
+    saveProductsSafe(products);
     renderProducts(searchInput?.value || '');
     resetProductForm();
   });
 
   // Render Products Table
   function renderProducts(filterText = '') {
-    const query = filterText.trim().toLowerCase();
+    const query = String(filterText || '').trim().toLowerCase();
     const filtered = query
       ? products.filter(
           (p) =>
@@ -246,15 +366,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     productListBody.innerHTML = filtered
-      .map(
-        (p) => `
+      .map((p) => {
+        const buyVal = Number(p.buyPrice ?? p.buy_price ?? 0) || 0;
+        const sellVal = Number(p.sellPrice ?? p.sell_price ?? 0) || 0;
+        const stockVal = Number(p.stock ?? p.current_stock ?? 0) || 0;
+
+        return `
           <tr>
             <td><strong>${escapeHtml(p.sku)}</strong></td>
             <td>${escapeHtml(p.name)}</td>
             <td>${p.brand === 'Kaya' ? 'Kaya' : escapeHtml(p.brand || '-')}</td>
-            <td>৳${Number(p.buyPrice || 0)}</td>
-            <td><strong>৳${Number(p.sellPrice || 0)}</strong></td>
-            <td>${Number(p.stock || 0)}</td>
+            <td>৳${buyVal}</td>
+            <td><strong>৳${sellVal}</strong></td>
+            <td>${stockVal}</td>
             <td>
               <button type="button" class="btn-success btn-small" onclick="addToPrintQueue('${escapeHtml(p.id)}')">+ স্টিকার</button>
             </td>
@@ -263,8 +387,8 @@ document.addEventListener('DOMContentLoaded', () => {
               <button type="button" class="btn-danger" onclick="deleteProduct('${escapeHtml(p.id)}')">ডিলিট</button>
             </td>
           </tr>
-        `
-      )
+        `;
+      })
       .join('');
   }
 
@@ -272,28 +396,26 @@ document.addEventListener('DOMContentLoaded', () => {
     renderProducts(e.target.value);
   });
 
+  // Edit Product - Populate all fields cleanly
   window.editProduct = (id) => {
-    const p = products.find((item) => String(item.id) === String(id) || String(item.sku) === String(id));
+    const p = products.find(
+      (item) => String(item.id) === String(id) || String(item.sku) === String(id)
+    );
     if (!p) return;
 
-    const buyVal = p.buyPrice ?? p.buy_price ?? p.cost ?? 0;
-    const sellVal = p.sellPrice ?? p.sell_price ?? p.price ?? 0;
-    const stockVal = p.stock ?? p.current_stock ?? p.qty ?? 0;
+    const buyVal = Number(p.buyPrice ?? p.buy_price ?? p.cost ?? 0) || 0;
+    const sellVal = Number(p.sellPrice ?? p.sell_price ?? p.price ?? 0) || 0;
+    const stockVal = Number(p.stock ?? p.current_stock ?? p.qty ?? 0) || 0;
 
-    if (productIdInput) productIdInput.value = p.id || '';
-    if (productNameInput) productNameInput.value = p.name || '';
-    if (productSkuInput) productSkuInput.value = p.sku || '';
-    if (productBrandInput) productBrandInput.value = p.brand || 'Kaya';
-
-    // ফর্মের ভেতরের সব number ইনপুট ধরে ক্রয়মূল্য, বিক্রয়মূল্য ও স্টক বসানো
-    const formEl = document.getElementById('product-form') || document.querySelector('form');
-    const numInputs = formEl ? formEl.querySelectorAll('input[type="number"]') : [];
-
-    if (numInputs.length >= 3) {
-      numInputs[0].value = buyVal;
-      numInputs[1].value = sellVal;
-      numInputs[2].value = stockVal;
-    }
+    setFormValues({
+      id: p.id || '',
+      name: p.name || '',
+      sku: p.sku || '',
+      brand: p.brand || 'Kaya',
+      buyPrice: buyVal,
+      sellPrice: sellVal,
+      stock: stockVal
+    });
 
     if (formTitle) formTitle.textContent = 'পণ্য এডিট করুন';
     if (saveProductBtn) saveProductBtn.textContent = 'আপডেট সেভ করুন';
@@ -304,14 +426,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.deleteProduct = (id) => {
     if (!confirm('আপনি কি এই পণ্যটি তালিকা থেকে মুছে ফেলতে চান?')) return;
-    products = products.filter((item) => item.id !== id);
-    Storage.saveProducts(products);
+    products = products.filter((item) => String(item.id) !== String(id));
+    saveProductsSafe(products);
     renderProducts(searchInput?.value || '');
   };
 
-  // ==========================================
   // CSV Parsing & Mapping
-  // ==========================================
   function parseCsvRows(text) {
     const firstLine = text.split(/\r?\n/).find((l) => l.trim().length > 0) || '';
     const delimiter =
@@ -376,7 +496,6 @@ document.addEventListener('DOMContentLoaded', () => {
       firstColLower === 'sku' ||
       firstColLower === 'barcode' ||
       firstColLower === 'code' ||
-      (firstColLower === 'sku' && secondColLower === 'name') ||
       secondColLower === 'name'
     ) {
       startIndex = 1;
@@ -393,8 +512,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const rawStock = parseFloat(String(r[5] || '0').replace(/[^0-9.-]/g, '')) || 0;
 
       if (!rawName && !rawSku) continue;
-      if (rawSku.includes('Direct CSV Export') || rawName.includes('Direct CSV Export')) continue;
       if (rawSku.toLowerCase() === 'sku' && rawName.toLowerCase() === 'name') continue;
+      if (
+        rawSku.toLowerCase().includes('direct csv export') ||
+        rawName.toLowerCase().includes('direct csv export')
+      ) {
+        continue;
+      }
 
       const finalBrand = rawBrand || defaultBrand || 'Kaya';
       const finalSku = rawSku || `${skuPrefix}-${2000 + i}`;
@@ -413,7 +537,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return mapped;
   }
 
-  // Sample CSV download
   downloadSampleCsvBtn?.addEventListener('click', () => {
     const sampleCsv =
       '\uFEFFsku,name,brand,buy_price,sell_price,stock\n' +
@@ -429,7 +552,27 @@ document.addEventListener('DOMContentLoaded', () => {
     URL.revokeObjectURL(url);
   });
 
-  // Manual CSV file upload preview
+  function renderCsvPreviewTable() {
+    if (csvPreviewCount) csvPreviewCount.textContent = pendingCsvItems.length;
+    if (!csvPreviewBody) return;
+
+    csvPreviewBody.innerHTML = pendingCsvItems
+      .map(
+        (item, idx) => `
+          <tr>
+            <td>${escapeHtml(item.sku)}</td>
+            <td>${escapeHtml(item.name)}</td>
+            <td>${escapeHtml(item.brand)}</td>
+            <td>৳${item.buyPrice}</td>
+            <td>৳${item.sellPrice}</td>
+            <td>${item.stock}</td>
+            <td><button type="button" class="btn-danger btn-small" onclick="removePendingCsvRow(${idx})">×</button></td>
+          </tr>
+        `
+      )
+      .join('');
+  }
+
   csvFileInput?.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -448,28 +591,11 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
-        if (csvPreviewCount) csvPreviewCount.textContent = pendingCsvItems.length;
-        if (csvPreviewBody) {
-          csvPreviewBody.innerHTML = pendingCsvItems
-            .map(
-              (item, idx) => `
-                <tr>
-                  <td>${escapeHtml(item.sku)}</td>
-                  <td>${escapeHtml(item.name)}</td>
-                  <td>${escapeHtml(item.brand)}</td>
-                  <td>৳${item.buyPrice}</td>
-                  <td>৳${item.sellPrice}</td>
-                  <td>${item.stock}</td>
-                  <td><button type="button" class="btn-danger btn-small" onclick="removePendingCsvRow(${idx})">×</button></td>
-                </tr>
-              `
-            )
-            .join('');
-        }
-        csvPreviewSection?.style.setProperty('display', 'block');
+        renderCsvPreviewTable();
+        if (csvPreviewSection) csvPreviewSection.style.display = 'block';
       } catch (err) {
         console.error(err);
-        alert('CSV ফাইলটি পড়তে সমস্যা হয়েছে। সঠিক CSV ফাইল নির্বাচন করুন।');
+        alert('CSV ফাইলটি পড়তে সমস্যা হয়েছে।');
       }
     };
     reader.readAsText(file, 'UTF-8');
@@ -477,12 +603,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.removePendingCsvRow = (idx) => {
     pendingCsvItems.splice(idx, 1);
-    if (csvPreviewCount) csvPreviewCount.textContent = pendingCsvItems.length;
     if (pendingCsvItems.length === 0) {
-      csvPreviewSection?.style.setProperty('display', 'none');
+      if (csvPreviewSection) csvPreviewSection.style.display = 'none';
       return;
     }
-    csvFileInput?.dispatchEvent(new Event('change'));
+    renderCsvPreviewTable();
   };
 
   confirmCsvImportBtn?.addEventListener('click', () => {
@@ -497,34 +622,34 @@ document.addEventListener('DOMContentLoaded', () => {
         name: item.name,
         sku: item.sku,
         brand: item.brand,
-        buyPrice: item.buyPrice > 0 ? item.buyPrice : prev ? prev.buyPrice : 0,
+        buyPrice: item.buyPrice,
         sellPrice: item.sellPrice,
         stock: item.stock
       });
     });
 
     products = Array.from(existingMap.values());
-    Storage.saveProducts(products);
+    saveProductsSafe(products);
     renderProducts(searchInput?.value || '');
     pendingCsvItems = [];
     if (csvFileInput) csvFileInput.value = '';
-    csvPreviewSection?.style.setProperty('display', 'none');
+    if (csvPreviewSection) csvPreviewSection.style.display = 'none';
     alert('CSV থেকে পণ্যগুলো তালিকায় যুক্ত হয়েছে!');
   });
 
   cancelCsvImportBtn?.addEventListener('click', () => {
     pendingCsvItems = [];
     if (csvFileInput) csvFileInput.value = '';
-    csvPreviewSection?.style.setProperty('display', 'none');
+    if (csvPreviewSection) csvPreviewSection.style.display = 'none';
   });
 
-  // Live CSV Auto-Sync from Server (e.g. data/products.csv)
+  // Live CSV Sync
   async function syncProductsFromLiveCsv(showAlert = true) {
     const url = (liveCsvUrlInput?.value || 'data/products.csv').trim();
     if (!url) return;
 
     try {
-      const rawText = await Storage.fetchCsvFromUrl(url);
+      const rawText = await fetchCsvTextSafe(url);
       const cleanText = String(rawText || '').replace(/^\uFEFF/, '').trim();
       if (!cleanText) {
         if (showAlert) alert('CSV ফাইলটি খালি পাওয়া গেছে।');
@@ -550,7 +675,7 @@ document.addEventListener('DOMContentLoaded', () => {
           name: item.name,
           sku: item.sku,
           brand: item.brand,
-          buyPrice: item.buyPrice > 0 ? item.buyPrice : existing ? existing.buyPrice : 0,
+          buyPrice: item.buyPrice,
           sellPrice: item.sellPrice,
           stock: item.stock
         };
@@ -562,7 +687,7 @@ document.addEventListener('DOMContentLoaded', () => {
       );
 
       products = [...mergedProducts, ...manualOnlyProducts];
-      Storage.saveProducts(products);
+      saveProductsSafe(products);
       renderProducts(searchInput?.value || '');
 
       if (showAlert) {
@@ -578,15 +703,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   syncLiveCsvBtn?.addEventListener('click', () => syncProductsFromLiveCsv(true));
 
-  // ==========================================
   // Sticker Queue & Editable Mfg/Exp Dates
-  // ==========================================
   window.addToPrintQueue = (id) => {
-    const p = products.find((item) => item.id === id);
+    const p = products.find((item) => String(item.id) === String(id));
     if (!p) return;
 
+    const sellVal = Number(p.sellPrice ?? p.sell_price ?? 0) || 0;
     const dates = getDefaultMfgExp();
-    const existing = printQueue.find((q) => q.id === id);
+    const existing = printQueue.find((q) => String(q.id) === String(id));
     if (existing) {
       existing.qty += 1;
     } else {
@@ -594,7 +718,7 @@ document.addEventListener('DOMContentLoaded', () => {
         id: p.id,
         name: p.name,
         sku: p.sku,
-        sellPrice: p.sellPrice,
+        sellPrice: sellVal,
         brand: p.brand,
         qty: 1,
         mfg: dates.mfg,
@@ -606,7 +730,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.updateQueueQty = (id, newQty) => {
     const qty = Math.max(1, parseInt(newQty, 10) || 1);
-    const item = printQueue.find((q) => q.id === id);
+    const item = printQueue.find((q) => String(q.id) === String(id));
     if (item) {
       item.qty = qty;
       renderPrintQueue();
@@ -614,13 +738,13 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   window.updateQueueDate = (id, field, val) => {
-    const item = printQueue.find((q) => q.id === id);
+    const item = printQueue.find((q) => String(q.id) === String(id));
     if (!item) return;
     item[field] = String(val || '').trim();
   };
 
   window.removeFromQueue = (id) => {
-    printQueue = printQueue.filter((q) => q.id !== id);
+    printQueue = printQueue.filter((q) => String(q.id) !== String(id));
     renderPrintQueue();
   };
 
@@ -670,9 +794,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .join('');
   }
 
-  // ==========================================
   // Print Stickers (A4 / Custom Multi-Row Grid)
-  // ==========================================
   printStickersBtn?.addEventListener('click', () => {
     if (printQueue.length === 0) {
       alert('প্রিন্ট করার জন্য অন্তত একটি পণ্য স্টিকার কিউতে যোগ করুন।');
@@ -712,7 +834,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const hasLogo = showLogo && item.brand === 'Kaya';
         const leftHtml = hasLogo
-          ? `<div class="sticker-left"><img src="${brandSettings.kayaLogo || DEFAULT_KAYA_SVG}" alt="Kaya" /></div>`
+          ? `<div class="sticker-left"><img src="${brandSettings.kayaLogo || DEFAULT_LOGO}" alt="Kaya" /></div>`
           : '';
 
         const datesHtml = showDates
