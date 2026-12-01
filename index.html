@@ -224,6 +224,26 @@
             </tbody>
           </table>
         </div>
+        <!-- অটো-আপডেট CSV সেকশন -->
+          <div class="sticker-settings" style="margin-top: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+              <h3 style="font-size: 0.95rem; color: var(--primary-dark);">লাইভ CSV অটো-আপডেট</h3>
+              <button type="button" id="sync-live-csv-btn" class="btn-primary btn-small">এখনই CSV সিঙ্ক করুন</button>
+            </div>
+            <p class="small-label" style="margin-bottom: 8px;">
+              সার্ভারে রাখা <code>data/products.csv</code> ফাইল আপডেট করলে পেজ খুললেই বা বাটনে চাপলেই নতুন লিস্ট চলে আসবে।
+            </p>
+            <div class="form-row" style="align-items: center;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="live-csv-url" class="small-label">CSV ফাইলের পাথ / URL</label>
+                <input type="text" id="live-csv-url" value="data/products.csv" />
+              </div>
+              <label class="checkbox-label" style="margin-top: 14px;">
+                <input type="checkbox" id="auto-sync-csv" checked />
+                <span>পেজ খুললেই অটো সিঙ্ক</span>
+              </label>
+            </div>
+          </div>
       </div>
 
     </section>
