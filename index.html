@@ -78,6 +78,30 @@
               <button type="button" class="btn-outline hidden" id="cancel-edit-btn">বাতিল</button>
             </div>
           </form>
+
+          <!-- CSV ফাইল থেকে পণ্য ইমপোর্ট সেকশন -->
+          <div class="sticker-settings" style="margin-top: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+              <h3 style="font-size: 0.95rem; color: var(--primary-dark);">CSV ফাইল থেকে পণ্য ইমপোর্ট</h3>
+              <button type="button" id="download-sample-csv-btn" class="btn-small">স্যাম্পল CSV ডাউনলোড</button>
+            </div>
+            <p class="small-label" style="margin-bottom: 8px;">
+              কলাম: <code>sku, name, brand, buy_price, sell_price, stock</code> (UTF-8 encoding রাখলে বাংলা ঠিকঠাক আসবে)।
+            </p>
+            <div class="form-row" style="align-items: center;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="csv-default-brand" class="small-label">ডিফল্ট ব্র্যান্ড (CSV-তে না থাকলে)</label>
+                <select id="csv-default-brand">
+                  <option value="Kaya">Kaya</option>
+                  <option value="None">ব্র্যান্ড ছাড়া</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="csv-file-input" class="small-label">CSV ফাইল নির্বাচন করুন</label>
+                <input type="file" id="csv-file-input" accept=".csv,text/csv" />
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- ডান পাশ: বারকোড স্টিকার প্রিন্ট সেটিংস ও প্রিন্ট কিউ -->
@@ -141,6 +165,36 @@
               <button type="button" id="print-stickers-btn" class="btn-success">বারকোড প্রিন্ট করুন</button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- CSV প্রিভিউ ও বাল্ক সেভ প্যানেল -->
+      <div class="card hidden" id="csv-preview-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h2>CSV থেকে পাওয়া পণ্য প্রিভিউ (<span id="csv-preview-count">0</span>)</h2>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="confirm-csv-import-btn" class="btn-primary">সব পণ্য তালিকায় যোগ করুন</button>
+            <button type="button" id="cancel-csv-import-btn" class="btn-outline">বাতিল</button>
+          </div>
+        </div>
+        <p class="small-label" style="margin-bottom: 10px;">
+          প্রয়োজনে নিচের ঘরগুলোতে নাম, SKU, ব্র্যান্ড, দাম বা স্টক ঠিক করে নিতে পারেন।
+        </p>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>বারকোড / SKU</th>
+                <th>পণ্যের নাম</th>
+                <th>ব্র্যান্ড</th>
+                <th>ক্রয়মূল্য (৳)</th>
+                <th>বিক্রয়মূল্য (৳)</th>
+                <th>স্টক</th>
+                <th>বাদ দিন</th>
+              </tr>
+            </thead>
+            <tbody id="csv-preview-body"></tbody>
+          </table>
         </div>
       </div>
 
