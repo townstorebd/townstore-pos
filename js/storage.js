@@ -41,5 +41,17 @@ const Storage = {
 
   saveBrandSettings(settings) {
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+  },
+saveBrandSettings(settings) {
+    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+  },
+
+  async fetchCsvFromUrl(csvUrl = 'data/products.csv') {
+    const cacheBustUrl = `${csvUrl}${csvUrl.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    const response = await fetch(cacheBustUrl, { cache: 'no-store' });
+    if (!response.ok) {
+      throw new Error(`CSV লোড করা যায়নি (Status: ${response.status})`);
+    }
+    return await response.text();
   }
 };
