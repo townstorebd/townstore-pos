@@ -601,4 +601,157 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.updateQueueDate = (id, field, val) => {
     const item = printQueue.find((q) => q.id === id);
-    if (!item)
+    if (!item) return;
+    item[field] = String(val || '').trim();
+  };
+
+  window.removeFromQueue = (id) => {
+    printQueue = printQueue.filter((q) => q.id !== id);
+    renderPrintQueue();
+  };
+
+  clearQueueBtn?.addEventListener('click', () => {
+    printQueue = [];
+    renderPrintQueue();
+  });
+
+  function renderPrintQueue() {
+    if (!printQueueBody) return;
+
+    const totalStickers = printQueue.reduce((sum, item) => sum + (item.qty || 0), 0);
+    if (totalStickersCount) {
+      totalStickersCount.textContent = totalStickers;
+    }
+
+    if (printQueue.length === 0) {
+      printQueueBody.innerHTML =
+        '<tr><td colspan="3" class="empty-msg">নিচের তালিকা থেকে "+ স্টিকার" বাটনে ক্লিক করে যোগ করুন</td></tr>';
+      return;
+    }
+
+    printQueueBody.innerHTML = printQueue
+      .map(
+        (item) => `
+          <tr>
+            <td>
+              <strong>${escapeHtml(item.name)}</strong><br>
+              <small style="color:#64748b">${escapeHtml(item.sku)}</small>
+              <div class="date-inline-inputs">
+                <input type="text" value="${escapeHtml(item.mfg || '')}" placeholder="Mfg (DD/MM/YY)"
+                  title="Mfg Date" onchange="updateQueueDate('${escapeHtml(item.id)}', 'mfg', this.value)" />
+                <input type="text" value="${escapeHtml(item.exp || '')}" placeholder="Exp (DD/MM/YY)"
+                  title="Exp Date" onchange="updateQueueDate('${escapeHtml(item.id)}', 'exp', this.value)" />
+              </div>
+            </td>
+            <td>
+              <input type="number" class="queue-qty-input" min="1" value="${item.qty}"
+                onchange="updateQueueQty('${escapeHtml(item.id)}', this.value)" />
+            </td>
+            <td>
+              <button type="button" class="btn-danger" onclick="removeFromQueue('${escapeHtml(item.id)}')">×</button>
+            </td>
+          </tr>
+        `
+      )
+      .join('');
+  }
+
+  // ==========================================
+  // Print Stickers (A4 / Custom Multi-Row Grid)
+  // ==========================================
+  printStickersBtn?.addEventListener('click', () => {
+    if (printQueue.length === 0) {
+      alert('প্রিন্ট করার জন্য অন্তত একটি পণ্য স্টিকার কিউতে যোগ করুন।');
+      return;
+    }
+
+    const showLogo = showKayaLogoCheckbox ? showKayaLogoCheckbox.checked : true;
+    const showPrice = showStickerPriceCheckbox ? showStickerPriceCheckbox.checked : true;
+    const showDates = showMfgExpCheckbox ? showMfgExpCheckbox.checked : true;
+
+    const cols = Math.max(1, Math.min(6, parseInt(stickerColsInput?.value, 10) || 3));
+    const rowHeightMm = Math.max(18, Math.min(90, parseInt(stickerHeightMmInput?.value, 10) || 34));
+    const paperSize = paperSizeSelect?.value || 'A4 portrait';
+
+    let dynamicPageStyle = document.getElementById('dynamic-print-page-style');
+    if (!dynamicPageStyle) {
+      dynamicPageStyle = document.createElement('style');
+      dynamicPageStyle.id = 'dynamic-print-page-style';
+      document.head.appendChild(dynamicPageStyle);
+    }
+    dynamicPageStyle.textContent =
+      paperSize === 'auto'
+        ? '@media print { @page { size: auto; margin: 4mm; } }'
+        : `@media print { @page { size: ${paperSize}; margin: 6mm; } }`;
+
+    let stickersHtml = `
+      <div class="sticker-sheet" style="--sticker-cols: ${cols}; --sticker-height: ${rowHeightMm}mm; --sticker-gap: 4px;">
+    `;
+    const barcodeRenderTasks = [];
+    let counter = 0;
+
+    printQueue.forEach((item) => {
+      const count = Math.max(1, parseInt(item.qty, 10) || 1);
+      for (let i = 0; i < count; i++) {
+        counter++;
+        const svgId = `barcode-svg-${counter}`;
+
+        const hasLogo = showLogo && item.brand === 'Kaya';
+        const leftHtml = hasLogo
+          ? `<div class="sticker-left"><img src="${brandSettings.kayaLogo || DEFAULT_KAYA_SVG}" alt="Kaya" /></div>`
+          : '';
+
+        const datesHtml = showDates
+          ? `<div class="sticker-meta-line">Mfg: ${escapeHtml(item.mfg || '-')} | Exp: ${escapeHtml(item.exp || '-')}</div>`
+          : '';
+
+        const priceVal = Number(item.sellPrice || 0).toFixed(2);
+        const priceHtml = showPrice ? `<div class="sticker-price-line">Price: ${priceVal} BDT</div>` : '';
+
+        stickersHtml += `
+          <div class="sticker-card">
+            ${leftHtml}
+            <div class="sticker-right" style="${hasLogo ? '' : 'width: 100%;'}">
+              <div class="sticker-prod-name">${escapeHtml(item.name)}</div>
+              <svg id="${svgId}" class="sticker-barcode-svg"></svg>
+              ${datesHtml}
+              ${priceHtml}
+            </div>
+          </div>
+        `;
+
+        barcodeRenderTasks.push({ svgId, sku: String(item.sku || '000000') });
+      }
+    });
+
+    stickersHtml += '</div>';
+    if (printArea) {
+      printArea.innerHTML = stickersHtml;
+    }
+
+    barcodeRenderTasks.forEach((task) => {
+      if (typeof JsBarcode === 'function') {
+        JsBarcode(`#${task.svgId}`, task.sku, {
+          format: 'CODE128',
+          width: 1.4,
+          height: 20,
+          displayValue: true,
+          fontSize: 9,
+          margin: 0
+        });
+      }
+    });
+
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  });
+
+  // Initial Render & Auto-Sync
+  renderProducts();
+  renderPrintQueue();
+
+  if (autoSyncCsvCheckbox?.checked) {
+    syncProductsFromLiveCsv(false);
+  }
+});
