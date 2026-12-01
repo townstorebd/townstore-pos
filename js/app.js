@@ -279,21 +279,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const sellVal = p.sellPrice ?? p.sell_price ?? p.price ?? 0;
     const stockVal = p.stock ?? p.current_stock ?? p.qty ?? 0;
 
-    const idEl = document.getElementById('product-id') || document.querySelector('[name="product-id"]');
-    const nameEl = document.getElementById('product-name') || document.querySelector('[name="product-name"]');
-    const skuEl = document.getElementById('product-sku') || document.querySelector('[name="product-sku"]');
-    const brandEl = document.getElementById('product-brand') || document.querySelector('[name="product-brand"]');
-    const buyEl = document.getElementById('product-buy-price') || document.querySelector('[name="buy_price"]') || document.querySelector('[name="buyPrice"]');
-    const sellEl = document.getElementById('product-sell-price') || document.querySelector('[name="sell_price"]') || document.querySelector('[name="sellPrice"]');
-    const stockEl = document.getElementById('product-stock') || document.querySelector('[name="stock"]');
+    if (productIdInput) productIdInput.value = p.id || '';
+    if (productNameInput) productNameInput.value = p.name || '';
+    if (productSkuInput) productSkuInput.value = p.sku || '';
+    if (productBrandInput) productBrandInput.value = p.brand || 'Kaya';
 
-    if (idEl) idEl.value = p.id || '';
-    if (nameEl) nameEl.value = p.name || '';
-    if (skuEl) skuEl.value = p.sku || '';
-    if (brandEl) brandEl.value = p.brand || 'Kaya';
-    if (buyEl) buyEl.value = Number(buyVal) || 0;
-    if (sellEl) sellEl.value = Number(sellVal) || 0;
-    if (stockEl) stockEl.value = Number(stockVal) || 0;
+    // ফর্মের ভেতরের সব number ইনপুট ধরে ক্রয়মূল্য, বিক্রয়মূল্য ও স্টক বসানো
+    const formEl = document.getElementById('product-form') || document.querySelector('form');
+    const numInputs = formEl ? formEl.querySelectorAll('input[type="number"]') : [];
+
+    if (numInputs.length >= 3) {
+      numInputs[0].value = buyVal;
+      numInputs[1].value = sellVal;
+      numInputs[2].value = stockVal;
+    }
 
     if (formTitle) formTitle.textContent = 'পণ্য এডিট করুন';
     if (saveProductBtn) saveProductBtn.textContent = 'আপডেট সেভ করুন';
