@@ -1,0 +1,421 @@
+:root {
+  --primary: #1e6f50;
+  --primary-dark: #15523b;
+  --secondary: #4a5568;
+  --success: #0d9488;
+  --danger: #dc2626;
+  --bg: #f3f4f6;
+  --card-bg: #ffffff;
+  --border: #e5e7eb;
+  --text: #1f2937;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+/* টপ নেভিগেশন */
+.topbar {
+  background: var(--primary);
+  color: #fff;
+  padding: 14px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.topbar h1 {
+  font-size: 1.3rem;
+}
+
+.topbar h1 span {
+  font-size: 0.85rem;
+  font-weight: normal;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-left: 6px;
+}
+
+.nav-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.tab-btn {
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.tab-btn.active {
+  background: #fff;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.tab-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* মেইন কন্টেইনার */
+.container {
+  max-width: 1200px;
+  margin: 20px auto;
+  padding: 0 16px;
+}
+
+.grid-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 850px) {
+  .grid-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: var(--card-bg);
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border);
+}
+
+.card h2 {
+  font-size: 1.1rem;
+  margin-bottom: 14px;
+  color: var(--primary-dark);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+/* ফর্ম স্টাইল */
+.form-group {
+  margin-bottom: 12px;
+  flex: 1;
+}
+
+.form-row {
+  display: flex;
+  gap: 12px;
+}
+
+@media (max-width: 550px) {
+  .form-row {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.95rem;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.input-with-btn {
+  display: flex;
+  gap: 6px;
+}
+
+/* বাটনসমূহ */
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: 0.15s;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--primary-dark);
+}
+
+.btn-secondary {
+  background: var(--secondary);
+  color: #fff;
+}
+
+.btn-success {
+  background: var(--success);
+  color: #fff;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid #cbd5e1;
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+}
+
+.btn-small {
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* স্টিকার সেটিংস ও প্রিন্ট কিউ */
+.sticker-settings {
+  background: #f8fafc;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.logo-upload-box {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.small-label {
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.logo-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.queue-list-wrapper {
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.mini-table, .data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.mini-table th, .mini-table td,
+.data-table th, .data-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.mini-table th, .data-table th {
+  background: #f8fafc;
+  font-weight: 600;
+}
+
+.queue-qty-input {
+  width: 65px !important;
+  padding: 4px 6px !important;
+  text-align: center;
+}
+
+.queue-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.table-header h2 {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.table-header input {
+  max-width: 280px;
+}
+
+.table-responsive {
+  overflow-x: auto;
+}
+
+.empty-msg {
+  text-align: center;
+  color: #64748b;
+  padding: 16px !important;
+}
+
+/* প্রিন্ট এরিয়া সাধারণ অবস্থায় লুকানো */
+.print-only {
+  display: none;
+}
+
+/* ==========================================
+   প্রিন্ট স্টাইল (শুধুমাত্র বারকোড স্টিকারের জন্য)
+========================================== */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+    margin: 0;
+    padding: 0;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  /* থার্মাল লেবেল প্রিন্টার মোড (একটির পর একটি লেবেল) */
+  .sticker-sheet.size-38x25 .sticker-item {
+    width: 38mm;
+    height: 25mm;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .sticker-sheet.size-50x30 .sticker-item {
+    width: 50mm;
+    height: 30mm;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  /* A4 শীট গ্রিড মোড */
+  .sticker-sheet.size-a4-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4mm;
+    padding: 5mm;
+  }
+
+  .sticker-sheet.size-a4-grid .sticker-item {
+    border: 1px dashed #999;
+    height: 32mm;
+    page-break-inside: avoid;
+  }
+
+  .sticker-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1.5mm;
+    overflow: hidden;
+    background: #fff;
+    color: #000;
+  }
+
+  .sticker-logo {
+    max-height: 6mm;
+    max-width: 24mm;
+    object-fit: contain;
+    margin-bottom: 1px;
+  }
+
+  .sticker-brand-text {
+    font-size: 9pt;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin-bottom: 1px;
+  }
+
+  .sticker-title {
+    font-size: 7.5pt;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .sticker-barcode-svg {
+    width: 92%;
+    height: auto;
+    max-height: 11mm;
+  }
+
+  .sticker-price {
+    font-size: 8pt;
+    font-weight: 700;
+  }
+}
