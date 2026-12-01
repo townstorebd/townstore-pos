@@ -553,6 +553,7 @@ function getDefaultMfgExp() {
     const p = products.find((item) => item.id === id);
     if (!p) return;
 
+    const dates = getDefaultMfgExp();
     const existing = printQueue.find((q) => q.id === id);
     if (existing) {
       existing.qty += 1;
@@ -563,7 +564,9 @@ function getDefaultMfgExp() {
         sku: p.sku,
         sellPrice: p.sellPrice,
         brand: p.brand,
-        qty: 1
+        qty: 1,
+        mfg: dates.mfg,
+        exp: dates.exp
       });
     }
     renderPrintQueue();
