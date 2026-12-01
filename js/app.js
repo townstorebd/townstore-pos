@@ -180,6 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const name = productNameInput.value.trim();
     const sku = productSkuInput.value.trim() || generateUniqueSku(productBrandInput?.value || 'Kaya');
     const brand = productBrandInput?.value || 'Kaya';
+    onst numInputs = productForm.querySelectorAll('input[type="number"]');
     const buyPrice = parseFloat(productBuyPriceInput?.value) || 0;
     const sellPrice = parseFloat(productSellPriceInput?.value) || 0;
     const stock = parseFloat(productStockInput?.value) || 0;
