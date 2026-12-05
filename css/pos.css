@@ -14,23 +14,24 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-* {
+*, *::before, *::after {
   box-sizing: border-box;
 }
 
 html, body {
   height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
   overflow: hidden;
 }
 
 body {
-  margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 500 16px/1.35 "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
+  font: 500 clamp(14px, 1vw, 16px)/1.35 "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
   display: flex;
   flex-direction: column;
-  min-width: 1180px;
 }
 
 button, input, select {
@@ -50,10 +51,10 @@ button, input, select {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   min-height: 52px;
-  padding: 8px 22px;
+  padding: 6px clamp(12px, 1.8vw, 22px);
   background: #1E5A3C;
   color: #ffffff;
-  gap: 12px;
+  gap: 10px;
 }
 
 .brand-wrap {
@@ -64,10 +65,11 @@ button, input, select {
 }
 
 .brand-wrap b {
-  font-size: 20px;
+  font-size: clamp(17px, 1.4vw, 20px);
   font-weight: 700;
   line-height: 1.2;
   color: #ffffff;
+  white-space: nowrap;
 }
 
 .sub-badge {
@@ -78,6 +80,7 @@ button, input, select {
   font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
+  white-space: nowrap;
 }
 
 .nav-actions {
@@ -86,6 +89,7 @@ button, input, select {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .nav-btn {
@@ -132,14 +136,14 @@ button, input, select {
   white-space: nowrap;
 }
 
-/* Main Grid - Fixed Single Screen */
+/* Main Grid - Adapts to Viewport Height & Width */
 .app {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 395px;
-  gap: 16px;
-  padding: 12px 20px;
+  grid-template-columns: minmax(0, 1fr) clamp(330px, 27vw, 410px);
+  gap: clamp(10px, 1.2vw, 16px);
+  padding: clamp(8px, 1vh, 12px) clamp(12px, 1.5vw, 20px);
   overflow: hidden;
 }
 
@@ -148,6 +152,7 @@ button, input, select {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -158,12 +163,12 @@ button, input, select {
 
 #sc {
   width: 100%;
-  min-height: 48px;
+  min-height: 46px;
   padding: 6px 16px;
   border: 2.5px solid var(--gr);
   border-radius: 10px;
   background: var(--sf);
-  font-size: 20px;
+  font-size: clamp(16px, 1.35vw, 20px);
 }
 
 /* Dropdown List for Typed Letters / Names */
@@ -177,7 +182,7 @@ button, input, select {
   background: var(--sf);
   border: 2px solid var(--gr);
   border-radius: 10px;
-  max-height: 300px;
+  max-height: 280px;
   overflow-y: auto;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
 }
@@ -214,10 +219,13 @@ button, input, select {
 
 .msg {
   flex-shrink: 0;
-  min-height: 22px;
-  font-size: 15px;
+  min-height: 20px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--gr);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .msg.err {
@@ -228,7 +236,7 @@ button, input, select {
 .cart {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
   background: var(--sf);
   border: 2px solid var(--ln);
   border-radius: 12px;
@@ -244,13 +252,14 @@ th {
   top: 0;
   background: var(--soft);
   text-align: left;
-  font-size: 14px;
+  font-size: 13.5px;
   padding: 8px 10px;
   z-index: 1;
+  white-space: nowrap;
 }
 
 td {
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--ln);
   vertical-align: middle;
 }
@@ -274,28 +283,28 @@ tr.hl td {
 }
 
 .q button {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 7px;
   border: 2px solid var(--gr);
   background: var(--sf);
   color: var(--gr);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   cursor: pointer;
   line-height: 1;
 }
 
 .q output {
-  min-width: 26px;
+  min-width: 24px;
   text-align: center;
   font-weight: 700;
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .del-btn {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 7px;
   border: 1.5px solid var(--rd);
   background: #fff5f5;
@@ -312,10 +321,10 @@ tr.hl td {
 }
 
 .empty {
-  padding: 40px 20px;
+  padding: 36px 20px;
   text-align: center;
   color: var(--mu);
-  font-size: 18px;
+  font-size: 17px;
 }
 
 /* Right Checkout Panel - Fits cleanly inside single viewport */
@@ -323,34 +332,35 @@ tr.hl td {
   background: var(--sf);
   border: 2px solid var(--ln);
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: clamp(8px, 1vh, 12px) 14px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 4px;
+  gap: clamp(3px, 0.45vh, 6px);
   height: 100%;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
 }
 
 .right label {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--mu);
-  margin-top: 2px;
-  line-height: 1.2;
+  margin-top: 1px;
+  line-height: 1.15;
 }
 
 .right input,
 .right select {
   width: 100%;
-  min-height: 34px;
-  height: 34px;
+  min-height: 32px;
+  height: clamp(30px, 3.6vh, 35px);
   padding: 2px 10px;
   border: 1.5px solid var(--ln);
   border-radius: 8px;
   background: var(--bg);
-  font-size: 15px;
+  font-size: 14.5px;
 }
 
 .req-star {
@@ -365,14 +375,14 @@ tr.hl td {
 }
 
 .chip {
-  min-height: 32px;
-  padding: 0 11px;
+  min-height: 30px;
+  padding: 0 10px;
   border-radius: 8px;
   border: 1.5px solid var(--ln);
   background: var(--sf);
   font-weight: 700;
   cursor: pointer;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 .chip[aria-pressed="true"] {
@@ -388,21 +398,22 @@ tr.hl td {
 }
 
 .dr input {
-  width: 95px;
+  flex: 1;
+  min-width: 80px;
 }
 
 .tot {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 6px 0;
+  padding: 5px 0;
   border-top: 1.5px solid var(--ln);
   border-bottom: 1.5px solid var(--ln);
   margin: 2px 0;
 }
 
 .tot span:last-child {
-  font-size: 30px;
+  font-size: clamp(24px, 2.8vw, 30px);
   font-weight: 700;
   line-height: 1.05;
 }
@@ -413,24 +424,24 @@ tr.hl td {
   background: var(--gold);
   color: #16211A;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .note.bad {
   background: transparent;
   color: var(--rd);
   border: 1.5px solid var(--rd);
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 .btn {
-  min-height: 42px;
+  min-height: clamp(38px, 4.4vh, 44px);
   border-radius: 9px;
   border: 2px solid var(--gr);
   background: var(--gr);
   color: var(--gi);
   font-weight: 700;
-  font-size: 17px;
+  font-size: 16px;
   cursor: pointer;
   padding: 0 14px;
   margin-top: 2px;
@@ -440,8 +451,8 @@ tr.hl td {
   background: transparent;
   color: var(--rd);
   border-color: var(--rd);
-  min-height: 34px;
-  font-size: 14px;
+  min-height: 32px;
+  font-size: 13.5px;
 }
 
 .btn:disabled {
@@ -459,8 +470,8 @@ tr.hl td {
 }
 
 .dcin {
-  width: 82px;
-  min-height: 32px;
+  width: 80px;
+  min-height: 30px;
   padding: 2px 6px;
   border: 1.5px solid var(--ln);
   border-radius: 7px;
@@ -477,12 +488,13 @@ tr.hl td {
 /* Footer */
 footer {
   flex-shrink: 0;
-  padding: 4px 20px;
+  padding: 4px clamp(12px, 1.5vw, 20px);
   color: var(--mu);
-  font-size: 13px;
+  font-size: 12.5px;
   display: flex;
-  gap: 16px;
+  gap: 14px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 /* Receipt Modal */
@@ -494,13 +506,14 @@ footer {
   align-items: center;
   justify-content: center;
   z-index: 30;
+  padding: 12px;
 }
 
 .rc {
   background: var(--sf);
   border-radius: 16px;
   padding: 22px;
-  width: 420px;
+  width: min(420px, 100%);
   max-height: 90vh;
   overflow: auto;
 }
@@ -548,11 +561,74 @@ footer {
   color: var(--gr);
 }
 
+/* Small Laptop / Shorter Screen Height Adjustment */
+@media (max-height: 740px) and (min-width: 992px) {
+  .top-nav {
+    min-height: 46px;
+    padding: 4px 16px;
+  }
+  .right {
+    padding: 8px 12px;
+    gap: 2px;
+  }
+  .right input,
+  .right select {
+    height: 30px;
+    min-height: 30px;
+  }
+  .tot span:last-child {
+    font-size: 24px;
+  }
+  .btn {
+    min-height: 36px;
+    font-size: 15px;
+  }
+}
+
+/* Tablet & Smaller Screens */
+@media (max-width: 991px) {
+  html, body {
+    height: auto;
+    min-height: 100%;
+    overflow: auto;
+  }
+  body {
+    display: block;
+  }
+  .top-nav {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  .brand-wrap,
+  .top-nav .meta {
+    justify-self: center;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    overflow: visible;
+  }
+  .left {
+    overflow: visible;
+  }
+  .cart {
+    max-height: 320px;
+    flex: none;
+  }
+  .right {
+    height: auto;
+    overflow: visible;
+    gap: 8px;
+  }
+}
+
 @media print {
   html, body {
     height: auto;
+    width: auto;
     overflow: visible;
-    min-width: 0;
     display: block;
     background: #ffffff;
   }
