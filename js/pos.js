@@ -280,7 +280,7 @@
     $("req-phone-star")?.classList.toggle("hide", !credit);
     $("req-addr-star")?.classList.toggle("hide", !credit);
 
-    if ($("pd")) $("pd").placeholder = credit ? "০" : bn(c.T);
+    if ($("pd")) $("pd").placeholder = credit ? "0" : bn(c.T);
     if ($("rv")) $("rv").placeholder = bn(c.paid);
     if ($("rt")) $("rt").value = tk(c.chg);
 
