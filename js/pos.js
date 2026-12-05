@@ -201,12 +201,15 @@
     draw();
   };
 
+// Matches ONLY products whose name starts with the typed letter(s) (or exact SKU)
   function sug(t) {
     const q = String(t || "").trim().toLowerCase();
     if (!q) return [];
-    const matched = P.filter(
-      (p) => String(p.name || "").toLowerCase().includes(q) || String(p.sku || "").toLowerCase().includes(q)
-    );
+    const matched = P.filter((p) => {
+      const n = String(p.name || "").trim().toLowerCase();
+      const s = String(p.sku || "").trim().toLowerCase();
+      return n.startsWith(q) || s === q;
+    });
     return sortAlphabetically(matched).slice(0, 60);
   }
 
