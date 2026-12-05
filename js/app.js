@@ -828,9 +828,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const svgId = `barcode-svg-${counter}`;
 
         const hasLogo = showLogo && item.brand === 'Kaya';
-        const leftHtml = hasLogo
-          ? `<div class="sticker-left"><img src="${brandSettings.kayaLogo || DEFAULT_LOGO}" alt="Kaya" /></div>`
-          : '';
+       const activeLogoSrc =
+    typeof brandSettings.kayaLogo === 'string' && brandSettings.kayaLogo.trim()
+      ? brandSettings.kayaLogo.trim()
+      : DEFAULT_LOGO;
+  const leftHtml = hasLogo
+    ? `<div class="sticker-left"><img src="${activeLogoSrc}" alt="Kaya" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" /></div>`
+    : '';
 
         const datesHtml = showDates
           ? `<div class="sticker-meta-line">Mfg: ${escapeHtml(item.mfg || '-')} | Exp: ${escapeHtml(item.exp || '-')}</div>`
