@@ -16,19 +16,6 @@
     { id: "10", sku: "2000000000107", name: "প্রাকৃতিক লুফা", size: "১টি", sellPrice: 50, stock: 25, brand: "Kaya" }
   ];
 
-  function isCorruptedText(str) {
-    const s = String(str || "");
-    return /\?{3,}|/.test(s) || /direct csv export/i.test(s);
-  }
-
-  function cleanDisplayName(rawName, sku, fallbackIdx) {
-    const cleaned = String(rawName || "").trim();
-    if (!cleaned || isCorruptedText(cleaned)) {
-      return sku ? `পণ্য (${sku})` : `পণ্য #${fallbackIdx + 1}`;
-    }
-    return cleaned;
-  }
-
   function normalizeProducts(rawList) {
     if (!Array.isArray(rawList)) return [];
     const result = [];
@@ -39,11 +26,10 @@
       if (!rawName && !sku) return;
       if (/direct csv export/i.test(rawName) || /direct csv export/i.test(sku)) return;
 
-      const name = cleanDisplayName(rawName, sku, idx);
       result.push({
         id: String(item.id ?? item.i ?? `p_${idx + 1}`),
-        name,
-        size: isCorruptedText(item.size ?? item.s) ? "" : String(item.size ?? item.s ?? ""),
+        name: rawName || `Product ${sku}`,
+        size: String(item.size ?? item.s ?? ""),
         sellPrice: Number(item.sellPrice ?? item.sell_price ?? item.p ?? 0) || 0,
         stock: Number(item.stock ?? item.st ?? 0) || 0,
         brand: String(item.brand ?? "Kaya")
@@ -214,14 +200,13 @@
     draw();
   };
 
-  // Matches any typed character/letter anywhere in product name or SKU (sorted alphabetically)
   function sug(t) {
     const q = String(t || "").trim().toLowerCase();
     if (!q) return [];
     const matched = P.filter(
       (p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)
     );
-    return sortAlphabetically(matched).slice(0, 40);
+    return sortAlphabetically(matched).slice(0, 50);
   }
 
   window.scan = (raw) => {
@@ -510,60 +495,4 @@
   $("cad").oninput = tots;
   $("pm").onchange = function () {
     S.m = this.value;
-    if (this.value === "due" && S.paid === "") {
-      S.paid = "0";
-      $("pd").value = "0";
-    }
-    tots();
-    sc.focus();
-  };
-
-  document.querySelectorAll("#ctg .chip,#dmg .chip").forEach((b) => {
-    b.onclick = () => {
-      if (b.parentNode.id === "ctg") S.ct = b.dataset.v;
-      else S.dm = b.dataset.v;
-      tots();
-      sc.focus();
-    };
-  });
-
-  [$("rv"), $("pd"), $("dv"), $("cu"), $("cph"), $("cad")].forEach((el) => {
-    el.onkeydown = (ev) => {
-      if (ev.key === "Enter") { ev.preventDefault(); sc.focus(); }
-    };
-  });
-
-  $("fin").onclick = finish;
-  $("can").onclick = cancel;
-
-  document.addEventListener("keydown", (e) => {
-    if (!$("ov").classList.contains("hide")) {
-      if (e.key === "Enter") { e.preventDefault(); fresh(); }
-      return;
-    }
-    const map = {
-      F2: () => { sc.focus(); sc.select(); },
-      F6: () => $("rv").focus(),
-      F9: finish,
-      F10: cancel
-    };
-    if (map[e.key]) { e.preventDefault(); map[e.key](); }
-    else if (e.key === "Delete" && document.activeElement === sc && !sc.value && S.cart.length) {
-      S.cart.pop(); S.hl = ""; draw();
-    }
-  });
-
-  document.addEventListener("click", (e) => {
-    if (!$("ov").classList.contains("hide")) return;
-    if (!e.target.closest(".scan")) {
-      $("sug").classList.add("hide");
-    }
-    if (!e.target.closest("input,button,select,a")) sc.focus();
-  });
-
-  $("dt").textContent = new Date().toLocaleDateString("bn-BD", { dateStyle: "medium" });
-  $("inv").textContent = invNo();
-  renderCatalog();
-  draw();
-  sc.focus();
-})();
+    if (this.value
