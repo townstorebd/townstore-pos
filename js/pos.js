@@ -1,0 +1,522 @@
+/**
+ * TownStore POS Counter Logic (js/pos.js)
+ */
+
+(function () {
+  const FALLBACK_PRODUCTS = [
+    { id: "1", sku: "2000000000015", name: "দেশি মসুর ডাল", size: "৫০০ গ্রাম", sellPrice: 90, stock: 40, brand: "Kaya" },
+    { id: "2", sku: "2000000000022", name: "দেশি মুগ ডাল", size: "৫০০ গ্রাম", sellPrice: 100, stock: 35, brand: "Kaya" },
+    { id: "3", sku: "2000000000039", name: "পামপকিন সিড", size: "১৫০ গ্রাম", sellPrice: 150, stock: 12, brand: "Kaya" },
+    { id: "4", sku: "2000000000046", name: "যবের আটা", size: "১ কেজি", sellPrice: 200, stock: 18, brand: "Kaya" },
+    { id: "5", sku: "2000000000053", name: "জোয়ান", size: "৫০ গ্রাম", sellPrice: 40, stock: 60, brand: "Kaya" },
+    { id: "6", sku: "2000000000060", name: "জিরা গুঁড়া", size: "১০০ গ্রাম", sellPrice: 150, stock: 22, brand: "Kaya" },
+    { id: "7", sku: "2000000000077", name: "কালোজিরা", size: "১০০ গ্রাম", sellPrice: 80, stock: 30, brand: "Kaya" },
+    { id: "8", sku: "2000000000084", name: "কাঁচা হলুদ গুঁড়া", size: "৭৫ গ্রাম", sellPrice: 190, stock: 14, brand: "Kaya" },
+    { id: "9", sku: "2000000000091", name: "লাল চন্দন গুড়া", size: "৫০ গ্রাম", sellPrice: 150, stock: 9, brand: "Kaya" },
+    { id: "10", sku: "2000000000107", name: "প্রাকৃতিক লুফা", size: "১টি", sellPrice: 50, stock: 25, brand: "Kaya" }
+  ];
+
+  function normalizeProducts(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList
+      .map((item, idx) => {
+        const name = String(item.name ?? item.n ?? "").trim();
+        const sku = String(item.sku ?? item.b ?? item.barcode ?? "").trim();
+        if (!name && !sku) return null;
+        return {
+          id: String(item.id ?? item.i ?? `p_${idx + 1}`),
+          name: name || `Product ${sku}`,
+          size: String(item.size ?? item.s ?? ""),
+          sellPrice: Number(item.sellPrice ?? item.sell_price ?? item.p ?? 0) || 0,
+          stock: Number(item.stock ?? item.st ?? 0) || 0,
+          brand: String(item.brand ?? "Kaya")
+        };
+      })
+      .filter(Boolean);
+  }
+
+  function loadProducts() {
+    try {
+      if (typeof Storage !== "undefined" && typeof Storage.getProducts === "function") {
+        const fromStorage = Storage.getProducts();
+        if (Array.isArray(fromStorage) && fromStorage.length) {
+          return normalizeProducts(fromStorage);
+        }
+      }
+    } catch (e) {}
+
+    try {
+      const appList = JSON.parse(localStorage.getItem("townstore_pos_products_v1") || "null");
+      if (Array.isArray(appList) && appList.length) return normalizeProducts(appList);
+    } catch (e) {}
+
+    try {
+      const legacyList = JSON.parse(localStorage.getItem("ts_products_v1") || "null");
+      if (Array.isArray(legacyList) && legacyList.length) return normalizeProducts(legacyList);
+    } catch (e) {}
+
+    return normalizeProducts(FALLBACK_PRODUCTS);
+  }
+
+  function saveProducts() {
+    const forApp = P.map((p) => ({
+      id: p.id,
+      sku: p.sku,
+      name: p.name,
+      size: p.size,
+      brand: p.brand,
+      sellPrice: p.sellPrice,
+      stock: p.stock
+    }));
+
+    try {
+      if (typeof Storage !== "undefined" && typeof Storage.saveProducts === "function") {
+        Storage.saveProducts(forApp);
+      }
+    } catch (e) {}
+
+    try { localStorage.setItem("townstore_pos_products_v1", JSON.stringify(forApp)); } catch (e) {}
+    try {
+      const forLegacy = P.map((p, i) => ({
+        i: i + 1, n: p.name, s: p.size, p: p.sellPrice, st: p.stock, b: p.sku
+      }));
+      localStorage.setItem("ts_products_v1", JSON.stringify(forLegacy));
+    } catch (e) {}
+  }
+
+  let P = loadProducts();
+  window.P = P;
+
+  let CU = {};
+  try { CU = JSON.parse(localStorage.getItem("ts_customers_v1") || "{}"); } catch (e) {}
+  function saveCU() { try { localStorage.setItem("ts_customers_v1", JSON.stringify(CU)); } catch (e) {} }
+
+  const PM = { cash: "নগদ", bkash: "বিকাশ", nagad: "নগদ অ্যাপ", card: "কার্ড", due: "বাকি" };
+  const S = { cart: [], hl: "", m: "cash", ct: "retail", dm: "tk", dv: "", paid: "", recv: "", n: 1 };
+
+  const $ = (id) => document.getElementById(id);
+  const bn = (n) => Number(n || 0).toLocaleString("bn-BD", { maximumFractionDigits: 0 });
+  const tk = (n) => "৳ " + bn(n);
+  const num = (v) => Math.max(0, parseInt(String(v || "").replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c)), 10) || 0);
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const cleanPhone = (v) => String(v || "").replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g, "");
+
+  let AC;
+  function beep(ok) {
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.frequency.value = ok ? 1500 : 220;
+      o.type = ok ? "sine" : "square";
+      g.gain.value = 0.12;
+      o.connect(g); g.connect(AC.destination);
+      o.start(); o.stop(AC.currentTime + (ok ? 0.07 : 0.35));
+    } catch (e) {}
+  }
+
+  function say(t, err) {
+    const m = $("msg");
+    m.textContent = t;
+    m.className = "msg" + (err ? " err" : "");
+  }
+
+  function ud(l) {
+    const s = String(l.d || "").trim().replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c));
+    const v = parseInt(s, 10) || 0;
+    if (v < 0) return 0;
+    return Math.min(l.p.sellPrice, /%$/.test(s) ? Math.round(l.p.sellPrice * Math.min(v, 100) / 100) : v);
+  }
+
+  function net(l) { return Math.max(0, l.p.sellPrice - ud(l)); }
+
+  function calc() {
+    let sub = 0;
+    S.cart.forEach((l) => { sub += net(l) * l.q; });
+    const v = num(S.dv);
+    const d = S.dm === "pct" ? Math.round(sub * Math.min(v, 100) / 100) : Math.min(v, sub);
+    const T = Math.max(0, sub - d);
+    const isDueMode = $("pm").value === "due";
+    const paid = isDueMode
+      ? Math.min(num(S.paid), T)
+      : (S.paid === "" ? T : Math.min(num(S.paid), T));
+    const rec = S.recv === "" ? paid : num(S.recv);
+    return {
+      sub, d, T, paid, rec,
+      chg: Math.max(0, rec - paid),
+      due: Math.max(0, T - paid),
+      short: Math.max(0, paid - rec)
+    };
+  }
+
+  function getCustomerInfo() {
+    const rawName = $("cu").value.trim();
+    const phone = cleanPhone($("cph").value);
+    const addr = $("cad").value.trim();
+    const displayName = rawName || "Unknown / Anonymous";
+    return { rawName, displayName, phone, addr };
+  }
+
+  function isCreditSale(c) {
+    return $("pm").value === "due" || c.due > 0;
+  }
+
+  window.ldisc = (id, v) => {
+    const l = S.cart.find((x) => x.p.id === String(id));
+    if (!l) return;
+    l.d = v;
+    draw();
+    $("sc").focus();
+  };
+
+  window.put = (p, q) => {
+    if (!p) return;
+    const l = S.cart.find((x) => x.p.id === p.id);
+    if ((l ? l.q : 0) + q > p.stock) {
+      beep(false);
+      say(`${p.name}: স্টকে আছে মাত্র ${bn(p.stock)} টি। এর বেশি বিক্রি করা যাবে না।`, true);
+      return;
+    }
+    if (l) l.q += q;
+    else S.cart.push({ p, q, d: "" });
+    S.hl = p.id;
+    beep(true);
+    say(`${p.name}${p.size ? " · " + p.size : ""} × ${bn(q)} · ${tk(p.sellPrice)}`, false);
+    draw();
+  };
+
+  function sug(t) {
+    const q = String(t || "").trim().toLowerCase();
+    return P.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)).slice(0, 7);
+  }
+
+  window.scan = (raw) => {
+    let s = String(raw || "").trim().replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c));
+    let q = 1;
+    const m = s.match(/^(\d{1,3})\*(.+)$/);
+    if (!s) return;
+    if (m) { q = num(m[1]) || 1; s = m[2].trim(); }
+
+    let p = P.find((x) => String(x.sku).toLowerCase() === s.toLowerCase());
+    if (!p && !/^\d+$/.test(s)) p = sug(s)[0];
+
+    if (p) {
+      put(p, q);
+    } else {
+      beep(false);
+      say("এই বারকোড বা পণ্য পাওয়া যায়নি। আবার স্ক্যান করুন বা তালিকা থেকে বাছুন।", true);
+    }
+    $("sc").value = "";
+    $("sug").classList.add("hide");
+  };
+
+  window.setq = (id, d) => {
+    const l = S.cart.find((x) => x.p.id === String(id));
+    if (!l) return;
+    if (d > 0 && l.q + d > l.p.stock) {
+      beep(false);
+      say(`${l.p.name}: স্টকে আছে মাত্র ${bn(l.p.stock)} টি`, true);
+      return;
+    }
+    l.q += d;
+    if (l.q <= 0) S.cart = S.cart.filter((x) => x !== l);
+    S.hl = "";
+    draw();
+    $("sc").focus();
+  };
+
+  function draw() {
+    $("rows").innerHTML = S.cart.map((l, i) => {
+      const p = l.p;
+      const rem = p.stock - l.q;
+      return `<tr data-i="${esc(p.id)}" class="${S.hl === p.id ? "hl" : ""}">
+        <td>${bn(i + 1)}</td>
+        <td><b>${esc(p.name)}</b><div style="color:var(--mu);font-size:14px">${esc(p.size)} · <span style="font-family:monospace">${esc(p.sku)}</span></div></td>
+        <td><span class="${rem <= 5 ? "lo" : ""}">${bn(rem)}</span></td>
+        <td class="r">${tk(p.sellPrice)}</td>
+        <td class="r"><input class="dcin" type="text" tabindex="-1" inputmode="numeric" value="${esc(l.d || "")}" placeholder="৳ বা %" onchange="ldisc('${esc(p.id)}',this.value)" onkeydown="if(event.key==='Enter'){this.blur()}"></td>
+        <td><div class="q"><button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',-1)">−</button><output>${bn(l.q)}</output><button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',1)">+</button></div></td>
+        <td class="r"><b>${tk(net(l) * l.q)}</b></td>
+      </tr>`;
+    }).join("");
+    $("emp").classList.toggle("hide", !!S.cart.length);
+    const wrap = $("rows").parentNode.parentNode;
+    wrap.scrollTop = wrap.scrollHeight;
+    tots();
+  }
+
+  function tots() {
+    const c = calc();
+    const cust = getCustomerInfo();
+    const credit = isCreditSale(c);
+
+    $("tt").textContent = tk(c.T);
+    document.querySelectorAll("#ctg .chip").forEach((b) => b.setAttribute("aria-pressed", String(S.ct === b.dataset.v)));
+    document.querySelectorAll("#dmg .chip").forEach((b) => b.setAttribute("aria-pressed", String(S.dm === b.dataset.v)));
+
+    $("req-name-star").classList.toggle("hide", !credit);
+    $("req-phone-star").classList.toggle("hide", !credit);
+    $("req-addr-star").classList.toggle("hide", !credit);
+
+    $("pd").placeholder = credit ? "০" : bn(c.T);
+    $("rv").placeholder = bn(c.paid);
+    $("rt").value = tk(c.chg);
+
+    let h = "";
+    const missingCreditFields = [];
+    if (credit) {
+      if (!cust.rawName) missingCreditFields.push("নাম");
+      if (!cust.phone) missingCreditFields.push("ফোন নম্বর");
+      if (!cust.addr) missingCreditFields.push("ঠিকানা");
+    }
+
+    if (c.short) {
+      h = `<div class="note bad">আরও ${tk(c.short)} কম আছে</div>`;
+    } else if (credit && missingCreditFields.length) {
+      h = `<div class="note bad">বাকীতে বিক্রির জন্য ${missingCreditFields.join(", ")} অবশ্যই পূরণ করুন</div>`;
+    } else if (c.due > 0) {
+      h = `<div class="note bad">বাকি থাকবে ${tk(c.due)} (${esc(cust.displayName)})</div>`;
+    } else if (c.chg > 0) {
+      h = `<div class="note">ফেরত দিন: ${tk(c.chg)}</div>`;
+    }
+    $("cg").innerHTML = h;
+
+    const f = $("fin");
+    f.disabled = !S.cart.length || c.short > 0 || (credit && missingCreditFields.length > 0);
+    f.textContent = credit ? "বাকি বিক্রয় সম্পন্ন করুন" : "বিক্রয় সম্পন্ন করুন";
+    $("can").disabled = !S.cart.length;
+  }
+
+  function resetUI() {
+    $("pd").value = "";
+    $("rv").value = "";
+    $("dv").value = "";
+    $("cu").value = "";
+    $("cph").value = "";
+    $("cad").value = "";
+    $("pm").value = "cash";
+  }
+
+  function invNo() {
+    return "বিল নং TS-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + ("00" + S.n).slice(-3);
+  }
+
+  function finish() {
+    const c = calc();
+    const cust = getCustomerInfo();
+    const credit = isCreditSale(c);
+
+    if (!S.cart.length || c.short > 0) return;
+    if (credit && (!cust.rawName || !cust.phone || !cust.addr)) {
+      say("বাকীতে পণ্য নিতে গ্রাহকের নাম, ফোন নম্বর এবং ঠিকানা অবশ্যই পূরণ করতে হবে।", true);
+      return;
+    }
+
+    S.cart.forEach((l) => {
+      const target = P.find((x) => x.id === l.p.id);
+      if (target) target.stock = Math.max(0, target.stock - l.q);
+    });
+    saveProducts();
+    renderCatalog($("cat-search").value);
+
+    if (cust.phone || cust.rawName) {
+      const key = cust.phone || cust.rawName;
+      const prev = CU[key] || { k: 0, s: 0, due: 0 };
+      CU[key] = {
+        n: cust.rawName || prev.n || "Unknown / Anonymous",
+        ph: cust.phone || prev.ph || "",
+        a: cust.addr || prev.a || "",
+        t: S.ct,
+        k: (prev.k || 0) + 1,
+        s: (prev.s || 0) + c.T,
+        due: (prev.due || 0) + c.due
+      };
+      saveCU();
+    }
+
+    const t = new Date();
+    const items = S.cart.map((l) => ({ n: l.p.name, p: net(l), q: l.q }));
+    const payMode = $("pm").value;
+    const custMetaHtml =
+      (cust.phone ? `<div class="l"><span>ফোন</span><span>${esc(cust.phone)}</span></div>` : "") +
+      (cust.addr ? `<div class="l"><span>ঠিকানা</span><span>${esc(cust.addr)}</span></div>` : "");
+
+    $("rc").innerHTML =
+      `<div class="ok">বিক্রয় সম্পন্ন হয়েছে</div>
+      <b style="font-size:20px">টাউনস্টোর</b>
+      <div class="l"><span>${invNo()}</span><span>${t.toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" })}</span></div>
+      <div class="l"><span>গ্রাহক (${S.ct === "dealer" ? "ডিলার" : "খুচরা"})</span><span>${esc(cust.displayName)}</span></div>
+      ${custMetaHtml}
+      <hr>` +
+      items.map((x) => `<div class="l"><span>${esc(x.n)} × ${bn(x.q)}</span><span>${tk(x.p * x.q)}</span></div>`).join("") +
+      `<hr>` +
+      (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
+      `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>
+      <div class="l"><span>পরিশোধ (${PM[payMode] || "নগদ"})</span><span>${tk(c.paid)}</span></div>` +
+      (c.chg ? `<div class="l"><span>ফেরত</span><span>${tk(c.chg)}</span></div>` : "") +
+      (c.due ? `<div class="l"><b>বাকি</b><b>${tk(c.due)}</b></div>` : "") +
+      `<hr><div class="l" style="justify-content:center">আবার আসবেন</div>
+      <div class="acts">
+        <button type="button" class="btn alt" onclick="window.print()">প্রিন্ট</button>
+        <button type="button" class="btn" id="nw">নতুন বিক্রয় (Enter)</button>
+      </div>`;
+
+    $("ov").classList.remove("hide");
+    $("nw").focus();
+    $("nw").onclick = fresh;
+  }
+
+  function fresh() {
+    S.cart = [];
+    S.hl = "";
+    S.dv = "";
+    S.dm = "tk";
+    S.paid = "";
+    S.recv = "";
+    S.m = "cash";
+    S.ct = "retail";
+    S.n++;
+    resetUI();
+    $("ov").classList.add("hide");
+    say("");
+    $("inv").textContent = invNo();
+    draw();
+    $("sc").focus();
+  }
+
+  function cancel() {
+    const b = $("can");
+    if (!S.cart.length) return;
+    if (b.dataset.ask) {
+      b.dataset.ask = "";
+      b.textContent = "বাতিল করুন";
+      fresh();
+      return;
+    }
+    b.dataset.ask = "1";
+    b.textContent = "নিশ্চিত? আবার চাপুন";
+    setTimeout(() => { b.dataset.ask = ""; b.textContent = "বাতিল করুন"; }, 3000);
+  }
+
+  function renderCatalog(filterText = "") {
+    const q = String(filterText || "").trim().toLowerCase();
+    const sorted = [...P].sort((a, b) =>
+      a.name.localeCompare(b.name, ["bn", "en"], { sensitivity: "base" })
+    );
+    const list = q
+      ? sorted.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+      : sorted;
+
+    if (!list.length) {
+      $("alpha-list").innerHTML = `<span style="color:var(--mu);font-size:14px">কোনো পণ্য পাওয়া যায়নি</span>`;
+      return;
+    }
+
+    $("alpha-list").innerHTML = list.map((p) => {
+      const idx = P.indexOf(p);
+      return `<button type="button" class="alpha-item" onclick="put(P[${idx}],1);$('sc').focus()">
+        <span>${esc(p.name)}</span>
+        <span class="pr">${tk(p.sellPrice)}</span>
+        <span class="st">(${bn(p.stock)})</span>
+      </button>`;
+    }).join("");
+  }
+
+  $("cat-search").oninput = (e) => renderCatalog(e.target.value);
+
+  const sc = $("sc");
+  sc.onkeydown = (e) => {
+    if (e.key === "Enter") { e.preventDefault(); scan(sc.value); }
+    if (e.key === "Escape") { sc.value = ""; $("sug").classList.add("hide"); }
+  };
+  sc.oninput = () => {
+    const t = sc.value.trim();
+    const b = $("sug");
+    if (!t || /^[\d০-৯*]+$/.test(t)) { b.classList.add("hide"); return; }
+    const f = sug(t);
+    b.innerHTML = f.map((p) => {
+      const idx = P.indexOf(p);
+      return `<button type="button" tabindex="-1" onclick="put(P[${idx}],1);$('sc').value='';$('sug').classList.add('hide');$('sc').focus()">
+        <span><b>${esc(p.name)}</b> ${p.size ? "· " + esc(p.size) : ""} <small style="color:var(--mu)">(${esc(p.sku)})</small></span>
+        <b>${tk(p.sellPrice)}</b>
+      </button>`;
+    }).join("");
+    b.classList.toggle("hide", !f.length);
+  };
+
+  $("rv").oninput = function () { S.recv = this.value; tots(); };
+  $("pd").oninput = function () { S.paid = this.value; tots(); };
+  $("dv").oninput = function () { S.dv = this.value; tots(); };
+  $("cu").oninput = tots;
+  $("cph").oninput = function () {
+    const ph = cleanPhone(this.value);
+    const known = CU[ph];
+    if (known) {
+      if (!$("cu").value.trim() && known.n) $("cu").value = known.n;
+      if (!$("cad").value.trim() && known.a) $("cad").value = known.a;
+    }
+    tots();
+  };
+  $("cad").oninput = tots;
+  $("pm").onchange = function () {
+    S.m = this.value;
+    if (this.value === "due" && S.paid === "") {
+      S.paid = "0";
+      $("pd").value = "0";
+    }
+    tots();
+    sc.focus();
+  };
+
+  document.querySelectorAll("#ctg .chip,#dmg .chip").forEach((b) => {
+    b.onclick = () => {
+      if (b.parentNode.id === "ctg") S.ct = b.dataset.v;
+      else S.dm = b.dataset.v;
+      tots();
+      sc.focus();
+    };
+  });
+
+  [$("rv"), $("pd"), $("dv"), $("cu"), $("cph"), $("cad")].forEach((el) => {
+    el.onkeydown = (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); sc.focus(); }
+    };
+  });
+
+  $("fin").onclick = finish;
+  $("can").onclick = cancel;
+
+  document.addEventListener("keydown", (e) => {
+    if (!$("ov").classList.contains("hide")) {
+      if (e.key === "Enter") { e.preventDefault(); fresh(); }
+      return;
+    }
+    const map = {
+      F2: () => { sc.focus(); sc.select(); },
+      F6: () => $("rv").focus(),
+      F9: finish,
+      F10: cancel
+    };
+    if (map[e.key]) { e.preventDefault(); map[e.key](); }
+    else if (e.key === "Delete" && document.activeElement === sc && !sc.value && S.cart.length) {
+      S.cart.pop(); S.hl = ""; draw();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!$("ov").classList.contains("hide")) return;
+    if (!e.target.closest("input,button,select,summary,details,a")) sc.focus();
+  });
+
+  $("demo").innerHTML = P.map((p) =>
+    `<button type="button" tabindex="-1" onclick="scan('${esc(p.sku)}');$('sc').focus()">
+      <span>${esc(p.name)}</span>
+      <span style="color:var(--mu)">${esc(p.sku)}</span>
+    </button>`
+  ).join("");
+
+  $("dt").textContent = new Date().toLocaleDateString("bn-BD", { dateStyle: "medium" });
+  $("inv").textContent = invNo();
+  renderCatalog();
+  draw();
+  sc.focus();
+})();
