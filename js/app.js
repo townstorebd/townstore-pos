@@ -833,7 +833,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? brandSettings.kayaLogo.trim()
       : DEFAULT_LOGO;
   const leftHtml = hasLogo
-    ? `<div class="sticker-left"><img src="${activeLogoSrc}" alt="Kaya" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" /></div>`
+    ? `<div class="sticker-left"><img src="${DEFAULT_LOGO}" alt="Kaya" onerror="this.onerror=null;this.src='images/kaya-logo.png';" /></div>`
     : '';
 
         const datesHtml = showDates
