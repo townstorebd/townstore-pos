@@ -532,8 +532,11 @@ function updateScanDropdown() {
       const ph = cleanPhone(this.value);
       const known = CU[ph];
       if (known) {
-        if ($("cu") && !$("cu").value.trim() && known.n) $("cu").value = known.n;
-        if ($("cad") && !$("cad").value.trim() && known.a) $("cad").value = known.a;
+        if ($("cu") && known.n) $("cu").value = known.n;
+        if ($("cad") && known.a) $("cad").value = known.a;
+        if (known.t && (known.t === "retail" || known.t === "dealer")) {
+          S.ct = known.t;
+        }
       }
       tots();
     };
