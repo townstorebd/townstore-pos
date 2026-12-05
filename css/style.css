@@ -405,16 +405,6 @@ button {
   display: none;
 }
 
-@media print {
-  * {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  .sticker-card img,
-  .sticker-logo {
-    filter: none !important;
-  }
 
   @page {
     margin: 6mm;
