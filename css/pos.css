@@ -607,3 +607,24 @@ footer {
   font-variant-numeric: normal;
   font-weight: 600;
 }
+.c {
+  text-align: center;
+}
+
+.del-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1.5px solid var(--rd);
+  background: #fff5f5;
+  color: var(--rd);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.del-btn:hover {
+  background: var(--rd);
+  color: #ffffff;
+}
