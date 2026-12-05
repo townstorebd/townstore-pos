@@ -495,4 +495,60 @@
   $("cad").oninput = tots;
   $("pm").onchange = function () {
     S.m = this.value;
-    if (this.value
+    if (this.value === "due" && S.paid === "") {
+      S.paid = "0";
+      $("pd").value = "0";
+    }
+    tots();
+    sc.focus();
+  };
+
+  document.querySelectorAll("#ctg .chip,#dmg .chip").forEach((b) => {
+    b.onclick = () => {
+      if (b.parentNode.id === "ctg") S.ct = b.dataset.v;
+      else S.dm = b.dataset.v;
+      tots();
+      sc.focus();
+    };
+  });
+
+  [$("rv"), $("pd"), $("dv"), $("cu"), $("cph"), $("cad")].forEach((el) => {
+    el.onkeydown = (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); sc.focus(); }
+    };
+  });
+
+  $("fin").onclick = finish;
+  $("can").onclick = cancel;
+
+  document.addEventListener("keydown", (e) => {
+    if (!$("ov").classList.contains("hide")) {
+      if (e.key === "Enter") { e.preventDefault(); fresh(); }
+      return;
+    }
+    const map = {
+      F2: () => { sc.focus(); sc.select(); },
+      F6: () => $("rv").focus(),
+      F9: finish,
+      F10: cancel
+    };
+    if (map[e.key]) { e.preventDefault(); map[e.key](); }
+    else if (e.key === "Delete" && document.activeElement === sc && !sc.value && S.cart.length) {
+      S.cart.pop(); S.hl = ""; draw();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!$("ov").classList.contains("hide")) return;
+    if (!e.target.closest(".scan")) {
+      $("sug").classList.add("hide");
+    }
+    if (!e.target.closest("input,button,select,a")) sc.focus();
+  });
+
+  $("dt").textContent = new Date().toLocaleDateString("bn-BD", { dateStyle: "medium" });
+  $("inv").textContent = invNo();
+  renderCatalog();
+  draw();
+  sc.focus();
+})();
