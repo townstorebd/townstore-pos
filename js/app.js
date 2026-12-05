@@ -36,28 +36,36 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function loadBrandSettingsSafe() {
-    try {
-      if (typeof Storage !== 'undefined' && typeof Storage.getBrandSettings === 'function') {
-        const s = Storage.getBrandSettings();
-        if (s && typeof s === 'object') {
-          return {
-            showLogo: typeof s.showLogo === 'boolean' ? s.showLogo : true,
-            showPrice: typeof s.showPrice === 'boolean' ? s.showPrice : true,
-            kayaLogo: s.kayaLogo || DEFAULT_LOGO
-          };
-        }
+  try {
+    if (typeof Storage !== 'undefined' && typeof Storage.getBrandSettings === 'function') {
+      const s = Storage.getBrandSettings();
+      if (s && typeof s === 'object') {
+        const cleanLogo =
+          typeof s.kayaLogo === 'string' && s.kayaLogo.trim()
+            ? s.kayaLogo.trim()
+            : DEFAULT_LOGO;
+        return {
+          showLogo: typeof s.showLogo === 'boolean' ? s.showLogo : true,
+          showPrice: typeof s.showPrice === 'boolean' ? s.showPrice : true,
+          kayaLogo: cleanLogo
+        };
       }
-      const raw = localStorage.getItem(BRAND_STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return {
-        showLogo: typeof parsed.showLogo === 'boolean' ? parsed.showLogo : true,
-        showPrice: typeof parsed.showPrice === 'boolean' ? parsed.showPrice : true,
-        kayaLogo: parsed.kayaLogo || DEFAULT_LOGO
-      };
-    } catch (e) {
-      return { showLogo: true, showPrice: true, kayaLogo: DEFAULT_LOGO };
     }
+    const raw = localStorage.getItem(BRAND_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const cleanParsedLogo =
+      typeof parsed.kayaLogo === 'string' && parsed.kayaLogo.trim()
+        ? parsed.kayaLogo.trim()
+        : DEFAULT_LOGO;
+    return {
+      showLogo: typeof parsed.showLogo === 'boolean' ? parsed.showLogo : true,
+      showPrice: typeof parsed.showPrice === 'boolean' ? parsed.showPrice : true,
+      kayaLogo: cleanParsedLogo
+    };
+  } catch (e) {
+    return { showLogo: true, showPrice: true, kayaLogo: DEFAULT_LOGO };
   }
+}
 
   function saveBrandSettingsSafe(settings) {
     try {
