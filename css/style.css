@@ -495,3 +495,22 @@ button {
     margin-top: 1px;
   }
 }
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .sticker-card img,
+  .sticker-logo {
+    filter: none !important;
+  }
+}
