@@ -468,7 +468,7 @@ window.remItem = (id) => {
   const sc = $("sc");
   const sugBox = $("sug");
 
-  function updateScanDropdown() {
+function updateScanDropdown() {
     if (!sc || !sugBox) return;
     const rawVal = sc.value.trim();
     const matchQty = rawVal.match(/^(\d{1,3})\*(.+)$/);
@@ -483,15 +483,16 @@ window.remItem = (id) => {
 
     const f = sug(qText);
     if (!f.length) {
-      sugBox.innerHTML = `<div class="sug-empty">"${esc(qText)}" দিয়ে কোনো পণ্য পাওয়া যায়নি</div>`;
+      sugBox.innerHTML = `<div class="sug-empty">"${esc(qText)}" দিয়ে শুরু কোনো পণ্য পাওয়া যায়নি</div>`;
       sugBox.classList.remove("hide");
       return;
     }
 
     sugBox.innerHTML = f.map((p) => {
       const idx = P.indexOf(p);
+      const sizePart = p.size ? ` · ${esc(p.size)}` : "";
       return `<button type="button" class="sug-item" data-pidx="${idx}" data-qty="${qtyToAdd}">
-        <span><b>${esc(p.name)}</b> ${p.size ? "· " + esc(p.size) : ""} <small style="color:var(--mu)">(${esc(p.sku)}) · স্টক: ${bn(p.stock)}</small></span>
+        <span><b>${esc(p.name)}</b>${sizePart} <small style="color:var(--mu)">(${esc(p.sku)}) · স্টক: ${bn(p.stock)}</small></span>
         <b>${tk(p.sellPrice)}</b>
       </button>`;
     }).join("");
