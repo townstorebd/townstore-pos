@@ -381,7 +381,7 @@ window.remItem = (id) => {
     if ($("rc")) {
       $("rc").innerHTML =
         `<div class="ok">বিক্রয় সম্পন্ন হয়েছে</div>
-        <b style="font-size:20px">টাউনস্টোর</b>
+        <div class="rc-logo-wrap"><img src="images/townstore-logo.png" alt="TownStore" class="rc-logo" onerror="this.onerror=null;this.src='images/kaya-logo.png';" /></div>
         <div class="l"><span>${invNo()}</span><span>${t.toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" })}</span></div>
         <div class="l"><span>গ্রাহক (${S.ct === "dealer" ? "ডিলার" : "খুচরা"})</span><span>${esc(cust.displayName)}</span></div>
         ${custMetaHtml}
