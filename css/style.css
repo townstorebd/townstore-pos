@@ -28,11 +28,14 @@ body {
   background: var(--primary);
   color: #fff;
   padding: 14px 24px;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  flex-wrap: wrap;
   gap: 10px;
+}
+
+.topbar .brand-area {
+  justify-self: start;
 }
 
 .topbar h1 {
@@ -49,10 +52,13 @@ body {
 }
 
 .nav-tabs {
+  justify-self: center;
   display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
+  margin: 0 auto;
 }
-
 .tab-btn {
   background: rgba(255, 255, 255, 0.15);
   border: none;
