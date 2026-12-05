@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>টাউনস্টোর – POS সেল কাউন্টার</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/pos.css">
+</head>
+<body>
+  <header class="top-nav">
+    <div class="brand-wrap">
+      <b>TownStore</b>
+      <span class="sub-badge">POS &amp; হিসাব</span>
+    </div>
+    <nav class="nav-actions" aria-label="প্রধান মেনু">
+      <a href="index.html" class="nav-btn">পণ্য ও বারকোড</a>
+      <a href="pos.html" class="nav-btn active">POS সেল</a>
+      <span class="nav-btn disabled-tab" title="শীঘ্রই আসছে">ক্রয়, খরচ ও বাকি</span>
+    </nav>
+    <div class="meta">
+      <span id="inv"></span>
+      <span>·</span>
+      <span id="dt"></span>
+    </div>
+  </header>
+
+  <div class="app">
+    <section class="left">
+      <div class="scan">
+        <input id="sc" type="text" autocomplete="off" spellcheck="false"
+          aria-label="বারকোড স্ক্যান করুন বা পণ্যের নাম লিখুন"
+          placeholder="বারকোড স্ক্যান করুন বা পণ্যের নাম লিখুন">
+        <div class="sug hide" id="sug"></div>
+      </div>
+
+      <div class="msg" id="msg" aria-live="polite"></div>
+
+      <!-- বর্ণানুক্রমিক সাজানো পণ্য তালিকা (স্টিকার না থাকলে দ্রুত সেল করার জন্য) -->
+      <div class="catalog-box">
+        <div class="catalog-top">
+          <b>পণ্য তালিকা (A–Z / বর্ণানুক্রমিক — ক্লিক করলে বিলে যোগ হবে)</b>
+          <input id="cat-search" class="catalog-search" type="search"
+            placeholder="তালিকায় দ্রুত খুঁজুন..." aria-label="পণ্য তালিকায় খুঁজুন">
+        </div>
+        <div class="alpha-list" id="alpha-list"></div>
+      </div>
+
+      <div class="cart">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:65px">ক্রমিক</th>
+              <th>পণ্য</th>
+              <th style="width:70px">স্টক</th>
+              <th class="r" style="width:85px">দাম</th>
+              <th class="r" style="width:105px">ডিসকাউন্ট</th>
+              <th style="width:130px">পরিমাণ</th>
+              <th class="r" style="width:100px">মোট</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="emp">বারকোড স্ক্যান করুন বা উপরের তালিকা থেকে পণ্য বাছুন</div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <label>গ্রাহকের ধরন</label>
+      <div class="row" id="ctg">
+        <button type="button" class="chip" data-v="retail" tabindex="-1">খুচরা (Retail)</button>
+        <button type="button" class="chip" data-v="dealer" tabindex="-1">ডিলার (Dealer)</button>
+      </div>
+
+      <label for="cu">গ্রাহকের নাম <span id="req-name-star" class="req-star hide">*</span></label>
+      <input id="cu" type="text" placeholder="Unknown / Anonymous (ঐচ্ছিক)">
+
+      <label for="cph">ফোন নম্বর <span id="req-phone-star" class="req-star hide">*</span></label>
+      <input id="cph" type="tel" inputmode="tel" placeholder="01XXXXXXXXX (ঐচ্ছিক)">
+
+      <label for="cad">ঠিকানা <span id="req-addr-star" class="req-star hide">*</span></label>
+      <input id="cad" type="text" placeholder="ঠিকানা লিখুন (ঐচ্ছিক)">
+
+      <label for="dv">ছাড়</label>
+      <div class="dr">
+        <div class="row" id="dmg">
+          <button type="button" class="chip" data-v="tk" tabindex="-1">৳ টাকা</button>
+          <button type="button" class="chip" data-v="pct" tabindex="-1">% শতাংশ</button>
+        </div>
+        <input id="dv" type="number" min="0" inputmode="numeric" placeholder="০" aria-label="ছাড়ের পরিমাণ">
+      </div>
+
+      <div class="tot"><span>সর্বমোট</span><span id="tt">৳ ০</span></div>
+
+      <label for="pd">পরিশোধ (Paid)</label>
+      <input id="pd" type="number" min="0" inputmode="numeric">
+
+      <label for="rv">প্রাপ্ত টাকা (Received) <small>F6</small></label>
+      <input id="rv" type="number" min="0" inputmode="numeric">
+
+      <label for="rt">ফেরত (Return)</label>
+      <input id="rt" readonly tabindex="-1">
+
+      <label for="pm">পেমেন্ট ধরন</label>
+      <select id="pm">
+        <option value="cash">নগদ</option>
+        <option value="bkash">বিকাশ</option>
+        <option value="nagad">নগদ অ্যাপ</option>
+        <option value="card">কার্ড</option>
+        <option value="due">বাকি (Credit / Due)</option>
+      </select>
+
+      <div id="cg"></div>
+
+      <button type="button" class="btn" id="fin">বিক্রয় সম্পন্ন করুন</button>
+      <button type="button" class="btn alt" id="can">বাতিল করুন</button>
+    </aside>
+  </div>
+
+  <footer>
+    <span>F2 স্ক্যান · F6 প্রাপ্ত টাকা · F9 সম্পন্ন · F10 বাতিল</span>
+    <details><summary>পরীক্ষার বারকোড</summary><div class="demo" id="demo"></div></details>
+  </footer>
+
+  <div class="ov hide" id="ov"><div class="rc" id="rc" role="dialog" aria-modal="true" aria-label="রসিদ"></div></div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/pos.js"></script>
+</body>
+</html>
