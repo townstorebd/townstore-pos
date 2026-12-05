@@ -16,23 +16,40 @@
     { id: "10", sku: "2000000000107", name: "প্রাকৃতিক লুফা", size: "১টি", sellPrice: 50, stock: 25, brand: "Kaya" }
   ];
 
+  function isCorruptedText(str) {
+    const s = String(str || "");
+    return /\?{3,}|/.test(s) || /direct csv export/i.test(s);
+  }
+
+  function cleanDisplayName(rawName, sku, fallbackIdx) {
+    const cleaned = String(rawName || "").trim();
+    if (!cleaned || isCorruptedText(cleaned)) {
+      return sku ? `পণ্য (${sku})` : `পণ্য #${fallbackIdx + 1}`;
+    }
+    return cleaned;
+  }
+
   function normalizeProducts(rawList) {
     if (!Array.isArray(rawList)) return [];
-    return rawList
-      .map((item, idx) => {
-        const name = String(item.name ?? item.n ?? "").trim();
-        const sku = String(item.sku ?? item.b ?? item.barcode ?? "").trim();
-        if (!name && !sku) return null;
-        return {
-          id: String(item.id ?? item.i ?? `p_${idx + 1}`),
-          name: name || `Product ${sku}`,
-          size: String(item.size ?? item.s ?? ""),
-          sellPrice: Number(item.sellPrice ?? item.sell_price ?? item.p ?? 0) || 0,
-          stock: Number(item.stock ?? item.st ?? 0) || 0,
-          brand: String(item.brand ?? "Kaya")
-        };
-      })
-      .filter(Boolean);
+    const result = [];
+    rawList.forEach((item, idx) => {
+      if (!item || typeof item !== "object") return;
+      const rawName = String(item.name ?? item.n ?? "").trim();
+      const sku = String(item.sku ?? item.b ?? item.barcode ?? "").trim();
+      if (!rawName && !sku) return;
+      if (/direct csv export/i.test(rawName) || /direct csv export/i.test(sku)) return;
+
+      const name = cleanDisplayName(rawName, sku, idx);
+      result.push({
+        id: String(item.id ?? item.i ?? `p_${idx + 1}`),
+        name,
+        size: isCorruptedText(item.size ?? item.s) ? "" : String(item.size ?? item.s ?? ""),
+        sellPrice: Number(item.sellPrice ?? item.sell_price ?? item.p ?? 0) || 0,
+        stock: Number(item.stock ?? item.st ?? 0) || 0,
+        brand: String(item.brand ?? "Kaya")
+      });
+    });
+    return result;
   }
 
   function loadProducts() {
@@ -40,19 +57,26 @@
       if (typeof Storage !== "undefined" && typeof Storage.getProducts === "function") {
         const fromStorage = Storage.getProducts();
         if (Array.isArray(fromStorage) && fromStorage.length) {
-          return normalizeProducts(fromStorage);
+          const norm = normalizeProducts(fromStorage);
+          if (norm.length) return norm;
         }
       }
     } catch (e) {}
 
     try {
       const appList = JSON.parse(localStorage.getItem("townstore_pos_products_v1") || "null");
-      if (Array.isArray(appList) && appList.length) return normalizeProducts(appList);
+      if (Array.isArray(appList) && appList.length) {
+        const norm = normalizeProducts(appList);
+        if (norm.length) return norm;
+      }
     } catch (e) {}
 
     try {
       const legacyList = JSON.parse(localStorage.getItem("ts_products_v1") || "null");
-      if (Array.isArray(legacyList) && legacyList.length) return normalizeProducts(legacyList);
+      if (Array.isArray(legacyList) && legacyList.length) {
+        const norm = normalizeProducts(legacyList);
+        if (norm.length) return norm;
+      }
     } catch (e) {}
 
     return normalizeProducts(FALLBACK_PRODUCTS);
@@ -190,14 +214,14 @@
     draw();
   };
 
-  // Matches any typed letter or text in product name or SKU (sorted alphabetically)
+  // Matches any typed character/letter anywhere in product name or SKU (sorted alphabetically)
   function sug(t) {
     const q = String(t || "").trim().toLowerCase();
     if (!q) return [];
     const matched = P.filter(
       (p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)
     );
-    return sortAlphabetically(matched).slice(0, 25);
+    return sortAlphabetically(matched).slice(0, 40);
   }
 
   window.scan = (raw) => {
@@ -208,7 +232,7 @@
     if (m) { q = num(m[1]) || 1; s = m[2].trim(); }
 
     let p = P.find((x) => String(x.sku).toLowerCase() === s.toLowerCase());
-    if (!p && !/^\d+$/.test(s)) p = sug(s)[0];
+    if (!p) p = sug(s)[0];
 
     if (p) {
       put(p, q);
@@ -439,21 +463,25 @@
   };
 
   function updateScanDropdown() {
-    const t = sc.value.trim();
+    const rawVal = sc.value.trim();
+    const matchQty = rawVal.match(/^(\d{1,3})\*(.+)$/);
+    const qText = (matchQty ? matchQty[2] : rawVal).trim();
+    const qtyToAdd = matchQty ? (num(matchQty[1]) || 1) : 1;
+
     const b = $("sug");
-    if (!t || /^[\d০-৯*]+$/.test(t)) {
+    if (!qText) {
       b.classList.add("hide");
       return;
     }
-    const f = sug(t);
+    const f = sug(qText);
     if (!f.length) {
-      b.innerHTML = `<div class="sug-empty">"${esc(t)}" দিয়ে কোনো পণ্য পাওয়া যায়নি</div>`;
+      b.innerHTML = `<div class="sug-empty">"${esc(qText)}" দিয়ে কোনো পণ্য পাওয়া যায়নি</div>`;
       b.classList.remove("hide");
       return;
     }
     b.innerHTML = f.map((p) => {
       const idx = P.indexOf(p);
-      return `<button type="button" role="option" onclick="put(P[${idx}],1);$('sc').value='';$('sug').classList.add('hide');$('sc').focus()">
+      return `<button type="button" role="option" onclick="put(P[${idx}],${qtyToAdd});$('sc').value='';$('sug').classList.add('hide');$('sc').focus()">
         <span><b>${esc(p.name)}</b> ${p.size ? "· " + esc(p.size) : ""} <small style="color:var(--mu)">(${esc(p.sku)}) · স্টক: ${bn(p.stock)}</small></span>
         <b>${tk(p.sellPrice)}</b>
       </button>`;
