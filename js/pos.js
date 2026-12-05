@@ -132,6 +132,7 @@
 
   function say(t, err) {
     const m = $("msg");
+    if (!m) return;
     m.textContent = t;
     m.className = "msg" + (err ? " err" : "");
   }
@@ -151,7 +152,7 @@
     const v = num(S.dv);
     const d = S.dm === "pct" ? Math.round(sub * Math.min(v, 100) / 100) : Math.min(v, sub);
     const T = Math.max(0, sub - d);
-    const isDueMode = $("pm").value === "due";
+    const isDueMode = $("pm")?.value === "due";
     const paid = isDueMode
       ? Math.min(num(S.paid), T)
       : (S.paid === "" ? T : Math.min(num(S.paid), T));
@@ -165,15 +166,15 @@
   }
 
   function getCustomerInfo() {
-    const rawName = $("cu").value.trim();
-    const phone = cleanPhone($("cph").value);
-    const addr = $("cad").value.trim();
+    const rawName = $("cu")?.value.trim() || "";
+    const phone = cleanPhone($("cph")?.value || "");
+    const addr = $("cad")?.value.trim() || "";
     const displayName = rawName || "Unknown / Anonymous";
     return { rawName, displayName, phone, addr };
   }
 
   function isCreditSale(c) {
-    return $("pm").value === "due" || c.due > 0;
+    return $("pm")?.value === "due" || c.due > 0;
   }
 
   window.ldisc = (id, v) => {
@@ -181,7 +182,7 @@
     if (!l) return;
     l.d = v;
     draw();
-    $("sc").focus();
+    $("sc")?.focus();
   };
 
   window.put = (p, q) => {
@@ -204,9 +205,9 @@
     const q = String(t || "").trim().toLowerCase();
     if (!q) return [];
     const matched = P.filter(
-      (p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)
+      (p) => String(p.name || "").toLowerCase().includes(q) || String(p.sku || "").toLowerCase().includes(q)
     );
-    return sortAlphabetically(matched).slice(0, 50);
+    return sortAlphabetically(matched).slice(0, 60);
   }
 
   window.scan = (raw) => {
@@ -225,8 +226,8 @@
       beep(false);
       say("এই বারকোড বা পণ্য পাওয়া যায়নি। আবার স্ক্যান করুন বা তালিকা থেকে বাছুন।", true);
     }
-    $("sc").value = "";
-    $("sug").classList.add("hide");
+    if ($("sc")) $("sc").value = "";
+    $("sug")?.classList.add("hide");
   };
 
   window.setq = (id, d) => {
@@ -241,11 +242,13 @@
     if (l.q <= 0) S.cart = S.cart.filter((x) => x !== l);
     S.hl = "";
     draw();
-    $("sc").focus();
+    $("sc")?.focus();
   };
 
   function draw() {
-    $("rows").innerHTML = S.cart.map((l, i) => {
+    const rowsEl = $("rows");
+    if (!rowsEl) return;
+    rowsEl.innerHTML = S.cart.map((l, i) => {
       const p = l.p;
       const rem = p.stock - l.q;
       return `<tr data-i="${esc(p.id)}" class="${S.hl === p.id ? "hl" : ""}">
@@ -258,9 +261,9 @@
         <td class="r"><b>${tk(net(l) * l.q)}</b></td>
       </tr>`;
     }).join("");
-    $("emp").classList.toggle("hide", !!S.cart.length);
-    const wrap = $("rows").parentNode.parentNode;
-    wrap.scrollTop = wrap.scrollHeight;
+    $("emp")?.classList.toggle("hide", !!S.cart.length);
+    const wrap = rowsEl.parentNode?.parentNode;
+    if (wrap) wrap.scrollTop = wrap.scrollHeight;
     tots();
   }
 
@@ -269,17 +272,17 @@
     const cust = getCustomerInfo();
     const credit = isCreditSale(c);
 
-    $("tt").textContent = tk(c.T);
+    if ($("tt")) $("tt").textContent = tk(c.T);
     document.querySelectorAll("#ctg .chip").forEach((b) => b.setAttribute("aria-pressed", String(S.ct === b.dataset.v)));
     document.querySelectorAll("#dmg .chip").forEach((b) => b.setAttribute("aria-pressed", String(S.dm === b.dataset.v)));
 
-    $("req-name-star").classList.toggle("hide", !credit);
-    $("req-phone-star").classList.toggle("hide", !credit);
-    $("req-addr-star").classList.toggle("hide", !credit);
+    $("req-name-star")?.classList.toggle("hide", !credit);
+    $("req-phone-star")?.classList.toggle("hide", !credit);
+    $("req-addr-star")?.classList.toggle("hide", !credit);
 
-    $("pd").placeholder = credit ? "০" : bn(c.T);
-    $("rv").placeholder = bn(c.paid);
-    $("rt").value = tk(c.chg);
+    if ($("pd")) $("pd").placeholder = credit ? "০" : bn(c.T);
+    if ($("rv")) $("rv").placeholder = bn(c.paid);
+    if ($("rt")) $("rt").value = tk(c.chg);
 
     let h = "";
     const missingCreditFields = [];
@@ -298,22 +301,24 @@
     } else if (c.chg > 0) {
       h = `<div class="note">ফেরত দিন: ${tk(c.chg)}</div>`;
     }
-    $("cg").innerHTML = h;
+    if ($("cg")) $("cg").innerHTML = h;
 
     const f = $("fin");
-    f.disabled = !S.cart.length || c.short > 0 || (credit && missingCreditFields.length > 0);
-    f.textContent = credit ? "বাকি বিক্রয় সম্পন্ন করুন" : "বিক্রয় সম্পন্ন করুন";
-    $("can").disabled = !S.cart.length;
+    if (f) {
+      f.disabled = !S.cart.length || c.short > 0 || (credit && missingCreditFields.length > 0);
+      f.textContent = credit ? "বাকি বিক্রয় সম্পন্ন করুন" : "বিক্রয় সম্পন্ন করুন";
+    }
+    if ($("can")) $("can").disabled = !S.cart.length;
   }
 
   function resetUI() {
-    $("pd").value = "";
-    $("rv").value = "";
-    $("dv").value = "";
-    $("cu").value = "";
-    $("cph").value = "";
-    $("cad").value = "";
-    $("pm").value = "cash";
+    if ($("pd")) $("pd").value = "";
+    if ($("rv")) $("rv").value = "";
+    if ($("dv")) $("dv").value = "";
+    if ($("cu")) $("cu").value = "";
+    if ($("cph")) $("cph").value = "";
+    if ($("cad")) $("cad").value = "";
+    if ($("pm")) $("pm").value = "cash";
   }
 
   function invNo() {
@@ -336,7 +341,7 @@
       if (target) target.stock = Math.max(0, target.stock - l.q);
     });
     saveProducts();
-    renderCatalog($("cat-search").value);
+    renderCatalog($("cat-search")?.value || "");
 
     if (cust.phone || cust.rawName) {
       const key = cust.phone || cust.rawName;
@@ -355,34 +360,36 @@
 
     const t = new Date();
     const items = S.cart.map((l) => ({ n: l.p.name, p: net(l), q: l.q }));
-    const payMode = $("pm").value;
+    const payMode = $("pm")?.value || "cash";
     const custMetaHtml =
       (cust.phone ? `<div class="l"><span>ফোন</span><span>${esc(cust.phone)}</span></div>` : "") +
       (cust.addr ? `<div class="l"><span>ঠিকানা</span><span>${esc(cust.addr)}</span></div>` : "");
 
-    $("rc").innerHTML =
-      `<div class="ok">বিক্রয় সম্পন্ন হয়েছে</div>
-      <b style="font-size:20px">টাউনস্টোর</b>
-      <div class="l"><span>${invNo()}</span><span>${t.toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" })}</span></div>
-      <div class="l"><span>গ্রাহক (${S.ct === "dealer" ? "ডিলার" : "খুচরা"})</span><span>${esc(cust.displayName)}</span></div>
-      ${custMetaHtml}
-      <hr>` +
-      items.map((x) => `<div class="l"><span>${esc(x.n)} × ${bn(x.q)}</span><span>${tk(x.p * x.q)}</span></div>`).join("") +
-      `<hr>` +
-      (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
-      `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>
-      <div class="l"><span>পরিশোধ (${PM[payMode] || "নগদ"})</span><span>${tk(c.paid)}</span></div>` +
-      (c.chg ? `<div class="l"><span>ফেরত</span><span>${tk(c.chg)}</span></div>` : "") +
-      (c.due ? `<div class="l"><b>বাকি</b><b>${tk(c.due)}</b></div>` : "") +
-      `<hr><div class="l" style="justify-content:center">আবার আসবেন</div>
-      <div class="acts">
-        <button type="button" class="btn alt" onclick="window.print()">প্রিন্ট</button>
-        <button type="button" class="btn" id="nw">নতুন বিক্রয় (Enter)</button>
-      </div>`;
+    if ($("rc")) {
+      $("rc").innerHTML =
+        `<div class="ok">বিক্রয় সম্পন্ন হয়েছে</div>
+        <b style="font-size:20px">টাউনস্টোর</b>
+        <div class="l"><span>${invNo()}</span><span>${t.toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" })}</span></div>
+        <div class="l"><span>গ্রাহক (${S.ct === "dealer" ? "ডিলার" : "খুচরা"})</span><span>${esc(cust.displayName)}</span></div>
+        ${custMetaHtml}
+        <hr>` +
+        items.map((x) => `<div class="l"><span>${esc(x.n)} × ${bn(x.q)}</span><span>${tk(x.p * x.q)}</span></div>`).join("") +
+        `<hr>` +
+        (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
+        `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>
+        <div class="l"><span>পরিশোধ (${PM[payMode] || "নগদ"})</span><span>${tk(c.paid)}</span></div>` +
+        (c.chg ? `<div class="l"><span>ফেরত</span><span>${tk(c.chg)}</span></div>` : "") +
+        (c.due ? `<div class="l"><b>বাকি</b><b>${tk(c.due)}</b></div>` : "") +
+        `<hr><div class="l" style="justify-content:center">আবার আসবেন</div>
+        <div class="acts">
+          <button type="button" class="btn alt" onclick="window.print()">প্রিন্ট</button>
+          <button type="button" class="btn" id="nw">নতুন বিক্রয় (Enter)</button>
+        </div>`;
+    }
 
-    $("ov").classList.remove("hide");
-    $("nw").focus();
-    $("nw").onclick = fresh;
+    $("ov")?.classList.remove("hide");
+    $("nw")?.focus();
+    if ($("nw")) $("nw").onclick = fresh;
   }
 
   function fresh() {
@@ -396,16 +403,16 @@
     S.ct = "retail";
     S.n++;
     resetUI();
-    $("ov").classList.add("hide");
+    $("ov")?.classList.add("hide");
     say("");
-    $("inv").textContent = invNo();
+    if ($("inv")) $("inv").textContent = invNo();
     draw();
-    $("sc").focus();
+    $("sc")?.focus();
   }
 
   function cancel() {
     const b = $("can");
-    if (!S.cart.length) return;
+    if (!b || !S.cart.length) return;
     if (b.dataset.ask) {
       b.dataset.ask = "";
       b.textContent = "বাতিল করুন";
@@ -418,20 +425,22 @@
   }
 
   function renderCatalog(filterText = "") {
+    const alphaEl = $("alpha-list");
+    if (!alphaEl) return;
     const q = String(filterText || "").trim().toLowerCase();
     const sorted = sortAlphabetically(P);
     const list = q
-      ? sorted.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+      ? sorted.filter((p) => String(p.name || "").toLowerCase().includes(q) || String(p.sku || "").toLowerCase().includes(q))
       : sorted;
 
     if (!list.length) {
-      $("alpha-list").innerHTML = `<span style="color:var(--mu);font-size:14px">কোনো পণ্য পাওয়া যায়নি</span>`;
+      alphaEl.innerHTML = `<span style="color:var(--mu);font-size:14px">কোনো পণ্য পাওয়া যায়নি</span>`;
       return;
     }
 
-    $("alpha-list").innerHTML = list.map((p) => {
+    alphaEl.innerHTML = list.map((p) => {
       const idx = P.indexOf(p);
-      return `<button type="button" class="alpha-item" onclick="put(P[${idx}],1);$('sc').focus()">
+      return `<button type="button" class="alpha-item" onclick="put(P[${idx}],1);document.getElementById('sc')?.focus()">
         <span>${esc(p.name)}</span>
         <span class="pr">${tk(p.sellPrice)}</span>
         <span class="st">(${bn(p.stock)})</span>
@@ -439,96 +448,122 @@
     }).join("");
   }
 
-  $("cat-search").oninput = (e) => renderCatalog(e.target.value);
+  if ($("cat-search")) {
+    $("cat-search").oninput = (e) => renderCatalog(e.target.value);
+  }
 
   const sc = $("sc");
-  sc.onkeydown = (e) => {
-    if (e.key === "Enter") { e.preventDefault(); scan(sc.value); }
-    if (e.key === "Escape") { sc.value = ""; $("sug").classList.add("hide"); }
-  };
+  const sugBox = $("sug");
 
   function updateScanDropdown() {
+    if (!sc || !sugBox) return;
     const rawVal = sc.value.trim();
     const matchQty = rawVal.match(/^(\d{1,3})\*(.+)$/);
     const qText = (matchQty ? matchQty[2] : rawVal).trim();
     const qtyToAdd = matchQty ? (num(matchQty[1]) || 1) : 1;
 
-    const b = $("sug");
     if (!qText) {
-      b.classList.add("hide");
+      sugBox.classList.add("hide");
+      sugBox.innerHTML = "";
       return;
     }
+
     const f = sug(qText);
     if (!f.length) {
-      b.innerHTML = `<div class="sug-empty">"${esc(qText)}" দিয়ে কোনো পণ্য পাওয়া যায়নি</div>`;
-      b.classList.remove("hide");
+      sugBox.innerHTML = `<div class="sug-empty">"${esc(qText)}" দিয়ে কোনো পণ্য পাওয়া যায়নি</div>`;
+      sugBox.classList.remove("hide");
       return;
     }
-    b.innerHTML = f.map((p) => {
+
+    sugBox.innerHTML = f.map((p) => {
       const idx = P.indexOf(p);
-      return `<button type="button" role="option" onclick="put(P[${idx}],${qtyToAdd});$('sc').value='';$('sug').classList.add('hide');$('sc').focus()">
+      return `<button type="button" class="sug-item" data-pidx="${idx}" data-qty="${qtyToAdd}">
         <span><b>${esc(p.name)}</b> ${p.size ? "· " + esc(p.size) : ""} <small style="color:var(--mu)">(${esc(p.sku)}) · স্টক: ${bn(p.stock)}</small></span>
         <b>${tk(p.sellPrice)}</b>
       </button>`;
     }).join("");
-    b.classList.remove("hide");
+
+    sugBox.classList.remove("hide");
+
+    sugBox.querySelectorAll(".sug-item").forEach((btn) => {
+      btn.addEventListener("mousedown", (ev) => {
+        ev.preventDefault();
+        const pidx = parseInt(btn.dataset.pidx, 10);
+        const addQty = parseInt(btn.dataset.qty, 10) || 1;
+        if (P[pidx]) put(P[pidx], addQty);
+        sc.value = "";
+        sugBox.classList.add("hide");
+        sc.focus();
+      });
+    });
   }
 
-  sc.oninput = updateScanDropdown;
-  sc.onfocus = () => {
-    if (sc.value.trim()) updateScanDropdown();
-  };
+  if (sc) {
+    sc.addEventListener("input", updateScanDropdown);
+    sc.addEventListener("focus", () => {
+      if (sc.value.trim()) updateScanDropdown();
+    });
+    sc.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); scan(sc.value); }
+      if (e.key === "Escape") { sc.value = ""; sugBox?.classList.add("hide"); }
+    });
+  }
 
-  $("rv").oninput = function () { S.recv = this.value; tots(); };
-  $("pd").oninput = function () { S.paid = this.value; tots(); };
-  $("dv").oninput = function () { S.dv = this.value; tots(); };
-  $("cu").oninput = tots;
-  $("cph").oninput = function () {
-    const ph = cleanPhone(this.value);
-    const known = CU[ph];
-    if (known) {
-      if (!$("cu").value.trim() && known.n) $("cu").value = known.n;
-      if (!$("cad").value.trim() && known.a) $("cad").value = known.a;
-    }
-    tots();
-  };
-  $("cad").oninput = tots;
-  $("pm").onchange = function () {
-    S.m = this.value;
-    if (this.value === "due" && S.paid === "") {
-      S.paid = "0";
-      $("pd").value = "0";
-    }
-    tots();
-    sc.focus();
-  };
+  if ($("rv")) $("rv").oninput = function () { S.recv = this.value; tots(); };
+  if ($("pd")) $("pd").oninput = function () { S.paid = this.value; tots(); };
+  if ($("dv")) $("dv").oninput = function () { S.dv = this.value; tots(); };
+  if ($("cu")) $("cu").oninput = tots;
+  if ($("cph")) {
+    $("cph").oninput = function () {
+      const ph = cleanPhone(this.value);
+      const known = CU[ph];
+      if (known) {
+        if ($("cu") && !$("cu").value.trim() && known.n) $("cu").value = known.n;
+        if ($("cad") && !$("cad").value.trim() && known.a) $("cad").value = known.a;
+      }
+      tots();
+    };
+  }
+  if ($("cad")) $("cad").oninput = tots;
+  if ($("pm")) {
+    $("pm").onchange = function () {
+      S.m = this.value;
+      if (this.value === "due" && S.paid === "") {
+        S.paid = "0";
+        if ($("pd")) $("pd").value = "0";
+      }
+      tots();
+      sc?.focus();
+    };
+  }
 
   document.querySelectorAll("#ctg .chip,#dmg .chip").forEach((b) => {
     b.onclick = () => {
       if (b.parentNode.id === "ctg") S.ct = b.dataset.v;
       else S.dm = b.dataset.v;
       tots();
-      sc.focus();
+      sc?.focus();
     };
   });
 
   [$("rv"), $("pd"), $("dv"), $("cu"), $("cph"), $("cad")].forEach((el) => {
+    if (!el) return;
     el.onkeydown = (ev) => {
-      if (ev.key === "Enter") { ev.preventDefault(); sc.focus(); }
+      if (ev.key === "Enter") { ev.preventDefault(); sc?.focus(); }
     };
   });
 
-  $("fin").onclick = finish;
-  $("can").onclick = cancel;
+  if ($("fin")) $("fin").onclick = finish;
+  if ($("can")) $("can").onclick = cancel;
 
   document.addEventListener("keydown", (e) => {
-    if (!$("ov").classList.contains("hide")) {
+    if ($("ov") && !$("ov").classList.contains("hide")) {
       if (e.key === "Enter") { e.preventDefault(); fresh(); }
       return;
     }
     const map = {
-      F2: () => { sc.focus(); sc.select(); },
-      F6: () => $("rv").focus(),
+      F2: () => { sc?.focus(); sc?.select(); },
+      F6: () => $("rv")?.focus(),
       F9: finish,
       F10: cancel
     };
@@ -539,16 +574,16 @@
   });
 
   document.addEventListener("click", (e) => {
-    if (!$("ov").classList.contains("hide")) return;
+    if ($("ov") && !$("ov").classList.contains("hide")) return;
     if (!e.target.closest(".scan")) {
-      $("sug").classList.add("hide");
+      sugBox?.classList.add("hide");
     }
-    if (!e.target.closest("input,button,select,a")) sc.focus();
+    if (!e.target.closest("input,button,select,a")) sc?.focus();
   });
 
-  $("dt").textContent = new Date().toLocaleDateString("bn-BD", { dateStyle: "medium" });
-  $("inv").textContent = invNo();
+  if ($("dt")) $("dt").textContent = new Date().toLocaleDateString("bn-BD", { dateStyle: "medium" });
+  if ($("inv")) $("inv").textContent = invNo();
   renderCatalog();
   draw();
-  sc.focus();
+  sc?.focus();
 })();
