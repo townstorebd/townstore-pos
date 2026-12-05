@@ -504,3 +504,28 @@ button {
     filter: none !important;
   }
 }
+@media print {
+  body > *:not(.print-only):not(#printArea) {
+    display: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only,
+  #printArea {
+    display: block !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .sticker-card img,
+  .sticker-logo,
+  .sticker-left img {
+    filter: none !important;
+  }
+}
