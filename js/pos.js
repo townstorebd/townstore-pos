@@ -244,7 +244,15 @@
     draw();
     $("sc")?.focus();
   };
-
+window.remItem = (id) => {
+    const target = S.cart.find((x) => x.p.id === String(id));
+    if (!target) return;
+    S.cart = S.cart.filter((x) => x.p.id !== String(id));
+    S.hl = "";
+    say(`${target.p.name} তালিকা থেকে বাদ দেওয়া হয়েছে।`, false);
+    draw();
+    $("sc")?.focus();
+  };
   function draw() {
     const rowsEl = $("rows");
     if (!rowsEl) return;
