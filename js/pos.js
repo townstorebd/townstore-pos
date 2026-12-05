@@ -101,6 +101,12 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const cleanPhone = (v) => String(v || "").replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g, "");
 
+  function sortAlphabetically(list) {
+    return [...list].sort((a, b) =>
+      a.name.localeCompare(b.name, ["bn", "en"], { sensitivity: "base", numeric: true })
+    );
+  }
+
   let AC;
   function beep(ok) {
     try {
@@ -184,9 +190,14 @@
     draw();
   };
 
+  // Matches any typed letter or text in product name or SKU (sorted alphabetically)
   function sug(t) {
     const q = String(t || "").trim().toLowerCase();
-    return P.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)).slice(0, 7);
+    if (!q) return [];
+    const matched = P.filter(
+      (p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)
+    );
+    return sortAlphabetically(matched).slice(0, 25);
   }
 
   window.scan = (raw) => {
@@ -399,9 +410,7 @@
 
   function renderCatalog(filterText = "") {
     const q = String(filterText || "").trim().toLowerCase();
-    const sorted = [...P].sort((a, b) =>
-      a.name.localeCompare(b.name, ["bn", "en"], { sensitivity: "base" })
-    );
+    const sorted = sortAlphabetically(P);
     const list = q
       ? sorted.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
       : sorted;
@@ -428,19 +437,33 @@
     if (e.key === "Enter") { e.preventDefault(); scan(sc.value); }
     if (e.key === "Escape") { sc.value = ""; $("sug").classList.add("hide"); }
   };
-  sc.oninput = () => {
+
+  function updateScanDropdown() {
     const t = sc.value.trim();
     const b = $("sug");
-    if (!t || /^[\d০-৯*]+$/.test(t)) { b.classList.add("hide"); return; }
+    if (!t || /^[\d০-৯*]+$/.test(t)) {
+      b.classList.add("hide");
+      return;
+    }
     const f = sug(t);
+    if (!f.length) {
+      b.innerHTML = `<div class="sug-empty">"${esc(t)}" দিয়ে কোনো পণ্য পাওয়া যায়নি</div>`;
+      b.classList.remove("hide");
+      return;
+    }
     b.innerHTML = f.map((p) => {
       const idx = P.indexOf(p);
-      return `<button type="button" tabindex="-1" onclick="put(P[${idx}],1);$('sc').value='';$('sug').classList.add('hide');$('sc').focus()">
-        <span><b>${esc(p.name)}</b> ${p.size ? "· " + esc(p.size) : ""} <small style="color:var(--mu)">(${esc(p.sku)})</small></span>
+      return `<button type="button" role="option" onclick="put(P[${idx}],1);$('sc').value='';$('sug').classList.add('hide');$('sc').focus()">
+        <span><b>${esc(p.name)}</b> ${p.size ? "· " + esc(p.size) : ""} <small style="color:var(--mu)">(${esc(p.sku)}) · স্টক: ${bn(p.stock)}</small></span>
         <b>${tk(p.sellPrice)}</b>
       </button>`;
     }).join("");
-    b.classList.toggle("hide", !f.length);
+    b.classList.remove("hide");
+  }
+
+  sc.oninput = updateScanDropdown;
+  sc.onfocus = () => {
+    if (sc.value.trim()) updateScanDropdown();
   };
 
   $("rv").oninput = function () { S.recv = this.value; tots(); };
@@ -504,15 +527,11 @@
 
   document.addEventListener("click", (e) => {
     if (!$("ov").classList.contains("hide")) return;
-    if (!e.target.closest("input,button,select,summary,details,a")) sc.focus();
+    if (!e.target.closest(".scan")) {
+      $("sug").classList.add("hide");
+    }
+    if (!e.target.closest("input,button,select,a")) sc.focus();
   });
-
-  $("demo").innerHTML = P.map((p) =>
-    `<button type="button" tabindex="-1" onclick="scan('${esc(p.sku)}');$('sc').focus()">
-      <span>${esc(p.name)}</span>
-      <span style="color:var(--mu)">${esc(p.sku)}</span>
-    </button>`
-  ).join("");
 
   $("dt").textContent = new Date().toLocaleDateString("bn-BD", { dateStyle: "medium" });
   $("inv").textContent = invNo();
