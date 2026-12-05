@@ -406,12 +406,14 @@ button {
 }
 
 @media print {
-  .no-print {
-    display: none !important;
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
-  .print-only {
-    display: block !important;
+  .sticker-card img,
+  .sticker-logo {
+    filter: none !important;
   }
 
   @page {
