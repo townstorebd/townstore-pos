@@ -615,3 +615,12 @@ footer summary {
     padding: 0;
   }
 }
+.top-nav .nav-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.top-nav .nav-btn.active {
+  background: #ffffff;
+  color: var(--gr);
+}
