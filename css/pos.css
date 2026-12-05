@@ -149,36 +149,50 @@ button, input, select {
   font-size: 22px;
 }
 
+/* Dropdown List for Typed Letters / Names */
 .sug {
   position: absolute;
   left: 0;
   right: 0;
   top: 100%;
-  z-index: 10;
+  z-index: 25;
   margin-top: 4px;
   background: var(--sf);
   border: 2px solid var(--gr);
   border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  max-height: 300px;
+  overflow-y: auto;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
 }
 
 .sug button {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   width: 100%;
   padding: 10px 16px;
   border: 0;
   border-bottom: 1px solid var(--ln);
-  background: transparent;
+  background: var(--sf);
   text-align: left;
   cursor: pointer;
+  font-size: 16px;
+}
+
+.sug button:last-child {
+  border-bottom: 0;
 }
 
 .sug button:hover,
 .sug button:first-child {
   background: var(--soft);
+}
+
+.sug-empty {
+  padding: 12px 16px;
+  color: var(--mu);
+  font-size: 15px;
 }
 
 .msg {
@@ -221,7 +235,7 @@ button, input, select {
   border-radius: 8px;
   background: var(--bg);
   font-size: 14px;
-  width: 230px;
+  width: 240px;
 }
 
 .alpha-list {
@@ -483,7 +497,7 @@ tr.hl td {
   font-weight: 700;
 }
 
-/* Footer & Demo Drawer */
+/* Footer */
 footer {
   padding: 8px 24px;
   color: var(--mu);
@@ -491,42 +505,6 @@ footer {
   display: flex;
   gap: 18px;
   align-items: center;
-  position: relative;
-}
-
-footer details {
-  margin-left: auto;
-}
-
-footer summary {
-  cursor: pointer;
-  color: var(--gr);
-  font-weight: 600;
-}
-
-.demo {
-  position: absolute;
-  right: 24px;
-  bottom: 38px;
-  width: 420px;
-  max-height: 55vh;
-  overflow: auto;
-  background: var(--sf);
-  border: 2px solid var(--gr);
-  border-radius: 12px;
-  padding: 8px;
-}
-
-.demo button {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-bottom: 1px solid var(--ln);
-  background: transparent;
-  cursor: pointer;
-  font-size: 14px;
 }
 
 /* Receipt Modal */
@@ -537,7 +515,7 @@ footer summary {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 20;
+  z-index: 30;
 }
 
 .rc {
@@ -602,6 +580,7 @@ footer summary {
   .app,
   footer,
   .catalog-box,
+  .sug,
   .rc .acts,
   .rc .ok {
     display: none !important;
@@ -614,13 +593,4 @@ footer summary {
     width: auto;
     padding: 0;
   }
-}
-.top-nav .nav-btn {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.35);
-}
-.top-nav .nav-btn.active {
-  background: #ffffff;
-  color: var(--gr);
 }
