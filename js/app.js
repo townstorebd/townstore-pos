@@ -3,20 +3,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  const FALLBACK_KAYA_SVG =
-    'data:image/svg+xml;utf8,' +
-    encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60">
-        <rect width="120" height="60" rx="8" fill="#ffffff"/>
-        <path d="M18 38 C20 22, 34 14, 46 18 C38 24, 34 32, 34 42 Z" fill="#2e7d32"/>
-        <text x="68" y="36" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#1b5e20" text-anchor="middle">KAYA</text>
-      </svg>`
-    );
-
-  const DEFAULT_LOGO =
-    typeof DEFAULT_KAYA_SVG !== 'undefined' && DEFAULT_KAYA_SVG
-      ? DEFAULT_KAYA_SVG
-      : FALLBACK_KAYA_SVG;
+  const DEFAULT_LOGO = 'images/kaya-logo.svg';
 
   const PRODUCTS_STORAGE_KEY = 'townstore_pos_products_v1';
   const BRAND_STORAGE_KEY = 'townstore_pos_brand_v1';
