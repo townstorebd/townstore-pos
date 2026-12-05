@@ -594,3 +594,16 @@ footer {
     padding: 0;
   }
 }
+/* স্পষ্ট বাংলা সংখ্যা ও অংকের জন্য */
+.bn-num,
+#rows td:first-child,
+#rows td:nth-child(3),
+#rows td:nth-child(4),
+#rows td:nth-child(7),
+.q output,
+#tt,
+.msg {
+  font-family: "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif;
+  font-variant-numeric: normal;
+  font-weight: 600;
+}
