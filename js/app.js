@@ -3,7 +3,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  const DEFAULT_LOGO = 'images/kaya-logo.svg';
+  const DEFAULT_LOGO = 'images/kaya-logo.png';
 
   const PRODUCTS_STORAGE_KEY = 'townstore_pos_products_v1';
   const BRAND_STORAGE_KEY = 'townstore_pos_brand_v1';
