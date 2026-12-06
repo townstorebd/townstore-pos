@@ -257,6 +257,7 @@
 
     bulkStockMap = readJSON(KEYS.bulkStock, {});
     if (!bulkStockMap || typeof bulkStockMap !== "object") bulkStockMap = {};
+    if (products.length) saveProducts();
   }
 
   function saveProducts() {
