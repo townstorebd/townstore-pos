@@ -478,10 +478,9 @@ window.remItem = (id) => {
 function updateScanDropdown() {
     if (!sc || !sugBox) return;
     const rawVal = sc.value.trim();
-    const matchQty = rawVal.match(/^(\d{1,3})\*(.+)$/);
+    const matchQty = rawVal.match(/^(\d+(?:\.\d+)?)\*(.+)$/);
     const qText = (matchQty ? matchQty[2] : rawVal).trim();
     const qtyToAdd = matchQty ? (num(matchQty[1]) || 1) : 1;
-
     if (!qText) {
       sugBox.classList.add("hide");
       sugBox.innerHTML = "";
