@@ -223,7 +223,7 @@
   window.scan = (raw) => {
     let s = String(raw || "").trim().replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c));
     let q = 1;
-    const m = s.match(/^(\d{1,3})\*(.+)$/);
+    const m = s.match(/^(\d+(?:\.\d+)?)\*(.+)$/);
     if (!s) return;
     if (m) { q = num(m[1]) || 1; s = m[2].trim(); }
 
