@@ -161,19 +161,69 @@
   let bulkStockMap = {};
   let activeRange = { mode: "today", from: todayISO(), to: todayISO() };
 
+  /**
+   * Convert broken Bijoy/ANSI legacy encoded Bangla strings into readable Unicode Bangla.
+   */
+  function fixLegacyBangla(str) {
+    let s = String(str ?? "").trim();
+    if (!s) return "";
+
+    // Common OCR / corrupted Bijoy patterns in imported product lists
+    const phraseMap = [
+      [/Û\s*ïd|wPiv/g, "চিড়া"],
+      [/\(\s*fd\s*ÏÈ\?iTI\s*\)|\(\s*jvj\s*wPiv\s*\)/gi, "(লাল চিড়া)"],
+      [/f\?°°ld|gywo/g, "মুড়ি"],
+      [/\(\s*Ç4\]|\(\s*`ya\s*\)/g, "(দুধ)"],
+      [/\(DeshiJ/gi, "(Deshi)"],
+      [/\[Deshi\]/gi, "(Deshi)"],
+      [/\(RoastedJ/gi, "(Roasted)"],
+      [/f1our/gi, "flour"],
+      [/3igsaw/gi, "Jigsaw"],
+      [/5O0gm/gi, "500gm"]
+    ];
+    phraseMap.forEach(([re, rep]) => {
+      s = s.replace(re, rep);
+    });
+
+    // If Bijoy ASCII/Latin-1 artifacts remain, map common Bijoy characters to Unicode Bangla
+    if (/[ÛÏÈ°Ç¢£¤¥¦§¨©ª«¬®¯±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ]/.test(s)) {
+      const charMap = {
+        "A": "অ", "Av": "আ", "B": "ই", "C": "ঈ", "D": "উ", "E": "ঊ", "F": "ঋ",
+        "G": "এ", "H": "ঐ", "I": "ও", "J": "ঔ",
+        "K": "ক", "L": "খ", "M": "গ", "N": "ঘ", "O": "ঙ",
+        "P": "চ", "Q": "ছ", "R": "জ", "S": "ঝ", "T": "ঞ",
+        "U": "ট", "V": "ঠ", "W": "ড", "X": "ঢ", "Y": "ণ",
+        "Z": "ত", "_": "থ", "`": "দ", "a": "ধ", "b": "ন",
+        "c": "প", "d": "ফ", "e": "ব", "f": "ভ", "g": "ম",
+        "h": "য", "i": "র", "j": "ল", "k": "শ", "l": "ষ",
+        "m": "স", "n": "হ", "o": "ড়", "p": "ঢ়", "q": "য়",
+        "v": "া", "w": "ি", "x": "ী", "y": "ু", "z": "ূ",
+        "‡": "ে", "†": "ে", "‰": "ৈ", "Š": "ৌ", "Ô": "‘", "Õ": "’",
+        "Ò": "“", "Ó": "”", "&": "্", "„": "্র", "Ö": "্র", "¨": "্য"
+      };
+      // Reorder pre-base vowels (ি, ে, ৈ) before consonant
+      s = s.replace(/([w‡†‰])([K-Znop])/g, "$2$1");
+      s = s.replace(/[A-Za-z_`|‡†‰Š&„Ö¨wxyzv]/g, (ch) => charMap[ch] || ch);
+    }
+
+    return s.replace(/\s+/g, " ").trim();
+  }
+
   function normalizeProducts(raw) {
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((item) => item && typeof item === "object")
       .map((item, idx) => {
-        const name = String(item.name ?? item.n ?? "").trim();
+        const rawName = String(item.name ?? item.n ?? "").trim();
         const sku = String(item.sku ?? item.b ?? item.barcode ?? "").trim();
-        if (!name && !sku) return null;
+        if (!rawName && !sku) return null;
+        const cleanName = fixLegacyBangla(rawName);
+        const cleanSize = fixLegacyBangla(String(item.size ?? item.s ?? ""));
         return {
           id: String(item.id ?? item.i ?? `p_${idx + 1}`),
           sku,
-          name: name || `Product ${sku}`,
-          size: String(item.size ?? item.s ?? ""),
+          name: cleanName || `Product ${sku}`,
+          size: cleanSize,
           brand: String(item.brand ?? "TownStore"),
           costPrice: toNumber(item.costPrice ?? item.cost_price ?? item.buyPrice ?? 0, 2),
           sellPrice: toNumber(item.sellPrice ?? item.sell_price ?? item.p ?? 0, 2),
