@@ -26,8 +26,9 @@
       if (!rawName && !sku) return;
       if (/direct csv export/i.test(rawName) || /direct csv export/i.test(sku)) return;
 
-      result.push({
+     result.push({
         id: String(item.id ?? item.i ?? `p_${idx + 1}`),
+        sku: sku,
         name: rawName || `Product ${sku}`,
         size: String(item.size ?? item.s ?? ""),
         sellPrice: Number(item.sellPrice ?? item.sell_price ?? item.p ?? 0) || 0,
