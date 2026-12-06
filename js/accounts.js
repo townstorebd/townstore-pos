@@ -546,10 +546,34 @@
     }
   }
 
+function resolveProductFromInput(inputVal) {
+    const raw = String(inputVal || "").trim();
+    if (!raw) return null;
+    const lower = raw.toLowerCase();
+
+    // Exact label match: "Name (স্টক: ...)" or exact name / sku
+    let found = products.find((p) => {
+      const label = `${p.name} (স্টক: ${formatQty(p.stock)})`.toLowerCase();
+      return label === lower || p.name.toLowerCase() === lower || p.sku.toLowerCase() === lower;
+    });
+    if (found) return found;
+
+    // Partial match if user typed a few letters
+    const stripped = raw.replace(/\s*\(স্টক:.*\)$/, "").trim().toLowerCase();
+    found = products.find((p) => p.name.toLowerCase().startsWith(stripped));
+    if (found) return found;
+
+    return products.find((p) => p.name.toLowerCase().includes(stripped) || p.sku.toLowerCase().includes(stripped)) || null;
+  }
+
   function renderPurchaseAndBulkMount() {
-    const prodOptions = products.length
-      ? products.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (স্টক: ${formatQty(p.stock)})</option>`).join("")
-      : `<option value="">কোনো পণ্য নেই</option>`;
+    const sortedProds = [...products].sort((a, b) =>
+      a.name.localeCompare(b.name, ["bn", "en"], { sensitivity: "base", numeric: true })
+    );
+
+    const datalistOptions = sortedProds
+      .map((p) => `<option value="${escapeHtml(p.name)} (স্টক: ${formatQty(p.stock)})">${escapeHtml(p.sku)}</option>`)
+      .join("");
 
     const purRows = purchases.slice(0, 8).map((p) => `
       <tr>
@@ -570,14 +594,16 @@
     `).join("") || `<tr><td colspan="3" class="empty-cell">বাল্ক কনভার্সন নেই</td></tr>`;
 
     renderMount("purchase-mount", `
+      <datalist id="acc-product-list">${datalistOptions}</datalist>
+
       <form id="pur-form" class="acc-form-grid">
         <div class="acc-field">
           <label for="pur-date">তারিখ</label>
           <input id="pur-date" type="date" value="${todayISO()}" required />
         </div>
         <div class="acc-field">
-          <label for="pur-prod">পণ্য</label>
-          <select id="pur-prod">${prodOptions}</select>
+          <label for="pur-prod-search">পণ্য (নাম বা অক্ষর লিখুন)</label>
+          <input id="pur-prod-search" list="acc-product-list" type="text" autocomplete="off" placeholder="পণ্যের নাম লিখুন..." required />
         </div>
         <div class="acc-field">
           <label for="pur-qty">পরিমাণ</label>
@@ -614,8 +640,8 @@
       <h3 class="acc-subhead">বাল্ক (g / ml / pcs) → প্যাকেট স্টক</h3>
       <form id="bulk-form" class="acc-form-grid">
         <div class="acc-field">
-          <label for="bulk-prod">পণ্য</label>
-          <select id="bulk-prod">${prodOptions}</select>
+          <label for="bulk-prod-search">পণ্য (নাম বা অক্ষর লিখুন)</label>
+          <input id="bulk-prod-search" list="acc-product-list" type="text" autocomplete="off" placeholder="পণ্যের নাম লিখুন..." required />
         </div>
         <div class="acc-field">
           <label for="bulk-qty">বাল্ক পরিমাণ</label>
@@ -662,6 +688,11 @@
 
     $("pur-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
+      const prod = resolveProductFromInput($("pur-prod-search")?.value);
+      if (!prod) {
+        if ($("pur-msg")) { $("pur-msg").textContent = "তালিকা থেকে সঠিক পণ্য নির্বাচন করুন।"; $("pur-msg").style.color = "var(--rd)"; }
+        return;
+      }
       const qty = toNumber($("pur-qty")?.value, 3);
       const unitCost = toNumber($("pur-cost")?.value, 2);
       const total = Math.round(qty * unitCost);
@@ -670,7 +701,7 @@
 
       const res = addPurchase({
         date: $("pur-date")?.value,
-        productId: $("pur-prod")?.value,
+        productId: prod.id,
         qty,
         unitCost,
         supplierName: $("pur-sup")?.value,
@@ -686,6 +717,55 @@
         $("pur-msg").style.color = "var(--gr)";
       }
     });
+
+    const updateBulkPreview = () => {
+      const r = calcBulkToPacket({
+        bulkQty: $("bulk-qty")?.value,
+        bulkUnit: $("bulk-unit")?.value,
+        packetSize: $("pkt-size")?.value,
+        packetUnit: $("pkt-unit")?.value
+      });
+      const el = $("bulk-preview");
+      if (!el) return;
+      if (r.packetsCount > 0) {
+        el.textContent = `${formatQty(r.totalBaseQty)} ${r.baseUnit} → ${formatQty(r.packetsCount)} প্যাকেট (বাকি ${formatQty(r.remainderBaseQty)} ${r.baseUnit})`;
+        el.style.color = "var(--gr)";
+      } else {
+        el.textContent = "";
+      }
+    };
+
+    ["bulk-qty", "bulk-unit", "pkt-size", "pkt-unit"].forEach((id) => {
+      $(id)?.addEventListener("input", updateBulkPreview);
+      $(id)?.addEventListener("change", updateBulkPreview);
+    });
+
+    $("bulk-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const prod = resolveProductFromInput($("bulk-prod-search")?.value);
+      if (!prod) {
+        if ($("bulk-preview")) { $("bulk-preview").textContent = "তালিকা থেকে সঠিক পণ্য নির্বাচন করুন।"; $("bulk-preview").style.color = "var(--rd)"; }
+        return;
+      }
+      const res = applyBulkConversion({
+        productId: prod.id,
+        bulkQty: $("bulk-qty")?.value,
+        bulkUnit: $("bulk-unit")?.value,
+        packetSize: $("pkt-size")?.value,
+        packetUnit: $("pkt-unit")?.value,
+        addPacketsToStock: true
+      });
+      if (!res.ok) {
+        if ($("bulk-preview")) { $("bulk-preview").textContent = res.message; $("bulk-preview").style.color = "var(--rd)"; }
+        return;
+      }
+      renderAll();
+      if ($("bulk-preview")) {
+        $("bulk-preview").textContent = `+${formatQty(res.result.packetsCount)} প্যাকেট যোগ হয়েছে (${res.product.name})`;
+        $("bulk-preview").style.color = "var(--gr)";
+      }
+    });
+  }
 
     const updateBulkPreview = () => {
       const r = calcBulkToPacket({
