@@ -680,3 +680,14 @@ footer {
     print-color-adjust: exact !important;
   }
 }
+.q input.qin {
+  width: 58px;
+  height: 30px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 15px;
+  border: 1.5px solid var(--ln);
+  border-radius: 7px;
+  background: var(--bg);
+  padding: 0 4px;
+}
