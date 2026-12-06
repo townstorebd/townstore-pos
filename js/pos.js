@@ -23,21 +23,20 @@
       if (!item || typeof item !== "object") return;
       const rawName = String(item.name ?? item.n ?? "").trim();
       const cleanName = rawName
-  .replace(/\(\s*fd\s*ÏÈ\?iTI\s*\)/gi, "(লাল চিড়া)")
-  .replace(/Û\s*ïd/g, "চিড়া")
-  .replace(/f\?°°ld/g, "মুড়ি")
-  .replace(/\(\s*Ç4\]/g, "(দুধ)")
-  .replace(/\s+/g, " ")
-  .trim();
-      name: cleanName || `Product ${sku}`,
+        .replace(/\(\s*fd\s*ÏÈ\?iTI\s*\)/gi, "(লাল চিড়া)")
+        .replace(/Û\s*ïd/g, "চিড়া")
+        .replace(/f\?°°ld/g, "মুড়ি")
+        .replace(/\(\s*Ç4\]/g, "(দুধ)")
+        .replace(/\s+/g, " ")
+        .trim();
+      const sku = String(item.sku ?? item.b ?? item.barcode ?? item.code ?? "").trim();
       if (!rawName && !sku) return;
       if (/direct csv export/i.test(rawName) || /direct csv export/i.test(sku)) return;
 
       result.push({
         id: String(item.id ?? item.i ?? `p_${idx + 1}`),
         sku: sku,
-        name: rawName || `Product ${sku}`,
-        size: String(item.size ?? item.s ?? ""),
+        name: cleanName || `Product ${sku}`,
         sellPrice: Number(item.sellPrice ?? item.sell_price ?? item.p ?? 0) || 0,
         stock: Number(item.stock ?? item.st ?? 0) || 0,
         brand: String(item.brand ?? "Kaya")
