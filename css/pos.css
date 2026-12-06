@@ -9,13 +9,12 @@
   --ln: #D5DCD6;
   --rd: #B3261E;
   --soft: #E6F0E9;
-  box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 *, *::before, *::after {
-  
+  box-sizing: border-box;
 }
 
 html, body {
