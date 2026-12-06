@@ -106,9 +106,15 @@
   const S = { cart: [], hl: "", m: "cash", ct: "retail", dm: "tk", dv: "", paid: "", recv: "", n: 1 };
 
   const $ = (id) => document.getElementById(id);
-  const bn = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
-  const tk = (n) => "৳ " + bn(n);
-  const num = (v) => Math.max(0, parseInt(String(v || "").replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c)), 10) || 0);
+  const bn = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
+  const tk = (n) => "৳ " + Math.round(Number(n || 0)).toLocaleString("en-US");
+  const num = (v) => {
+    const clean = String(v || "")
+      .replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c))
+      .replace(/[^0-9.]/g, "");
+    const parsed = parseFloat(clean);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const cleanPhone = (v) => String(v || "").replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g, "");
 
