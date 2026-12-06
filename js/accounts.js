@@ -105,7 +105,7 @@
     let s = String(str || "").trim();
     if (!s) return "";
 
-    s = s.replace(/\(\s*fd\s*ÏÈ\?iTI\s*\)/gi, "(লাল চিড়া)");
+    s = s.replace(/\(\s*fd\s*ÏÈ\?iTI/gi, "(লাল চিড়া")
     s = s.replace(/Û\s*ïd/g, "চিড়া");
     s = s.replace(/f\?°°ld/g, "মুড়ি");
     s = s.replace(/\(\s*Ç4\]/g, "(দুধ)");
