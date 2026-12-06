@@ -22,11 +22,11 @@
     rawList.forEach((item, idx) => {
       if (!item || typeof item !== "object") return;
       const rawName = String(item.name ?? item.n ?? "").trim();
-      const sku = String(item.sku ?? item.b ?? item.barcode ?? "").trim();
+      const sku = String(item.sku ?? item.b ?? item.barcode ?? item.code ?? "").trim();
       if (!rawName && !sku) return;
       if (/direct csv export/i.test(rawName) || /direct csv export/i.test(sku)) return;
 
-     result.push({
+      result.push({
         id: String(item.id ?? item.i ?? `p_${idx + 1}`),
         sku: sku,
         name: rawName || `Product ${sku}`,
@@ -118,6 +118,10 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const cleanPhone = (v) => String(v || "").replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g, "");
 
+  function isWeightProduct(p) {
+    return /kg|কেজি|broiler|মুরগী|মুরগি|হাঁস/i.test(`${p.name || ""} ${p.size || ""}`);
+  }
+
   function sortAlphabetically(list) {
     return [...list].sort((a, b) =>
       a.name.localeCompare(b.name, ["bn", "en"], { sensitivity: "base", numeric: true })
@@ -146,7 +150,7 @@
 
   function ud(l) {
     const s = String(l.d || "").trim().replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c));
-    const v = parseInt(s, 10) || 0;
+    const v = parseFloat(s) || 0;
     if (v < 0) return 0;
     return Math.min(l.p.sellPrice, /%$/.test(s) ? Math.round(l.p.sellPrice * Math.min(v, 100) / 100) : v);
   }
@@ -194,21 +198,23 @@
 
   window.put = (p, q) => {
     if (!p) return;
+    const qty = Math.round((num(q) || 1) * 1000) / 1000;
     const l = S.cart.find((x) => x.p.id === p.id);
-    if ((l ? l.q : 0) + q > p.stock) {
+    const nextQty = Math.round(((l ? l.q : 0) + qty) * 1000) / 1000;
+    if (nextQty > p.stock) {
       beep(false);
-      say(`${p.name}: স্টকে আছে মাত্র ${bn(p.stock)} টি। এর বেশি বিক্রি করা যাবে না।`, true);
+      say(`${p.name}: স্টকে আছে মাত্র ${bn(p.stock)}। এর বেশি বিক্রি করা যাবে না।`, true);
       return;
     }
-    if (l) l.q += q;
-    else S.cart.push({ p, q, d: "" });
+    if (l) l.q = nextQty;
+    else S.cart.push({ p, q: qty, d: "" });
     S.hl = p.id;
     beep(true);
-    say(`${p.name}${p.size ? " · " + p.size : ""} × ${bn(q)} · ${tk(p.sellPrice)}`, false);
+    const unit = isWeightProduct(p) ? " kg" : "";
+    say(`${p.name}${p.size ? " · " + p.size : ""} × ${bn(qty)}${unit} · ${tk(p.sellPrice)}`, false);
     draw();
   };
 
-// Matches ONLY products whose name starts with the typed letter(s) (or exact SKU)
   function sug(t) {
     const q = String(t || "").trim().toLowerCase();
     if (!q) return [];
@@ -221,14 +227,21 @@
   }
 
   window.scan = (raw) => {
-    let s = String(raw || "").trim().replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c));
+    let s = String(raw || "").replace(/[\r\n]/g, "").trim().replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c));
     let q = 1;
     const m = s.match(/^(\d+(?:\.\d+)?)\*(.+)$/);
     if (!s) return;
     if (m) { q = num(m[1]) || 1; s = m[2].trim(); }
 
-    let p = P.find((x) => String(x.sku).toLowerCase() === s.toLowerCase());
+    const needle = s.toLowerCase();
+    let p = P.find((x) => String(x.sku || "").trim().toLowerCase() === needle);
     if (!p) p = sug(s)[0];
+    if (!p) {
+      p = P.find((x) =>
+        String(x.name || "").toLowerCase().includes(needle) ||
+        String(x.sku || "").toLowerCase().includes(needle)
+      );
+    }
 
     if (p) {
       put(p, q);
@@ -243,17 +256,20 @@
   window.setq = (id, d) => {
     const l = S.cart.find((x) => x.p.id === String(id));
     if (!l) return;
-    if (d > 0 && l.q + d > l.p.stock) {
+    const step = isWeightProduct(l.p) ? d * 0.1 : d;
+    const nextQ = Math.round((l.q + step) * 1000) / 1000;
+    if (step > 0 && nextQ > l.p.stock) {
       beep(false);
-      say(`${l.p.name}: স্টকে আছে মাত্র ${bn(l.p.stock)} টি`, true);
+      say(`${l.p.name}: স্টকে আছে মাত্র ${bn(l.p.stock)}`, true);
       return;
     }
-    l.q += d;
-    if (l.q <= 0) S.cart = S.cart.filter((x) => x !== l);
+    if (nextQ <= 0) S.cart = S.cart.filter((x) => x !== l);
+    else l.q = nextQ;
     S.hl = "";
     draw();
     $("sc")?.focus();
   };
+
   window.setExactQ = (id, rawVal) => {
     const l = S.cart.find((x) => x.p.id === String(id));
     if (!l) return;
@@ -272,7 +288,8 @@
     draw();
     $("sc")?.focus();
   };
-window.remItem = (id) => {
+
+  window.remItem = (id) => {
     const target = S.cart.find((x) => x.p.id === String(id));
     if (!target) return;
     S.cart = S.cart.filter((x) => x.p.id !== String(id));
@@ -281,20 +298,29 @@ window.remItem = (id) => {
     draw();
     $("sc")?.focus();
   };
+
   function draw() {
     const rowsEl = $("rows");
     if (!rowsEl) return;
     rowsEl.innerHTML = S.cart.map((l, i) => {
       const p = l.p;
-      const rem = p.stock - l.q;
+      const rem = Math.max(0, Math.round((p.stock - l.q) * 1000) / 1000);
       const metaParts = [p.size, p.sku].filter(Boolean).map(esc).join(" · ");
+      const unitLabel = isWeightProduct(p) ? " kg" : "";
       return `<tr data-i="${esc(p.id)}" class="${S.hl === p.id ? "hl" : ""}">
         <td>${bn(i + 1)}</td>
-        <td><b>${esc(p.name)}</b>${metaParts ? `<div style="color:var(--mu);font-size:14px">${metaParts}</div>` : ""}</td>
-        <td><span class="${rem <= 5 ? "lo" : ""}">${bn(rem)}</span></td>
+        <td><b>${esc(p.name)}</b>${metaParts ? `<div style="color:var(--mu);font-size:13.5px">${metaParts}</div>` : ""}</td>
+        <td><span class="${rem <= 5 ? "lo" : ""}">${bn(rem)}${unitLabel}</span></td>
         <td class="r">${tk(p.sellPrice)}</td>
-        <td><div class="q"><button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',-1)">−</button><input class="qin" type="text" inputmode="decimal" value="${bn(l.q)}" onchange="setExactQ('${esc(p.id)}',this.value)" onkeydown="if(event.key==='Enter'){this.blur()}" /><button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',1)">+</button></div></td>
-        <td><div class="q"><button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',-1)">−</button><output>${bn(l.q)}</output><button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',1)">+</button></div></td>
+        <td class="r"><input class="dcin" type="text" tabindex="-1" inputmode="numeric" value="${esc(l.d || "")}" placeholder="৳ বা %" onchange="ldisc('${esc(p.id)}',this.value)" onkeydown="if(event.key==='Enter'){this.blur()}"></td>
+        <td>
+          <div class="q">
+            <button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',-1)">−</button>
+            <input class="qin" type="text" inputmode="decimal" value="${bn(l.q)}" onchange="setExactQ('${esc(p.id)}',this.value)" onkeydown="if(event.key==='Enter'){this.blur()}" />
+            <button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',1)">+</button>
+          </div>
+          ${unitLabel ? `<div style="text-align:center;font-size:12px;color:var(--mu);margin-top:2px">${bn(l.q)}${unitLabel}</div>` : ""}
+        </td>
         <td class="r"><b>${tk(net(l) * l.q)}</b></td>
         <td class="c"><button type="button" class="del-btn" tabindex="-1" title="পণ্যটি বাদ দিন" aria-label="${esc(p.name)} বাদ দিন" onclick="remItem('${esc(p.id)}')">✕</button></td>
       </tr>`;
@@ -397,7 +423,12 @@ window.remItem = (id) => {
     }
 
     const t = new Date();
-    const items = S.cart.map((l) => ({ n: l.p.name, p: net(l), q: l.q }));
+    const items = S.cart.map((l) => ({
+      n: l.p.name,
+      p: net(l),
+      q: l.q,
+      unit: isWeightProduct(l.p) ? " kg" : ""
+    }));
     const payMode = $("pm")?.value || "cash";
     const custMetaHtml =
       (cust.phone ? `<div class="l"><span>ফোন</span><span>${esc(cust.phone)}</span></div>` : "") +
@@ -411,7 +442,7 @@ window.remItem = (id) => {
         <div class="l"><span>গ্রাহক (${S.ct === "dealer" ? "ডিলার" : "খুচরা"})</span><span>${esc(cust.displayName)}</span></div>
         ${custMetaHtml}
         <hr>` +
-        items.map((x) => `<div class="l"><span>${esc(x.n)} × ${bn(x.q)}</span><span>${tk(x.p * x.q)}</span></div>`).join("") +
+        items.map((x) => `<div class="l"><span>${esc(x.n)} × ${bn(x.q)}${x.unit}</span><span>${tk(x.p * x.q)}</span></div>`).join("") +
         `<hr>` +
         (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
         `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>
@@ -493,7 +524,7 @@ window.remItem = (id) => {
   const sc = $("sc");
   const sugBox = $("sug");
 
-function updateScanDropdown() {
+  function updateScanDropdown() {
     if (!sc || !sugBox) return;
     const rawVal = sc.value.trim();
     const matchQty = rawVal.match(/^(\d+(?:\.\d+)?)\*(.+)$/);
@@ -527,7 +558,7 @@ function updateScanDropdown() {
       btn.addEventListener("mousedown", (ev) => {
         ev.preventDefault();
         const pidx = parseInt(btn.dataset.pidx, 10);
-        const addQty = parseInt(btn.dataset.qty, 10) || 1;
+        const addQty = parseFloat(btn.dataset.qty) || 1;
         if (P[pidx]) put(P[pidx], addQty);
         sc.value = "";
         sugBox.classList.add("hide");
