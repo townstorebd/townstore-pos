@@ -310,16 +310,16 @@
       return `<tr data-i="${esc(p.id)}" class="${S.hl === p.id ? "hl" : ""}">
         <td>${bn(i + 1)}</td>
         <td><b>${esc(p.name)}</b>${metaParts ? `<div style="color:var(--mu);font-size:13.5px">${metaParts}</div>` : ""}</td>
-        <td><span class="${rem <= 5 ? "lo" : ""}">${bn(rem)}${unitLabel}</span></td>
-        <td class="r">${tk(p.sellPrice)}</td>
+        <td class="nowrap"><span class="${rem <= 5 ? "lo" : ""}">${bn(rem)}${unitLabel}</span></td>
+        <td class="r nowrap">${tk(p.sellPrice)}</td>
         <td class="r"><input class="dcin" type="text" tabindex="-1" inputmode="numeric" value="${esc(l.d || "")}" placeholder="৳ বা %" onchange="ldisc('${esc(p.id)}',this.value)" onkeydown="if(event.key==='Enter'){this.blur()}"></td>
-        <td>
+        <td class="nowrap">
           <div class="q">
             <button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',-1)">−</button>
             <input class="qin" type="text" inputmode="decimal" value="${bn(l.q)}" onchange="setExactQ('${esc(p.id)}',this.value)" onkeydown="if(event.key==='Enter'){this.blur()}" />
             <button type="button" tabindex="-1" onclick="setq('${esc(p.id)}',1)">+</button>
+            ${unitLabel ? `<span class="qunit">${unitLabel.trim()}</span>` : ""}
           </div>
-          ${unitLabel ? `<div style="text-align:center;font-size:12px;color:var(--mu);margin-top:2px">${bn(l.q)}${unitLabel}</div>` : ""}
         </td>
         <td class="r"><b>${tk(net(l) * l.q)}</b></td>
         <td class="c"><button type="button" class="del-btn" tabindex="-1" title="পণ্যটি বাদ দিন" aria-label="${esc(p.name)} বাদ দিন" onclick="remItem('${esc(p.id)}')">✕</button></td>
