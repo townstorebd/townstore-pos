@@ -376,7 +376,7 @@ window.remItem = (id) => {
 
     S.cart.forEach((l) => {
       const target = P.find((x) => x.id === l.p.id);
-      if (target) target.stock = Math.max(0, target.stock - l.q);
+      if (target) target.stock = Math.max(0, Math.round((target.stock - l.q) * 1000) / 1000);
     });
     saveProducts();
     renderCatalog($("cat-search")?.value || "");
