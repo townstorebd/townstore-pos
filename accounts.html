@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TownStore - Purchase, Expense & Due Accounts</title>
+  <link rel="stylesheet" href="css/accounts.css" />
+</head>
+<body>
+  <header class="top-nav">
+    <div class="brand-wrap">
+      <b>TownStore</b>
+      <span class="sub-badge">Accounts & P&L</span>
+    </div>
+
+    <nav class="nav-actions" aria-label="Main Navigation">
+      <a class="nav-btn" href="index.html">পণ্য ও বারকোড</a>
+      <a class="nav-btn" href="pos.html">POS সেল</a>
+      <a class="nav-btn active" href="accounts.html">ক্রয়, খরচ ও বাকি</a>
+    </nav>
+
+    <div class="meta">
+      <span id="acc-date"></span>
+    </div>
+  </header>
+
+  <main class="acc-shell">
+    <!-- Period Filter Bar -->
+    <section class="filter-bar" aria-label="Report Period Filter">
+      <div class="period-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-period="daily">Today (আজকের)</button>
+        <button type="button" class="tab-btn" data-period="monthly">Monthly (মাসিক)</button>
+        <button type="button" class="tab-btn" data-period="yearly">Yearly (বার্ষিক)</button>
+        <button type="button" class="tab-btn" data-period="custom">Custom (কাস্টম)</button>
+      </div>
+
+      <div class="filter-controls" id="filter-controls">
+        <input type="date" id="filter-from" />
+        <input type="date" id="filter-to" />
+        <button type="button" class="btn-sm" id="btn-apply-filter">Apply</button>
+        <button type="button" class="btn-sm outline" id="btn-print-a4">Print A4</button>
+        <button type="button" class="btn-sm outline" id="btn-print-custom">Custom Print</button>
+      </div>
+    </section>
+
+    <!-- Summary Cards -->
+    <section class="kpi-grid" aria-label="Financial Summary">
+      <div class="kpi-card">
+        <span>Total Purchase</span>
+        <strong id="kpi-purchase">0.00 BDT</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Total Sales</span>
+        <strong id="kpi-sales">0.00 BDT</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Total Expense</span>
+        <strong id="kpi-expense">0.00 BDT</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Net Profit / Loss</span>
+        <strong id="kpi-net">0.00 BDT</strong>
+      </div>
+    </section>
+
+    <!-- Module Sections -->
+    <section class="work-grid">
+      <div class="panel" id="purchase-section">
+        <h2>Purchase & Bulk-to-Pack (ক্রয় ও বাল্ক/প্যাকেট)</h2>
+        <div id="purchase-mount"></div>
+      </div>
+
+      <div class="panel" id="expense-section">
+        <h2>Expense Ledger (খরচের খাতা)</h2>
+        <div id="expense-mount"></div>
+      </div>
+
+      <div class="panel" id="due-section">
+        <h2>Due / Credit Book (বাকির হিসাব)</h2>
+        <div id="due-mount"></div>
+      </div>
+
+      <div class="panel" id="pnl-section">
+        <h2>Profit & Loss Statement (লাভ ও লস স্টেটমেন্ট)</h2>
+        <div id="pnl-mount"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Printable Statement Area -->
+  <section id="print-sheet" class="print-sheet" aria-hidden="true">
+    <div class="print-header">
+      <img src="images/townstore-logo.png" alt="TownStore Logo" class="print-logo" />
+      <h1 id="print-title">Statement Report</h1>
+      <p id="print-meta"></p>
+    </div>
+    <div id="print-body"></div>
+  </section>
+
+  <script src="js/accounts.js"></script>
+</body>
+</html>
