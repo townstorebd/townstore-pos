@@ -23,7 +23,7 @@
       if (!item || typeof item !== "object") return;
       const rawName = String(item.name ?? item.n ?? "").trim();
       const cleanName = rawName
-        .replace(/\(\s*fd\s*ÏÈ\?iTI\s*\)/gi, "(লাল চিড়া)")
+        .replace(/\(\s*fd\s*ÏÈ\?iTI/gi, "(লাল চিড়া")
         .replace(/Û\s*ïd/g, "চিড়া")
         .replace(/f\?°°ld/g, "মুড়ি")
         .replace(/\(\s*Ç4\]/g, "(দুধ)")
