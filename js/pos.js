@@ -254,6 +254,24 @@
     draw();
     $("sc")?.focus();
   };
+  window.setExactQ = (id, rawVal) => {
+    const l = S.cart.find((x) => x.p.id === String(id));
+    if (!l) return;
+    const val = Math.round(num(rawVal) * 1000) / 1000;
+    if (val <= 0) {
+      S.cart = S.cart.filter((x) => x !== l);
+    } else if (val > l.p.stock) {
+      beep(false);
+      say(`${l.p.name}: স্টকে আছে মাত্র ${bn(l.p.stock)}`, true);
+      draw();
+      return;
+    } else {
+      l.q = val;
+    }
+    S.hl = "";
+    draw();
+    $("sc")?.focus();
+  };
 window.remItem = (id) => {
     const target = S.cart.find((x) => x.p.id === String(id));
     if (!target) return;
