@@ -22,7 +22,14 @@
     rawList.forEach((item, idx) => {
       if (!item || typeof item !== "object") return;
       const rawName = String(item.name ?? item.n ?? "").trim();
-      const sku = String(item.sku ?? item.b ?? item.barcode ?? item.code ?? "").trim();
+      const cleanName = rawName
+  .replace(/\(\s*fd\s*ÏÈ\?iTI\s*\)/gi, "(লাল চিড়া)")
+  .replace(/Û\s*ïd/g, "চিড়া")
+  .replace(/f\?°°ld/g, "মুড়ি")
+  .replace(/\(\s*Ç4\]/g, "(দুধ)")
+  .replace(/\s+/g, " ")
+  .trim();
+      name: cleanName || `Product ${sku}`,
       if (!rawName && !sku) return;
       if (/direct csv export/i.test(rawName) || /direct csv export/i.test(sku)) return;
 
