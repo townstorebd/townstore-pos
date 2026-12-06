@@ -339,7 +339,7 @@ tr.hl td {
   height: 100%;
   min-height: 0;
   min-width: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .right label {
