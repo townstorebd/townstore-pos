@@ -229,7 +229,18 @@
       const s = String(p.sku || "").trim().toLowerCase();
       return n.startsWith(q) || s === q;
     });
-    return sortAlphabetically(matched).slice(0, 60);
+
+    const uniqueMatches = [];
+    const seenKeys = new Set();
+    for (const item of matched) {
+      const key = String(item.sku || item.id || item.name).trim().toLowerCase();
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        uniqueMatches.push(item);
+      }
+    }
+
+    return sortAlphabetically(uniqueMatches).slice(0, 60);
   }
 
   window.scan = (raw) => {
