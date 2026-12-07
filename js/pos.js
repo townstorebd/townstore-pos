@@ -37,6 +37,7 @@
         id: String(item.id ?? item.i ?? `p_${idx + 1}`),
         sku: sku,
         name: cleanName || `Product ${sku}`,
+        size: String(item.size ?? item.s ?? "").trim(),
         sellPrice: Number(item.sellPrice ?? item.sell_price ?? item.p ?? 0) || 0,
         stock: Number(item.stock ?? item.st ?? 0) || 0,
         brand: String(item.brand ?? "Kaya")
@@ -108,7 +109,14 @@
   try { CU = JSON.parse(localStorage.getItem("ts_customers_v1") || "{}"); } catch (e) {}
   function saveCU() { try { localStorage.setItem("ts_customers_v1", JSON.stringify(CU)); } catch (e) {} }
 
-  const PM = { cash: "নগদ", bkash: "বিকাশ", nagad: "নগদ অ্যাপ", card: "কার্ড", due: "বাকি" };
+  const PM = {
+    cash: "ক্যাশ",
+    bkash: "বিকাশ",
+    nagad: "নগদ অ্যাপ",
+    card: "কার্ড",
+    due: "বাকি",
+    pending_delivery: "হোম ডেলিভারি (পরে জানা যাবে / Pending)"
+  };
   const S = { cart: [], hl: "", m: "cash", ct: "retail", dm: "tk", dv: "", paid: "", recv: "", n: 1 };
 
   const $ = (id) => document.getElementById(id);
@@ -163,22 +171,37 @@
 
   function net(l) { return Math.max(0, l.p.sellPrice - ud(l)); }
 
+  function getPayMode() {
+    return $("pm")?.value || S.m || "cash";
+  }
+
+  function isHomeDelivery() {
+    const dtypeVal = $("dtype")?.value || "counter";
+    const pmVal = getPayMode();
+    return dtypeVal === "home_delivery" || pmVal === "pending_delivery";
+  }
+
   function calc() {
     let sub = 0;
     S.cart.forEach((l) => { sub += net(l) * l.q; });
     const v = num(S.dv);
     const d = S.dm === "pct" ? Math.round(sub * Math.min(v, 100) / 100) : Math.min(v, sub);
     const T = Math.max(0, sub - d);
-    const isDueMode = $("pm")?.value === "due";
-    const paid = isDueMode
-      ? Math.min(num(S.paid), T)
-      : (S.paid === "" ? T : Math.min(num(S.paid), T));
-    const rec = S.recv === "" ? paid : num(S.recv);
+    const pmVal = getPayMode();
+    const isDueOrPending = pmVal === "due" || pmVal === "pending_delivery";
+    const paid = pmVal === "due"
+      ? 0
+      : (isDueOrPending
+        ? Math.min(num(S.paid), T)
+        : (S.paid === "" ? T : Math.min(num(S.paid), T)));
+    const rec = pmVal === "due"
+      ? 0
+      : (S.recv === "" ? paid : num(S.recv));
     return {
       sub, d, T, paid, rec,
-      chg: Math.max(0, rec - paid),
+      chg: pmVal === "due" ? 0 : Math.max(0, rec - paid),
       due: Math.max(0, T - paid),
-      short: Math.max(0, paid - rec)
+      short: pmVal === "due" ? 0 : Math.max(0, paid - rec)
     };
   }
 
@@ -186,12 +209,42 @@
     const rawName = $("cu")?.value.trim() || "";
     const phone = cleanPhone($("cph")?.value || "");
     const addr = $("cad")?.value.trim() || "";
+    const deliveryNote = $("dnote")?.value.trim() || "";
     const displayName = rawName || "Unknown / Anonymous";
-    return { rawName, displayName, phone, addr };
+    return { rawName, displayName, phone, addr, deliveryNote };
   }
 
   function isCreditSale(c) {
-    return $("pm")?.value === "due" || c.due > 0;
+    const pmVal = getPayMode();
+    return pmVal === "due" || c.due > 0;
+  }
+
+  function requiresCustomerDetails(c) {
+    return isCreditSale(c) || isHomeDelivery();
+  }
+
+  function syncDuePaymentLock() {
+    const pmEl = $("pm");
+    if (!pmEl) return;
+    Array.from(pmEl.options).forEach((opt) => {
+      opt.disabled = false;
+    });
+
+    const lockPaidInputs = pmEl.value === "due";
+    if ($("pd")) {
+      $("pd").disabled = lockPaidInputs;
+      if (lockPaidInputs) {
+        S.paid = "0";
+        $("pd").value = "0";
+      }
+    }
+    if ($("rv")) {
+      $("rv").disabled = lockPaidInputs;
+      if (lockPaidInputs) {
+        S.recv = "0";
+        $("rv").value = "0";
+      }
+    }
   }
 
   window.ldisc = (id, v) => {
@@ -230,7 +283,7 @@
       return n.startsWith(q) || s === q;
     });
 
-  const uniqueMatches = [];
+    const uniqueMatches = [];
     const seenKeys = new Set();
     for (const item of matched) {
       const key = String(item.name || item.sku || item.id).trim().toLowerCase();
@@ -349,34 +402,40 @@
   }
 
   function tots() {
+    syncDuePaymentLock();
     const c = calc();
     const cust = getCustomerInfo();
     const credit = isCreditSale(c);
+    const homeDeliv = isHomeDelivery();
+    const reqDetails = requiresCustomerDetails(c);
+
+    $("dnote-wrap")?.classList.toggle("hide", !homeDeliv);
 
     if ($("tt")) $("tt").textContent = tk(c.T);
     document.querySelectorAll("#ctg .chip").forEach((b) => b.setAttribute("aria-pressed", String(S.ct === b.dataset.v)));
     document.querySelectorAll("#dmg .chip").forEach((b) => b.setAttribute("aria-pressed", String(S.dm === b.dataset.v)));
 
-    $("req-name-star")?.classList.toggle("hide", !credit);
-    $("req-phone-star")?.classList.toggle("hide", !credit);
-    $("req-addr-star")?.classList.toggle("hide", !credit);
+    $("req-name-star")?.classList.toggle("hide", !reqDetails);
+    $("req-phone-star")?.classList.toggle("hide", !reqDetails);
+    $("req-addr-star")?.classList.toggle("hide", !reqDetails);
 
-    if ($("pd")) $("pd").placeholder = credit ? "0" : bn(c.T);
+    if ($("pd")) $("pd").placeholder = getPayMode() === "due" ? "0" : bn(c.T);
     if ($("rv")) $("rv").placeholder = bn(c.paid);
     if ($("rt")) $("rt").value = tk(c.chg);
 
     let h = "";
-    const missingCreditFields = [];
-    if (credit) {
-      if (!cust.rawName) missingCreditFields.push("নাম");
-      if (!cust.phone) missingCreditFields.push("ফোন নম্বর");
-      if (!cust.addr) missingCreditFields.push("ঠিকানা");
+    const missingFields = [];
+    if (reqDetails) {
+      if (!cust.rawName) missingFields.push("নাম");
+      if (!cust.phone) missingFields.push("ফোন নম্বর");
+      if (!cust.addr) missingFields.push("ঠিকানা");
     }
 
     if (c.short) {
       h = `<div class="note bad">আরও ${tk(c.short)} কম আছে</div>`;
-    } else if (credit && missingCreditFields.length) {
-      h = `<div class="note bad">বাকীতে বিক্রির জন্য ${missingCreditFields.join(", ")} অবশ্যই পূরণ করুন</div>`;
+    } else if (reqDetails && missingFields.length) {
+      const reasonPrefix = credit ? "বাকীতে বিক্রির জন্য" : "হোম ডেলিভারির জন্য";
+      h = `<div class="note bad">${reasonPrefix} ${missingFields.join(", ")} অবশ্যই পূরণ করুন</div>`;
     } else if (c.due > 0) {
       h = `<div class="note bad">বাকি থাকবে ${tk(c.due)} (${esc(cust.displayName)})</div>`;
     } else if (c.chg > 0) {
@@ -386,7 +445,7 @@
 
     const f = $("fin");
     if (f) {
-      f.disabled = !S.cart.length || c.short > 0 || (credit && missingCreditFields.length > 0);
+      f.disabled = !S.cart.length || c.short > 0 || (reqDetails && missingFields.length > 0);
       f.textContent = credit ? "বাকি বিক্রয় সম্পন্ন করুন" : "বিক্রয় সম্পন্ন করুন";
     }
     if ($("can")) $("can").disabled = !S.cart.length;
@@ -399,7 +458,14 @@
     if ($("cu")) $("cu").value = "";
     if ($("cph")) $("cph").value = "";
     if ($("cad")) $("cad").value = "";
-    if ($("pm")) $("pm").value = "cash";
+    if ($("dnote")) $("dnote").value = "";
+    if ($("dtype")) $("dtype").value = "counter";
+    if ($("pm")) {
+      $("pm").disabled = false;
+      $("pm").value = "cash";
+    }
+    $("dnote-wrap")?.classList.add("hide");
+    syncDuePaymentLock();
   }
 
   function invNo() {
@@ -410,10 +476,17 @@
     const c = calc();
     const cust = getCustomerInfo();
     const credit = isCreditSale(c);
+    const homeDeliv = isHomeDelivery();
+    const reqDetails = requiresCustomerDetails(c);
 
     if (!S.cart.length || c.short > 0) return;
-    if (credit && (!cust.rawName || !cust.phone || !cust.addr)) {
-      say("বাকীতে পণ্য নিতে গ্রাহকের নাম, ফোন নম্বর এবং ঠিকানা অবশ্যই পূরণ করতে হবে।", true);
+    if (reqDetails && (!cust.rawName || !cust.phone || !cust.addr)) {
+      say(
+        credit
+          ? "বাকীতে পণ্য নিতে গ্রাহকের নাম, ফোন নম্বর এবং ঠিকানা অবশ্যই পূরণ করতে হবে।"
+          : "হোম ডেলিভারির জন্য গ্রাহকের নাম, ফোন নম্বর এবং ঠিকানা অবশ্যই পূরণ করতে হবে।",
+        true
+      );
       return;
     }
 
@@ -438,13 +511,15 @@
       };
       saveCU();
     }
-const dueAmt = Math.round(Number(c.due || 0));
+
+    const dueAmt = Math.round(Number(c.due || 0));
     const totalAmt = Math.round(Number(c.T || 0));
     const paidAmt = Math.round(Number(c.paid || 0));
     const billNo = invNo().replace(/^বিল নং\s*/, "").trim();
     const todayStr = new Date().toISOString().slice(0, 10);
+    const payMode = getPayMode();
 
-    if (credit || dueAmt > 0) {
+    if (credit || dueAmt > 0 || payMode === "pending_delivery") {
       let currentDues = [];
       try {
         currentDues = JSON.parse(localStorage.getItem("ts_dues_v1") || "[]");
@@ -453,21 +528,25 @@ const dueAmt = Math.round(Number(c.due || 0));
         currentDues = [];
       }
 
-      const alreadyLogged = currentDues.some((d) => d && d.refId === billNo);
-      if (!alreadyLogged && dueAmt > 0) {
+      const logBalance = dueAmt > 0 ? dueAmt : (payMode === "pending_delivery" ? totalAmt : 0);
+      const alreadyLogged = currentDues.some((d) => d && (d.refId === billNo || d.saleId === billNo));
+      if (!alreadyLogged && logBalance > 0) {
         currentDues.unshift({
           id: "DUE-" + Date.now(),
+          saleId: billNo,
           date: todayStr,
           partyType: "customer",
           partyName: cust.displayName,
           partyPhone: cust.phone || "",
           direction: "receivable",
+          deliveryType: homeDeliv ? "home_delivery" : "counter",
+          paymentMethod: PM[payMode] || payMode,
           amount: totalAmt,
           paid: paidAmt,
-          balance: dueAmt,
+          balance: logBalance,
           refId: billNo,
-          status: "due",
-          note: "POS বাকি বিক্রয় (" + billNo + ")"
+          status: payMode === "pending_delivery" ? "pending_delivery" : "due",
+          note: cust.deliveryNote || ((homeDeliv ? "হোম ডেলিভারি" : "POS বাকি বিক্রয়") + " (" + billNo + ")")
         });
         try {
           localStorage.setItem("ts_dues_v1", JSON.stringify(currentDues));
@@ -482,14 +561,24 @@ const dueAmt = Math.round(Number(c.due || 0));
         id: billNo,
         date: todayStr,
         customer: cust.displayName,
+        customerName: cust.displayName,
         phone: cust.phone || "",
+        customerPhone: cust.phone || "",
+        address: cust.addr || "",
+        deliveryType: homeDeliv ? "home_delivery" : "counter",
+        deliveryNote: cust.deliveryNote || "",
         total: totalAmt,
         paid: paidAmt,
+        paidAmount: paidAmt,
         due: dueAmt,
-        method: $("pm")?.value || "cash"
+        dueAmount: payMode === "pending_delivery" ? totalAmt : dueAmt,
+        method: payMode,
+        paymentMethod: PM[payMode] || payMode,
+        paymentStatus: payMode === "pending_delivery" ? "pending_delivery" : (dueAmt > 0 ? "partial" : "paid")
       });
       localStorage.setItem("ts_sales_v1", JSON.stringify(safeSales));
     } catch (e) {}
+
     const t = new Date();
     const items = S.cart.map((l) => ({
       n: l.p.name,
@@ -497,10 +586,11 @@ const dueAmt = Math.round(Number(c.due || 0));
       q: l.q,
       unit: isWeightProduct(l.p) ? " kg" : ""
     }));
-    const payMode = $("pm")?.value || "cash";
     const custMetaHtml =
       (cust.phone ? `<div class="l"><span>ফোন</span><span>${esc(cust.phone)}</span></div>` : "") +
-      (cust.addr ? `<div class="l"><span>ঠিকানা</span><span>${esc(cust.addr)}</span></div>` : "");
+      (cust.addr ? `<div class="l"><span>ঠিকানা</span><span>${esc(cust.addr)}</span></div>` : "") +
+      (homeDeliv ? `<div class="l"><span>ডেলিভারি</span><span>হোম ডেলিভারি</span></div>` : "") +
+      (cust.deliveryNote ? `<div class="l"><span>নোট</span><span>${esc(cust.deliveryNote)}</span></div>` : "");
 
     if ($("rc")) {
       $("rc").innerHTML =
@@ -514,7 +604,7 @@ const dueAmt = Math.round(Number(c.due || 0));
         `<hr>` +
         (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
         `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>
-        <div class="l"><span>পরিশোধ (${PM[payMode] || "নগদ"})</span><span>${tk(c.paid)}</span></div>` +
+        <div class="l"><span>পরিশোধ (${PM[payMode] || "ক্যাশ"})</span><span>${tk(c.paid)}</span></div>` +
         (c.chg ? `<div class="l"><span>ফেরত</span><span>${tk(c.chg)}</span></div>` : "") +
         (c.due ? `<div class="l"><b>বাকি</b><b>${tk(c.due)}</b></div>` : "") +
         `<hr><div class="l" style="justify-content:center">আবার আসবেন</div>
@@ -665,13 +755,29 @@ const dueAmt = Math.round(Number(c.due || 0));
     };
   }
   if ($("cad")) $("cad").oninput = tots;
+  if ($("dnote")) $("dnote").oninput = tots;
+  if ($("dtype")) {
+    $("dtype").onchange = function () {
+      tots();
+      sc?.focus();
+    };
+  }
   if ($("pm")) {
     $("pm").onchange = function () {
-      S.m = this.value;
-      if (this.value === "due" && S.paid === "") {
+      const nextVal = this.value;
+      S.m = nextVal;
+
+      if (nextVal === "due") {
+        S.paid = "0";
+        S.recv = "0";
+        if ($("pd")) $("pd").value = "0";
+        if ($("rv")) $("rv").value = "0";
+      } else if (nextVal === "pending_delivery" && S.paid === "") {
         S.paid = "0";
         if ($("pd")) $("pd").value = "0";
       }
+
+      syncDuePaymentLock();
       tots();
       sc?.focus();
     };
@@ -686,7 +792,7 @@ const dueAmt = Math.round(Number(c.due || 0));
     };
   });
 
-  [$("rv"), $("pd"), $("dv"), $("cu"), $("cph"), $("cad")].forEach((el) => {
+  [$("rv"), $("pd"), $("dv"), $("cu"), $("cph"), $("cad"), $("dnote")].forEach((el) => {
     if (!el) return;
     el.onkeydown = (ev) => {
       if (ev.key === "Enter") { ev.preventDefault(); sc?.focus(); }
@@ -723,6 +829,7 @@ const dueAmt = Math.round(Number(c.due || 0));
 
   if ($("dt")) $("dt").textContent = new Date().toLocaleDateString("bn-BD", { dateStyle: "medium" });
   if ($("inv")) $("inv").textContent = invNo();
+  syncDuePaymentLock();
   renderCatalog();
   draw();
   sc?.focus();
