@@ -1,13 +1,28 @@
 /**
- * TownStore Storage Layer
- * এখন ব্রাউজারের localStorage ব্যবহার করছে।
- * পরে PHP/MySQL বা Node.js API যুক্ত করলে শুধু এই ফাইলটি পরিবর্তন করতে হবে।
+ * TownStore Storage Layer + Cloudflare KV Auto-Sync
  */
+
+const CLOUD_SYNC_CONFIG = {
+  // আপনার নতুন Worker-এর URL দিন (যেমন: https://townstore-sync.<subdomain>.workers.dev)
+  endpoint: 'https://townstore-sync.info-townstore.workers.dev/state',
+  storeKey: 'townstore_main',
+  enabled: true
+};
 
 const STORAGE_KEYS = {
   PRODUCTS: 'townstore_products_v1',
-  SETTINGS: 'townstore_brand_settings_v1'
+  SETTINGS: 'townstore_brand_settings_v1',
+  POS_PRODUCTS: 'townstore_pos_products_v1',
+  LEGACY_PRODUCTS: 'ts_products_v1',
+  CUSTOMERS: 'ts_customers_v1',
+  SALES: 'ts_sales_v1',
+  PURCHASES: 'ts_purchases_v1',
+  EXPENSES: 'ts_expenses_v1',
+  DUES: 'ts_dues_v1',
+  BULK_STOCK: 'ts_bulk_stock_v1'
 };
+
+const SYNC_KEYS = Object.values(STORAGE_KEYS);
 
 // ডিফল্ট SVG লোগো (KAYA + প্রকৃতির ছোঁয়া স্টাইল)
 const DEFAULT_KAYA_SVG =
@@ -26,6 +41,84 @@ const DEFAULT_KAYA_SVG =
     </svg>
   `);
 
+let syncTimer = null;
+let isApplyingCloudData = false;
+
+function collectLocalSnapshot() {
+  const snap = {};
+  for (const k of SYNC_KEYS) {
+    const raw = localStorage.getItem(k);
+    if (raw !== null) {
+      snap[k] = raw;
+    }
+  }
+  return snap;
+}
+
+function applyCloudSnapshot(data) {
+  if (!data || typeof data !== 'object') return false;
+  let changed = false;
+  isApplyingCloudData = true;
+  try {
+    for (const k of SYNC_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(data, k) && typeof data[k] === 'string') {
+        if (localStorage.getItem(k) !== data[k]) {
+          localStorage.setItem(k, data[k]);
+          changed = true;
+        }
+      }
+    }
+  } finally {
+    isApplyingCloudData = false;
+  }
+  return changed;
+}
+
+async function pushToCloud() {
+  if (!CLOUD_SYNC_CONFIG.enabled || !CLOUD_SYNC_CONFIG.endpoint || isApplyingCloudData) return;
+  try {
+    const url = `${CLOUD_SYNC_CONFIG.endpoint}?store=${encodeURIComponent(CLOUD_SYNC_CONFIG.storeKey)}`;
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: collectLocalSnapshot() })
+    });
+  } catch (_) {
+    // অফলাইন বা নেটওয়ার্ক সমস্যা হলে স্থানীয় localStorage অক্ষত থাকবে
+  }
+}
+
+function scheduleCloudPush() {
+  if (!CLOUD_SYNC_CONFIG.enabled || isApplyingCloudData) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(pushToCloud, 400);
+}
+
+async function pullFromCloud() {
+  if (!CLOUD_SYNC_CONFIG.enabled || !CLOUD_SYNC_CONFIG.endpoint) return null;
+  try {
+    const url = `${CLOUD_SYNC_CONFIG.endpoint}?store=${encodeURIComponent(CLOUD_SYNC_CONFIG.storeKey)}&t=${Date.now()}`;
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json && json.ok && json.data && Object.keys(json.data).length > 0) {
+      const changed = applyCloudSnapshot(json.data);
+      return { changed, updatedAt: json.updatedAt };
+    }
+    return { changed: false, updatedAt: null };
+  } catch (_) {
+    return null;
+  }
+}
+
+const origSetItem = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function (key, value) {
+  origSetItem(key, value);
+  if (SYNC_KEYS.includes(key) && !isApplyingCloudData) {
+    scheduleCloudPush();
+  }
+};
+
 const Storage = {
   getProducts() {
     const raw = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
@@ -42,14 +135,11 @@ const Storage = {
       ? JSON.parse(raw)
       : {
           kayaLogo: DEFAULT_KAYA_SVG,
-          townstoreLogo: '' // পরবর্তী ধাপে POS রিসিট প্রিন্টের জন্য ব্যবহৃত হবে
+          townstoreLogo: ''
         };
   },
 
   saveBrandSettings(settings) {
-    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-  },
-saveBrandSettings(settings) {
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
   },
 
@@ -60,5 +150,23 @@ saveBrandSettings(settings) {
       throw new Error(`CSV লোড করা যায়নি (Status: ${response.status})`);
     }
     return await response.text();
-  }
+  },
+
+  syncNow: pushToCloud,
+  pullNow: pullFromCloud
 };
+
+window.TownStoreCloudSync = {
+  config: CLOUD_SYNC_CONFIG,
+  push: pushToCloud,
+  pull: pullFromCloud
+};
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const result = await pullFromCloud();
+  if (result && result.changed) {
+    if (window.TownStoreAccounts && typeof window.TownStoreAccounts.reload === 'function') {
+      window.TownStoreAccounts.reload();
+    }
+  }
+});
