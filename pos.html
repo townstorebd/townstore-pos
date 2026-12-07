@@ -72,6 +72,17 @@
       <label for="cad">ঠিকানা <span id="req-addr-star" class="req-star hide">*</span></label>
       <input id="cad" type="text" placeholder="ঠিকানা লিখুন (ঐচ্ছিক)">
 
+      <label for="dtype">ডেলিভারির ধরন</label>
+      <select id="dtype">
+        <option value="counter">কাউন্টার সেল</option>
+        <option value="home_delivery">হোম ডেলিভারি</option>
+      </select>
+
+      <div id="dnote-wrap" class="hide">
+        <label for="dnote">ডেলিভারি নোট / রাইডার নির্দেশনা</label>
+        <input id="dnote" type="text" placeholder="যেমন: কল দিয়ে রিসিভ করবেন, ডেলিভারির সময় পেমেন্ট">
+      </div>
+
       <label for="dv">ছাড়</label>
       <div class="dr">
         <div class="row" id="dmg">
@@ -99,6 +110,7 @@
         <option value="nagad">নগদ অ্যাপ</option>
         <option value="card">কার্ড</option>
         <option value="due">বাকি (Credit / Due)</option>
+        <option value="pending_delivery">হোম ডেলিভারি (পরে জানা যাবে / Pending)</option>
       </select>
 
       <div id="cg"></div>
