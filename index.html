@@ -25,7 +25,29 @@
   <main class="container no-print">
     <!-- সেকশন ১: পণ্য ও বারকোড স্টিকার মডিউল -->
     <section id="products-tab" class="tab-content active">
-      
+
+      <!-- ক্যাটাগরি ও সাব-ক্যাটাগরি সাজেশন লিস্ট -->
+      <datalist id="category-suggestions">
+        <option value="মুদি ও খাদ্যপণ্য"></option>
+        <option value="তেল ও ঘি"></option>
+        <option value="বই ও স্টেশনারি"></option>
+        <option value="প্রসাধনী ও স্কিনকেয়ার"></option>
+        <option value="মসলা ও শুকনো খাবার"></option>
+        <option value="পানীয় ও দুগ্ধজাত"></option>
+        <option value="কায়া / অর্গানিক"></option>
+      </datalist>
+
+      <datalist id="subcategory-suggestions">
+        <option value="চাল ও ডাল"></option>
+        <option value="সরিষার তেল"></option>
+        <option value="ঘি ও মাখন"></option>
+        <option value="ইসলামিক বই"></option>
+        <option value="গল্প ও উপন্যাস"></option>
+        <option value="সাবান ও শ্যাম্পু"></option>
+        <option value="মধু ও বীজ"></option>
+        <option value="চা ও কফি"></option>
+      </datalist>
+
       <div class="grid-two-col">
         <!-- বাম পাশ: নতুন পণ্য যোগ / এডিট ফর্ম -->
         <div class="card">
@@ -35,7 +57,57 @@
 
             <div class="form-group">
               <label for="product-name">পণ্যের নাম *</label>
-              <input type="text" id="product-name" placeholder="যেমন: খাঁটি সরিষার তেল ১ লিটার" required />
+              <input type="text" id="product-name" placeholder="যেমন: খাঁটি সরিষার তেল" required />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="product-category">ক্যাটাগরি</label>
+                <input
+                  type="text"
+                  id="product-category"
+                  list="category-suggestions"
+                  placeholder="যেমন: তেল ও ঘি"
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="product-subcategory">সাব-ক্যাটাগরি</label>
+                <input
+                  type="text"
+                  id="product-subcategory"
+                  list="subcategory-suggestions"
+                  placeholder="যেমন: সরিষার তেল"
+                />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="product-unit-qty">পরিমাণ</label>
+                <input
+                  type="number"
+                  id="product-unit-qty"
+                  min="0"
+                  step="0.01"
+                  placeholder="যেমন: 1 বা 500"
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="product-unit">একক</label>
+                <select id="product-unit">
+                  <option value="">নির্বাচন করুন</option>
+                  <option value="কেজি">কেজি (kg)</option>
+                  <option value="গ্রাম">গ্রাম (gm)</option>
+                  <option value="লিটার">লিটার (L)</option>
+                  <option value="মিলি">মিলি (ml)</option>
+                  <option value="পিস">পিস (pcs)</option>
+                  <option value="প্যাকেট">প্যাকেট (pkt)</option>
+                  <option value="ডজন">ডজন (doz)</option>
+                  <option value="বক্স">বক্স (box)</option>
+                </select>
+              </div>
             </div>
 
             <div class="form-row">
@@ -86,7 +158,7 @@
               <button type="button" id="download-sample-csv-btn" class="btn-small">স্যাম্পল CSV ডাউনলোড</button>
             </div>
             <p class="small-label" style="margin-bottom: 8px;">
-              কলাম: <code>sku, name, brand, buy_price, sell_price, stock</code> (UTF-8 encoding রাখলে বাংলা ঠিকঠাক আসবে)।
+              কলাম: <code>sku, name, brand, buy_price, sell_price, stock</code> (ঐচ্ছিকভাবে <code>category, subcategory, unit_qty, unit</code> কলামও থাকতে পারে)।
             </p>
             <div class="form-row" style="align-items: center;">
               <div class="form-group" style="margin-bottom: 0;">
@@ -107,7 +179,7 @@
         <!-- ডান পাশ: বারকোড স্টিকার প্রিন্ট সেটিংস ও প্রিন্ট কিউ -->
         <div class="card">
           <h2>বারকোড স্টিকার প্রিন্ট কিউ</h2>
-          
+
           <!-- Kaya লোগো ও প্রিন্ট অপশন -->
           <div class="sticker-settings">
             <div class="setting-row">
@@ -208,15 +280,29 @@
           </div>
         </div>
         <p class="small-label" style="margin-bottom: 10px;">
-          প্রয়োজনে নিচের ঘরগুলোতে নাম, SKU, ব্র্যান্ড, দাম বা স্টক ঠিক করে নিতে পারেন।
+          ইমপোর্ট করার আগেই নিচে ক্যাটাগরি ও সাব-ক্যাটাগরি সেট করতে পারেন বা তালিকা থেকে সংশোধন করতে পারেন।
         </p>
+        <div class="form-row" style="margin-bottom: 12px; align-items: end;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="csv-bulk-category" class="small-label">CSV পণ্যের ক্যাটাগরি (ঐচ্ছিক)</label>
+            <input type="text" id="csv-bulk-category" list="category-suggestions" placeholder="যেমন: বই ও স্টেশনারি" />
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="csv-bulk-subcategory" class="small-label">CSV পণ্যের সাব-ক্যাটাগরি (ঐচ্ছিক)</label>
+            <input type="text" id="csv-bulk-subcategory" list="subcategory-suggestions" placeholder="যেমন: ইসলামিক বই" />
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <button type="button" id="apply-csv-bulk-cat-btn" class="btn-secondary">সব প্রিভিউ পণ্যে বসান</button>
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
                 <th>বারকোড / SKU</th>
                 <th>পণ্যের নাম</th>
-                <th>ব্র্যান্ড</th>
+                <th>ক্যাটাগরি / সাব-ক্যাটাগরি</th>
+                <th>পরিমাণ ও একক</th>
                 <th>ক্রয়মূল্য (৳)</th>
                 <th>বিক্রয়মূল্য (৳)</th>
                 <th>স্টক</th>
@@ -230,18 +316,64 @@
 
       <!-- নিচের অংশ: সংরক্ষিত পণ্যের তালিকা -->
       <div class="card" style="margin-top: 20px;">
-        <div class="table-header">
+        <div class="table-header" style="gap: 10px; flex-wrap: wrap;">
           <h2>পণ্যের তালিকা (<span id="product-count">0</span>)</h2>
-          <input type="text" id="search-product" placeholder="নাম বা বারকোড দিয়ে খুঁজুন..." />
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <select id="filter-category-select" style="padding: 8px 10px; border-radius: 6px; border: 1px solid #cbd5e1;">
+              <option value="">সব ক্যাটাগরি</option>
+              <option value="__UNCATEGORIZED__">ক্যাটাগরি ছাড়া (CSV পুরনো পণ্য)</option>
+            </select>
+            <input type="text" id="search-product" placeholder="নাম, SKU, ক্যাটাগরি দিয়ে খুঁজুন..." />
+          </div>
+        </div>
+
+        <!-- বাল্ক ক্যাটাগরি ও সাব-ক্যাটাগরি অ্যাসাইন বার -->
+        <div class="sticker-settings" style="margin-bottom: 14px; padding: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+            <strong style="font-size: 0.92rem; color: var(--primary-dark);">
+              দ্রুত ক্যাটাগরি ও সাব-ক্যাটাগরিতে ঢুকান (<span id="selected-products-count">0</span> টি সিলেক্টেড)
+            </strong>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button type="button" id="select-uncategorized-btn" class="btn-small">ক্যাটাগরি ছাড়া সব সিলেক্ট করুন</button>
+              <button type="button" id="clear-selection-btn" class="btn-small">সিলেকশন ক্লিয়ার</button>
+            </div>
+          </div>
+          <div class="form-row" style="align-items: end;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="bulk-assign-category" class="small-label">নতুন ক্যাটাগরি</label>
+              <input
+                type="text"
+                id="bulk-assign-category"
+                list="category-suggestions"
+                placeholder="যেমন: বই ও স্টেশনারি"
+              />
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="bulk-assign-subcategory" class="small-label">নতুন সাব-ক্যাটাগরি</label>
+              <input
+                type="text"
+                id="bulk-assign-subcategory"
+                list="subcategory-suggestions"
+                placeholder="যেমন: ইসলামিক বই"
+              />
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <button type="button" id="apply-bulk-category-btn" class="btn-primary">সিলেক্টেড পণ্যে সেভ করুন</button>
+            </div>
+          </div>
         </div>
 
         <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
+                <th style="width: 36px;">
+                  <input type="checkbox" id="select-all-products" title="সব সিলেক্ট করুন" />
+                </th>
                 <th>বারকোড / SKU</th>
                 <th>পণ্যের নাম</th>
-                <th>ব্র্যান্ড</th>
+                <th>ক্যাটাগরি / সাব-ক্যাটাগরি</th>
+                <th>পরিমাণ ও একক</th>
                 <th>ক্রয়মূল্য</th>
                 <th>বিক্রয়মূল্য</th>
                 <th>স্টক</th>
@@ -254,26 +386,27 @@
             </tbody>
           </table>
         </div>
+
         <!-- অটো-আপডেট CSV সেকশন -->
-          <div class="sticker-settings" style="margin-top: 18px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
-              <h3 style="font-size: 0.95rem; color: var(--primary-dark);">লাইভ CSV অটো-আপডেট</h3>
-              <button type="button" id="sync-live-csv-btn" class="btn-primary btn-small">এখনই CSV সিঙ্ক করুন</button>
-            </div>
-            <p class="small-label" style="margin-bottom: 8px;">
-              সার্ভারে রাখা <code>data/products.csv</code> ফাইল আপডেট করলে পেজ খুললেই বা বাটনে চাপলেই নতুন লিস্ট চলে আসবে।
-            </p>
-            <div class="form-row" style="align-items: center;">
-              <div class="form-group" style="margin-bottom: 0;">
-                <label for="live-csv-url" class="small-label">CSV ফাইলের পাথ / URL</label>
-                <input type="text" id="live-csv-url" value="data/products.csv" />
-              </div>
-              <label class="checkbox-label" style="margin-top: 14px;">
-                <input type="checkbox" id="auto-sync-csv" checked />
-                <span>পেজ খুললেই অটো সিঙ্ক</span>
-              </label>
-            </div>
+        <div class="sticker-settings" style="margin-top: 18px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+            <h3 style="font-size: 0.95rem; color: var(--primary-dark);">লাইভ CSV অটো-আপডেট</h3>
+            <button type="button" id="sync-live-csv-btn" class="btn-primary btn-small">এখনই CSV সিঙ্ক করুন</button>
           </div>
+          <p class="small-label" style="margin-bottom: 8px;">
+            সার্ভারে রাখা <code>data/products.csv</code> ফাইল আপডেট করলে বা বাটনে চাপলেই নতুন লিস্ট চলে আসবে।
+          </p>
+          <div class="form-row" style="align-items: center;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="live-csv-url" class="small-label">CSV ফাইলের পাথ / URL</label>
+              <input type="text" id="live-csv-url" value="data/products.csv" />
+            </div>
+            <label class="checkbox-label" style="margin-top: 14px;">
+              <input type="checkbox" id="auto-sync-csv" />
+              <span>পেজ খুললেই অটো সিঙ্ক</span>
+            </label>
+          </div>
+        </div>
       </div>
 
     </section>
