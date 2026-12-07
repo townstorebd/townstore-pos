@@ -518,3 +518,31 @@ button {
     print-color-adjust: exact !important;
   }
 }
+/* পণ্যের তালিকার বাটনগুলো সব স্ক্রিনে পাশাপাশি রাখা */
+.data-table th,
+.data-table td {
+  white-space: nowrap;
+}
+
+.data-table td:nth-child(3) {
+  white-space: normal;
+}
+
+.data-table td:last-child,
+.data-table td:nth-last-child(2) {
+  white-space: nowrap;
+}
+
+.data-table td:last-child button,
+.data-table td:nth-last-child(2) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.data-table td:last-child button:last-child,
+.data-table td:nth-last-child(2) button:last-child {
+  margin-right: 0;
+}
