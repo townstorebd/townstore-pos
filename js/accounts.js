@@ -178,26 +178,41 @@
 
   function normalizeProducts(raw) {
     if (!Array.isArray(raw)) return [];
-    const list = [];
+    const byKey = new Map();
+
     raw.forEach((item, idx) => {
       if (!item || typeof item !== "object") return;
       const rawName = String(item.name || item.n || "").trim();
       const sku = String(item.sku || item.b || item.barcode || "").trim();
       if (!rawName && !sku) return;
+
       const cleanName = fixLegacyBangla(rawName);
       const cleanSize = fixLegacyBangla(item.size || item.s || "");
-      list.push({
+      const finalName = cleanName || ("Product " + sku);
+      const dedupKey = (cleanName || sku).toLowerCase();
+
+      const candidate = {
         id: String(item.id || item.i || "p_" + (idx + 1)),
         sku: sku,
-        name: cleanName || ("Product " + sku),
+        name: finalName,
         size: cleanSize,
         brand: String(item.brand || "TownStore"),
         costPrice: toNumber(item.costPrice || item.cost_price || item.buyPrice || 0, 2),
         sellPrice: toNumber(item.sellPrice || item.sell_price || item.p || 0, 2),
         stock: toNumber(item.stock || item.st || 0, 3)
-      });
+      };
+
+      if (!byKey.has(dedupKey)) {
+        byKey.set(dedupKey, candidate);
+      } else {
+        const existing = byKey.get(dedupKey);
+        if (!existing.sku && candidate.sku) {
+          byKey.set(dedupKey, candidate);
+        }
+      }
     });
-    return list;
+
+    return Array.from(byKey.values());
   }
 
   function loadAllState() {
