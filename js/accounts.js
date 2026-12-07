@@ -223,6 +223,73 @@
     return Array.from(byKey.values());
   }
 
+  function isPendingDeliverySale(s) {
+    if (!s || typeof s !== "object") return false;
+    const status = String(s.paymentStatus || s.status || "").toLowerCase();
+    const pm = String(s.paymentMethod || "").toLowerCase();
+    const deliv = String(s.deliveryType || "").toLowerCase();
+    const dueAmt = Math.max(0, toNumber(s.dueAmount || s.due || 0, 2));
+
+    if (status === "pending_delivery" || status === "pending" || pm === "pending_delivery") return true;
+    if (dueAmt > 0 && (deliv === "home_delivery" || pm.includes("pending") || pm.includes("ডেলিভারি"))) return true;
+    return false;
+  }
+
+  function syncPendingPosDeliveries() {
+    let changed = false;
+    if (!Array.isArray(sales)) return false;
+
+    sales.forEach((s) => {
+      if (!isPendingDeliverySale(s)) return;
+      const saleId = String(s.id || s.invoiceId || s.receiptNo || "");
+      const totalAmt = Math.round(toNumber(s.dueAmount || s.due || s.total || s.amount || 0, 2));
+      if (totalAmt <= 0) return;
+
+      const alreadyTracked = dues.some((d) => saleId && d.saleId === saleId);
+      if (alreadyTracked) return;
+
+      const custName = String(s.customerName || s.partyName || (s.customer && s.customer.n) || "হোম ডেলিভারি গ্রাহক").trim();
+      const custPhone = cleanPhone(s.customerPhone || s.partyPhone || (s.customer && s.customer.ph) || "");
+      const noteText = String(s.deliveryNote || s.address || s.note || (saleId ? "POS বিল #" + saleId : "হোম ডেলিভারি")).trim();
+
+      dues.unshift({
+        id: "DUE-POS-" + (saleId || Date.now()),
+        saleId: saleId,
+        date: String(s.date || todayISO()).slice(0, 10),
+        partyType: "customer",
+        partyName: custName,
+        partyPhone: custPhone,
+        direction: "receivable",
+        deliveryType: "home_delivery",
+        paymentMethod: "হোম ডেলিভারি (পরে জানা যাবে / পেন্ডিং)",
+        amount: totalAmt,
+        paid: 0,
+        balance: totalAmt,
+        status: "pending_delivery",
+        note: noteText,
+        payments: []
+      });
+      changed = true;
+    });
+
+    return changed;
+  }
+
+  function updateLinkedPosSale(saleId, paidDelta, method, isFullSettled) {
+    if (!saleId || !Array.isArray(sales)) return;
+    const s = sales.find((item) => String(item.id || item.invoiceId || item.receiptNo || "") === String(saleId));
+    if (!s) return;
+
+    s.paymentMethod = method;
+    const prevPaid = Math.max(0, toNumber(s.paidAmount || s.paid || 0, 2));
+    const totalAmt = Math.max(0, toNumber(s.total || s.amount || 0, 2));
+    const nextPaid = Math.min(totalAmt || (prevPaid + paidDelta), Math.round(prevPaid + paidDelta));
+    s.paidAmount = nextPaid;
+    s.dueAmount = Math.max(0, Math.round((totalAmt || nextPaid) - nextPaid));
+    s.paymentStatus = isFullSettled || s.dueAmount <= 0 ? "paid" : "partial";
+    s.settledAt = todayISO();
+  }
+
   function loadAllState() {
     const appProds = readJSON(KEYS.productsApp, null);
     const legProds = readJSON(KEYS.productsLegacy, null);
@@ -247,8 +314,12 @@
     bulkStockMap = readJSON(KEYS.bulkStock, {});
     if (!bulkStockMap || typeof bulkStockMap !== "object") bulkStockMap = {};
 
+    const synced = syncPendingPosDeliveries();
     if (products.length) {
       saveProducts();
+    }
+    if (synced) {
+      writeJSON(KEYS.dues, dues);
     }
   }
 
@@ -279,6 +350,7 @@
   function saveAccountsState() {
     saveProducts();
     writeJSON(KEYS.customers, customers);
+    writeJSON(KEYS.sales, sales);
     writeJSON(KEYS.purchases, purchases);
     writeJSON(KEYS.expenses, expenses);
     writeJSON(KEYS.dues, dues);
@@ -587,6 +659,10 @@
       method: method
     });
 
+    if (item.saleId) {
+      updateLinkedPosSale(item.saleId, pay, method, item.balance <= 0);
+    }
+
     if (item.partyType === "customer" && item.direction === "receivable") {
       const key = item.partyPhone || item.partyName;
       if (customers[key]) {
@@ -635,6 +711,10 @@
         amount: cut,
         method: method
       });
+
+      if (d.saleId) {
+        updateLinkedPosSale(d.saleId, cut, method, d.balance <= 0);
+      }
     });
 
     const custKey = customerPhone || customerName;
@@ -934,10 +1014,11 @@
       const dirLabel = d.direction === "payable" ? "সাপ্লায়ারকে দেবো" : "গ্রাহকের কাছে পাবো";
       const settled = d.balance <= 0;
       const pmBadge = d.paymentMethod ? '<div class="muted-sub">' + escapeHtml(d.paymentMethod) + "</div>" : "";
+      const noteBadge = d.note ? '<div class="muted-sub">' + escapeHtml(d.note) + "</div>" : "";
       return "<tr>" +
         "<td>" + escapeHtml(d.date) + "</td>" +
         "<td><b>" + escapeHtml(d.partyName) + "</b>" + (d.partyPhone ? '<div class="muted-sub">' + escapeHtml(d.partyPhone) + "</div>" : "") + "</td>" +
-        "<td>" + dirLabel + pmBadge + "</td>" +
+        "<td>" + dirLabel + pmBadge + noteBadge + "</td>" +
         '<td class="' + (settled ? "pos-val" : "neg-val") + '">' + formatMoney(d.balance) + "</td>" +
         "<td>" + (settled ? '<span class="pos-val">পেইড</span>' : '<button type="button" class="btn-sm outline" data-settle-single-id="' + escapeHtml(d.id) + '" data-party-name="' + escapeHtml(d.partyName) + '" data-bal="' + d.balance + '">পরিশোধ</button>') + "</td>" +
       "</tr>";
@@ -955,6 +1036,7 @@
         '<div class="acc-field acc-span-full">' +
           '<div id="live-customer-due-banner" class="muted-sub" style="margin-bottom:6px;font-weight:600;"></div>' +
           '<button type="submit" class="btn-sm">বাকি / এন্ট্রি যুক্ত করুন</button>' +
+          '<button type="button" class="btn-sm outline" id="btn-sync-pos-delivery" style="margin-left:6px;">POS ডেলিভারি সিঙ্ক</button>' +
           '<span id="due-msg" class="inline-msg"></span>' +
         "</div>" +
       "</form>" +
@@ -1002,6 +1084,24 @@
 
     if ($("due-name")) $("due-name").addEventListener("input", refreshLiveDueBanner);
     if ($("due-phone")) $("due-phone").addEventListener("input", refreshLiveDueBanner);
+
+    if ($("btn-sync-pos-delivery")) {
+      $("btn-sync-pos-delivery").addEventListener("click", function () {
+        sales = readJSON(KEYS.sales, []);
+        if (!Array.isArray(sales)) sales = [];
+        const added = syncPendingPosDeliveries();
+        if (added) {
+          saveAccountsState();
+        }
+        renderAll();
+        if ($("due-msg")) {
+          $("due-msg").textContent = added
+            ? "POS থেকে নতুন পেন্ডিং হোম ডেলিভারি সিঙ্ক হয়েছে।"
+            : "POS পেন্ডিং ডেলিভারি লিস্ট আপ-টু-ডেট আছে।";
+          $("due-msg").style.color = "var(--gr)";
+        }
+      });
+    }
 
     const openSettleBox = function (ctx) {
       activeSettleContext = ctx;
@@ -1155,119 +1255,4 @@
     }
 
     const expRows = sum.filteredExpenses.map((e) =>
-      "<tr><td>" + escapeHtml(e.date) + "</td><td>" + escapeHtml(e.category) + "</td><td>" + escapeHtml(e.note || "-") + '</td><td style="text-align:right">' + formatBDT(e.amount) + "</td></tr>"
-    ).join("") || '<tr><td colspan="4" style="text-align:center">No expenses in selected period</td></tr>';
-
-    if ($("print-body")) {
-      $("print-body").innerHTML =
-        '<table class="print-table"><tbody>' +
-          '<tr><td><b>Total Sales (Revenue)</b></td><td style="text-align:right"><b>' + formatBDT(sum.totalSales) + "</b></td></tr>" +
-          '<tr><td><b>Cost of Goods Sold (COGS)</b></td><td style="text-align:right">' + formatBDT(sum.cogs) + "</td></tr>" +
-          '<tr><td><b>Total Expenses</b></td><td style="text-align:right">' + formatBDT(sum.totalExpense) + "</td></tr>" +
-          '<tr><td><b>Total Purchase</b></td><td style="text-align:right">' + formatBDT(sum.totalPurchase) + "</td></tr>" +
-          '<tr><td><b>Net Profit / Loss</b></td><td style="text-align:right"><b>' + formatBDT(sum.netProfitLoss) + "</b></td></tr>" +
-        "</tbody></table>" +
-        '<h3 style="margin:14px 0 6px">Expense Breakdown</h3>' +
-        '<table class="print-table"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + expRows + "</tbody></table>";
-    }
-
-    if ($("print-sheet")) $("print-sheet").setAttribute("aria-hidden", "false");
-    window.print();
-  }
-
-  function bindControls() {
-    document.querySelectorAll(".filter-bar .chip").forEach(function (chip) {
-      chip.addEventListener("click", function () {
-        document.querySelectorAll(".filter-bar .chip").forEach(function (c) { c.setAttribute("aria-pressed", "false"); });
-        chip.setAttribute("aria-pressed", "true");
-        const txt = chip.textContent.toLowerCase();
-        if (txt.indexOf("monthly") !== -1) activeRange.mode = "monthly";
-        else if (txt.indexOf("yearly") !== -1) activeRange.mode = "yearly";
-        else if (txt.indexOf("custom") !== -1) activeRange.mode = "custom";
-        else activeRange.mode = "today";
-
-        const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
-        activeRange.from = bounds.from;
-        activeRange.to = bounds.to;
-
-        const dates = document.querySelectorAll('.filter-bar input[type="date"]');
-        if (dates[0]) dates[0].value = activeRange.from;
-        if (dates[1]) dates[1].value = activeRange.to;
-
-        updateKPIs();
-        renderPnlMount();
-      });
-    });
-
-    const dateInputs = document.querySelectorAll('.filter-bar input[type="date"]');
-    if (dateInputs[0]) dateInputs[0].value = activeRange.from;
-    if (dateInputs[1]) dateInputs[1].value = activeRange.to;
-
-    document.querySelectorAll(".filter-bar button").forEach(function (btn) {
-      const label = btn.textContent.trim().toLowerCase();
-      if (label === "apply") {
-        btn.addEventListener("click", function () {
-          activeRange.mode = "custom";
-          activeRange.from = dateInputs[0] ? dateInputs[0].value : todayISO();
-          activeRange.to = dateInputs[1] ? dateInputs[1].value : activeRange.from;
-          updateKPIs();
-          renderPnlMount();
-        });
-      } else if (label.indexOf("print a4") !== -1) {
-        btn.addEventListener("click", function () { buildPrintableReport("A4 Financial & P&L Statement"); });
-      } else if (label.indexOf("custom print") !== -1) {
-        btn.addEventListener("click", function () { buildPrintableReport("Custom Financial Statement"); });
-      }
-    });
-  }
-
-  function renderAll() {
-    updateKPIs();
-    renderPurchaseAndBulkMount();
-    renderExpenseMount();
-    renderDueMount();
-    renderPnlMount();
-  }
-
-  window.TownStoreAccounts = {
-    keys: KEYS,
-    getState: function () {
-      return { products: products, customers: customers, sales: sales, purchases: purchases, expenses: expenses, dues: dues, bulkStockMap: bulkStockMap };
-    },
-    reload: function () {
-      loadAllState();
-      renderAll();
-    },
-    toBaseUnits: toBaseUnits,
-    calcBulkToPacket: calcBulkToPacket,
-    applyBulkConversion: applyBulkConversion,
-    addPurchase: addPurchase,
-    addExpense: addExpense,
-    addDue: addDue,
-    settleDue: settleDue,
-    settleCustomerTotalDue: settleCustomerTotalDue,
-    formatMoney: formatMoney,
-    formatBDT: formatBDT,
-    formatQty: formatQty
-  };
-
-  document.addEventListener("DOMContentLoaded", function () {
-    loadAllState();
-    bindControls();
-    renderAll();
-  });
-
-  window.addEventListener("storage", function (e) {
-    if (!e || !e.key) return;
-    if (
-      e.key === KEYS.dues ||
-      e.key === KEYS.sales ||
-      e.key === KEYS.customers ||
-      e.key === KEYS.productsApp ||
-      e.key === KEYS.productsLegacy
-    ) {
-      loadAllState();
-      renderAll();
-    }
-  });
-})();
+      "<tr><td>" + escapeHtml(e.date) + "
