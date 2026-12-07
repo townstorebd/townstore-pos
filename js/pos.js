@@ -230,10 +230,10 @@
       return n.startsWith(q) || s === q;
     });
 
-    const uniqueMatches = [];
+  const uniqueMatches = [];
     const seenKeys = new Set();
     for (const item of matched) {
-      const key = String(item.sku || item.id || item.name).trim().toLowerCase();
+      const key = String(item.name || item.sku || item.id).trim().toLowerCase();
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
         uniqueMatches.push(item);
