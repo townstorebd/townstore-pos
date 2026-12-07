@@ -11,13 +11,33 @@ document.addEventListener('DOMContentLoaded', () => {
   // Safe Storage Adapter
   function loadProductsSafe() {
     try {
-      if (typeof Storage !== 'undefined' && typeof Storage.getProducts === 'function') {
-        const list = Storage.getProducts();
-        if (Array.isArray(list)) return list;
+      const fromPosKeyRaw = localStorage.getItem(PRODUCTS_STORAGE_KEY);
+      const fromMainKeyRaw =
+        typeof Storage !== 'undefined' && typeof Storage.getProducts === 'function'
+          ? Storage.getProducts()
+          : null;
+
+      const posList = fromPosKeyRaw ? JSON.parse(fromPosKeyRaw) : [];
+      const mainList = Array.isArray(fromMainKeyRaw) ? fromMainKeyRaw : [];
+
+      if (Array.isArray(posList) && posList.length > 0 && Array.isArray(mainList) && mainList.length > 0) {
+        const mergedBySku = new Map();
+        mainList.forEach((item) => {
+          const key = String(item.sku || item.id || '').toLowerCase();
+          if (key) mergedBySku.set(key, item);
+        });
+        posList.forEach((item) => {
+          const key = String(item.sku || item.id || '').toLowerCase();
+          if (!key) return;
+          const prev = mergedBySku.get(key);
+          mergedBySku.set(key, prev ? { ...prev, ...item } : item);
+        });
+        return Array.from(mergedBySku.values());
       }
-      const raw = localStorage.getItem(PRODUCTS_STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+
+      if (Array.isArray(posList) && posList.length > 0) return posList;
+      if (Array.isArray(mainList) && mainList.length > 0) return mainList;
+      return [];
     } catch (e) {
       console.error('Error loading products:', e);
       return [];
@@ -26,9 +46,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function saveProductsSafe(list) {
     try {
-      localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(list));
+      const safeList = Array.isArray(list) ? list : [];
+      localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(safeList));
       if (typeof Storage !== 'undefined' && typeof Storage.saveProducts === 'function') {
-        Storage.saveProducts(list);
+        Storage.saveProducts(safeList);
+      }
+      if (typeof Storage !== 'undefined' && typeof Storage.syncNow === 'function') {
+        Storage.syncNow();
       }
     } catch (e) {
       console.error('Error saving products:', e);
@@ -36,42 +60,45 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function loadBrandSettingsSafe() {
-  try {
-    if (typeof Storage !== 'undefined' && typeof Storage.getBrandSettings === 'function') {
-      const s = Storage.getBrandSettings();
-      if (s && typeof s === 'object') {
-        const cleanLogo =
-          typeof s.kayaLogo === 'string' && s.kayaLogo.trim()
-            ? s.kayaLogo.trim()
-            : DEFAULT_LOGO;
-        return {
-          showLogo: typeof s.showLogo === 'boolean' ? s.showLogo : true,
-          showPrice: typeof s.showPrice === 'boolean' ? s.showPrice : true,
-          kayaLogo: cleanLogo
-        };
+    try {
+      if (typeof Storage !== 'undefined' && typeof Storage.getBrandSettings === 'function') {
+        const s = Storage.getBrandSettings();
+        if (s && typeof s === 'object') {
+          const cleanLogo =
+            typeof s.kayaLogo === 'string' && s.kayaLogo.trim()
+              ? s.kayaLogo.trim()
+              : DEFAULT_LOGO;
+          return {
+            showLogo: typeof s.showLogo === 'boolean' ? s.showLogo : true,
+            showPrice: typeof s.showPrice === 'boolean' ? s.showPrice : true,
+            kayaLogo: cleanLogo
+          };
+        }
       }
+      const raw = localStorage.getItem(BRAND_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      const cleanParsedLogo =
+        typeof parsed.kayaLogo === 'string' && parsed.kayaLogo.trim()
+          ? parsed.kayaLogo.trim()
+          : DEFAULT_LOGO;
+      return {
+        showLogo: typeof parsed.showLogo === 'boolean' ? parsed.showLogo : true,
+        showPrice: typeof parsed.showPrice === 'boolean' ? parsed.showPrice : true,
+        kayaLogo: cleanParsedLogo
+      };
+    } catch (e) {
+      return { showLogo: true, showPrice: true, kayaLogo: DEFAULT_LOGO };
     }
-    const raw = localStorage.getItem(BRAND_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    const cleanParsedLogo =
-      typeof parsed.kayaLogo === 'string' && parsed.kayaLogo.trim()
-        ? parsed.kayaLogo.trim()
-        : DEFAULT_LOGO;
-    return {
-      showLogo: typeof parsed.showLogo === 'boolean' ? parsed.showLogo : true,
-      showPrice: typeof parsed.showPrice === 'boolean' ? parsed.showPrice : true,
-      kayaLogo: cleanParsedLogo
-    };
-  } catch (e) {
-    return { showLogo: true, showPrice: true, kayaLogo: DEFAULT_LOGO };
   }
-}
 
   function saveBrandSettingsSafe(settings) {
     try {
       localStorage.setItem(BRAND_STORAGE_KEY, JSON.stringify(settings));
       if (typeof Storage !== 'undefined' && typeof Storage.saveBrandSettings === 'function') {
         Storage.saveBrandSettings(settings);
+      }
+      if (typeof Storage !== 'undefined' && typeof Storage.syncNow === 'function') {
+        Storage.syncNow();
       }
     } catch (e) {
       console.error('Error saving brand settings:', e);
@@ -219,9 +246,12 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // Initialize Brand Controls
-  if (showKayaLogoCheckbox) showKayaLogoCheckbox.checked = brandSettings.showLogo;
-  if (showStickerPriceCheckbox) showStickerPriceCheckbox.checked = brandSettings.showPrice;
+  function syncBrandUiControls() {
+    if (showKayaLogoCheckbox) showKayaLogoCheckbox.checked = brandSettings.showLogo;
+    if (showStickerPriceCheckbox) showStickerPriceCheckbox.checked = brandSettings.showPrice;
+  }
+
+  syncBrandUiControls();
 
   function updateBrandSettings() {
     brandSettings = {
@@ -638,7 +668,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (csvPreviewSection) csvPreviewSection.style.display = 'none';
   });
 
-  // Live CSV Sync
+  // Live CSV Sync (Manual button or explicit user action)
   async function syncProductsFromLiveCsv(showAlert = true) {
     const url = (liveCsvUrlInput?.value || 'data/products.csv').trim();
     if (!url) return;
@@ -665,14 +695,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const mergedProducts = importedItems.map((item, idx) => {
         const existing = existingBySku.get(item.sku.toLowerCase());
+        const hasCustomName =
+          existing &&
+          existing.name &&
+          !String(existing.name).startsWith('[?????') &&
+          !String(existing.name).startsWith('Product ');
+
         return {
           id: existing ? existing.id : `prod_${Date.now()}_${idx}`,
-          name: item.name,
+          name: hasCustomName ? existing.name : item.name,
           sku: item.sku,
-          brand: item.brand,
-          buyPrice: item.buyPrice,
-          sellPrice: item.sellPrice,
-          stock: item.stock
+          brand: existing?.brand || item.brand,
+          buyPrice: item.buyPrice || existing?.buyPrice || 0,
+          sellPrice: item.sellPrice || existing?.sellPrice || 0,
+          stock: item.stock ?? existing?.stock ?? 0
         };
       });
 
@@ -828,13 +864,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const svgId = `barcode-svg-${counter}`;
 
         const hasLogo = showLogo && item.brand === 'Kaya';
-       const activeLogoSrc =
-    typeof brandSettings.kayaLogo === 'string' && brandSettings.kayaLogo.trim()
-      ? brandSettings.kayaLogo.trim()
-      : DEFAULT_LOGO;
-  const leftHtml = hasLogo
-    ? `<div class="sticker-left"><img src="${DEFAULT_LOGO}" alt="Kaya" onerror="this.onerror=null;this.src='images/kaya-logo.png';" /></div>`
-    : '';
+        const activeLogoSrc =
+          typeof brandSettings.kayaLogo === 'string' && brandSettings.kayaLogo.trim()
+            ? brandSettings.kayaLogo.trim()
+            : DEFAULT_LOGO;
+        const leftHtml = hasLogo
+          ? `<div class="sticker-left"><img src="${activeLogoSrc}" alt="Kaya" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" /></div>`
+          : '';
 
         const datesHtml = showDates
           ? `<div class="sticker-meta-line">Mfg: ${escapeHtml(item.mfg || '-')} | Exp: ${escapeHtml(item.exp || '-')}</div>`
@@ -882,11 +918,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 150);
   });
 
-  // Initial Render & Auto-Sync
+  // Initial Render
   renderProducts();
   renderPrintQueue();
 
-  if (autoSyncCsvCheckbox?.checked) {
+  // Pull latest cloud snapshot after initial render and refresh UI if updated
+  if (window.TownStoreCloudSync && typeof window.TownStoreCloudSync.pull === 'function') {
+    window.TownStoreCloudSync.pull().then((res) => {
+      if (res && res.changed) {
+        products = loadProductsSafe();
+        brandSettings = loadBrandSettingsSafe();
+        syncBrandUiControls();
+        renderProducts(searchInput?.value || '');
+      }
+    });
+  }
+
+  // Only run automatic CSV sync if user explicitly checked it and has no saved products yet
+  if (autoSyncCsvCheckbox?.checked && products.length === 0) {
     syncProductsFromLiveCsv(false);
   }
 });
