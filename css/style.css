@@ -86,6 +86,7 @@ body {
   color: #1E5A3C;
   border-color: #ffffff;
 }
+
 .tab-btn {
   background: rgba(255, 255, 255, 0.15);
   border: none;
@@ -177,7 +178,12 @@ select {
   font-size: 0.95rem;
 }
 
-input:focus, select:focus {
+input[type="checkbox"] {
+  cursor: pointer;
+}
+
+input:focus,
+select:focus {
   outline: none;
   border-color: var(--primary);
 }
@@ -202,6 +208,7 @@ button {
   background: var(--primary);
   color: #fff;
 }
+
 .btn-primary:hover {
   background: var(--primary-dark);
 }
@@ -291,20 +298,25 @@ button {
   border-radius: 6px;
 }
 
-.mini-table, .data-table {
+.mini-table,
+.data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
 }
 
-.mini-table th, .mini-table td,
-.data-table th, .data-table td {
+.mini-table th,
+.mini-table td,
+.data-table th,
+.data-table td {
   padding: 8px 10px;
   text-align: left;
   border-bottom: 1px solid var(--border);
+  vertical-align: middle;
 }
 
-.mini-table th, .data-table th {
+.mini-table th,
+.data-table th {
   background: #f8fafc;
   font-weight: 600;
 }
@@ -361,7 +373,6 @@ button {
 /* ==========================================
    প্রিন্ট স্টাইল (শুধুমাত্র বারকোড স্টিকারের জন্য)
 ========================================== */
-/* স্টিকার কিউতে Mfg / Exp তারিখ ও কাস্টম রো/কলাম কন্ট্রোল */
 .date-inline-inputs {
   display: flex;
   gap: 6px;
@@ -400,12 +411,7 @@ button {
   margin-bottom: 4px;
 }
 
-/* প্রিন্ট এরিয়া (স্ক্রিনে লুকানো, প্রিন্টে দৃশ্যমান) */
-.print-only {
-  display: none;
-}
-
-
+@media print {
   @page {
     margin: 6mm;
   }
@@ -484,27 +490,7 @@ button {
     font-weight: 800;
     margin-top: 1px;
   }
-}
-@media print {
-  .no-print {
-    display: none !important;
-  }
 
-  .print-only {
-    display: block !important;
-  }
-
-  * {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  .sticker-card img,
-  .sticker-logo {
-    filter: none !important;
-  }
-}
-@media print {
   body > *:not(.print-only):not(#printArea) {
     display: none !important;
   }
@@ -523,13 +509,6 @@ button {
     print-color-adjust: exact !important;
   }
 
-  .sticker-card img,
-  .sticker-logo,
-  .sticker-left img {
-    filter: none !important;
-  }
-}
-@media print {
   .sticker-card img,
   .sticker-logo,
   .sticker-left img {
