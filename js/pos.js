@@ -175,10 +175,21 @@
     return $("pm")?.value || S.m || "cash";
   }
 
+  function isDueMode() {
+    return getPayMode() === "due";
+  }
+
+  function isPendingDeliveryMode() {
+    return getPayMode() === "pending_delivery";
+  }
+
   function isHomeDelivery() {
     const dtypeVal = $("dtype")?.value || "counter";
-    const pmVal = getPayMode();
-    return dtypeVal === "home_delivery" || pmVal === "pending_delivery";
+    return dtypeVal === "home_delivery" || isPendingDeliveryMode();
+  }
+
+  function requiresCustomerDetails() {
+    return isDueMode() || isHomeDelivery();
   }
 
   function calc() {
@@ -187,21 +198,23 @@
     const v = num(S.dv);
     const d = S.dm === "pct" ? Math.round(sub * Math.min(v, 100) / 100) : Math.min(v, sub);
     const T = Math.max(0, sub - d);
-    const pmVal = getPayMode();
-    const isDueOrPending = pmVal === "due" || pmVal === "pending_delivery";
-    const paid = pmVal === "due"
+    const dueSelected = isDueMode();
+    const pendingSelected = isPendingDeliveryMode();
+
+    const paid = dueSelected
       ? 0
-      : (isDueOrPending
+      : (pendingSelected
         ? Math.min(num(S.paid), T)
         : (S.paid === "" ? T : Math.min(num(S.paid), T)));
-    const rec = pmVal === "due"
+    const rec = dueSelected
       ? 0
       : (S.recv === "" ? paid : num(S.recv));
+
     return {
       sub, d, T, paid, rec,
-      chg: pmVal === "due" ? 0 : Math.max(0, rec - paid),
-      due: Math.max(0, T - paid),
-      short: pmVal === "due" ? 0 : Math.max(0, paid - rec)
+      chg: dueSelected ? 0 : Math.max(0, rec - paid),
+      due: dueSelected ? T : Math.max(0, T - paid),
+      short: dueSelected ? 0 : Math.max(0, paid - rec)
     };
   }
 
@@ -212,15 +225,6 @@
     const deliveryNote = $("dnote")?.value.trim() || "";
     const displayName = rawName || "Unknown / Anonymous";
     return { rawName, displayName, phone, addr, deliveryNote };
-  }
-
-  function isCreditSale(c) {
-    const pmVal = getPayMode();
-    return pmVal === "due" || c.due > 0;
-  }
-
-  function requiresCustomerDetails(c) {
-    return isCreditSale(c) || isHomeDelivery();
   }
 
   function syncDuePaymentLock() {
@@ -236,6 +240,9 @@
       if (lockPaidInputs) {
         S.paid = "0";
         $("pd").value = "0";
+      } else if ($("pd").value === "0" && S.paid === "0") {
+        S.paid = "";
+        $("pd").value = "";
       }
     }
     if ($("rv")) {
@@ -243,6 +250,9 @@
       if (lockPaidInputs) {
         S.recv = "0";
         $("rv").value = "0";
+      } else if ($("rv").value === "0" && S.recv === "0") {
+        S.recv = "";
+        $("rv").value = "";
       }
     }
   }
@@ -405,9 +415,9 @@
     syncDuePaymentLock();
     const c = calc();
     const cust = getCustomerInfo();
-    const credit = isCreditSale(c);
+    const dueSelected = isDueMode();
     const homeDeliv = isHomeDelivery();
-    const reqDetails = requiresCustomerDetails(c);
+    const reqDetails = requiresCustomerDetails();
 
     $("dnote-wrap")?.classList.toggle("hide", !homeDeliv);
 
@@ -419,7 +429,7 @@
     $("req-phone-star")?.classList.toggle("hide", !reqDetails);
     $("req-addr-star")?.classList.toggle("hide", !reqDetails);
 
-    if ($("pd")) $("pd").placeholder = getPayMode() === "due" ? "0" : bn(c.T);
+    if ($("pd")) $("pd").placeholder = dueSelected ? "0" : bn(c.T);
     if ($("rv")) $("rv").placeholder = bn(c.paid);
     if ($("rt")) $("rt").value = tk(c.chg);
 
@@ -434,10 +444,10 @@
     if (c.short) {
       h = `<div class="note bad">আরও ${tk(c.short)} কম আছে</div>`;
     } else if (reqDetails && missingFields.length) {
-      const reasonPrefix = credit ? "বাকীতে বিক্রির জন্য" : "হোম ডেলিভারির জন্য";
+      const reasonPrefix = dueSelected ? "বাকীতে বিক্রির জন্য" : "হোম ডেলিভারির জন্য";
       h = `<div class="note bad">${reasonPrefix} ${missingFields.join(", ")} অবশ্যই পূরণ করুন</div>`;
-    } else if (c.due > 0) {
-      h = `<div class="note bad">বাকি থাকবে ${tk(c.due)} (${esc(cust.displayName)})</div>`;
+    } else if (dueSelected) {
+      h = `<div class="note bad">বাকি থাকবে ${tk(c.T)} (${esc(cust.displayName)})</div>`;
     } else if (c.chg > 0) {
       h = `<div class="note">ফেরত দিন: ${tk(c.chg)}</div>`;
     }
@@ -446,7 +456,7 @@
     const f = $("fin");
     if (f) {
       f.disabled = !S.cart.length || c.short > 0 || (reqDetails && missingFields.length > 0);
-      f.textContent = credit ? "বাকি বিক্রয় সম্পন্ন করুন" : "বিক্রয় সম্পন্ন করুন";
+      f.textContent = dueSelected ? "বাকি বিক্রয় সম্পন্ন করুন" : "বিক্রয় সম্পন্ন করুন";
     }
     if ($("can")) $("can").disabled = !S.cart.length;
   }
@@ -475,14 +485,14 @@
   function finish() {
     const c = calc();
     const cust = getCustomerInfo();
-    const credit = isCreditSale(c);
+    const dueSelected = isDueMode();
     const homeDeliv = isHomeDelivery();
-    const reqDetails = requiresCustomerDetails(c);
+    const reqDetails = requiresCustomerDetails();
 
     if (!S.cart.length || c.short > 0) return;
     if (reqDetails && (!cust.rawName || !cust.phone || !cust.addr)) {
       say(
-        credit
+        dueSelected
           ? "বাকীতে পণ্য নিতে গ্রাহকের নাম, ফোন নম্বর এবং ঠিকানা অবশ্যই পূরণ করতে হবে।"
           : "হোম ডেলিভারির জন্য গ্রাহকের নাম, ফোন নম্বর এবং ঠিকানা অবশ্যই পূরণ করতে হবে।",
         true
@@ -497,6 +507,13 @@
     saveProducts();
     renderCatalog($("cat-search")?.value || "");
 
+    const dueAmt = dueSelected ? Math.round(Number(c.T || 0)) : Math.round(Number(c.due || 0));
+    const totalAmt = Math.round(Number(c.T || 0));
+    const paidAmt = dueSelected ? 0 : Math.round(Number(c.paid || 0));
+    const billNo = invNo().replace(/^বিল নং\s*/, "").trim();
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const payMode = getPayMode();
+
     if (cust.phone || cust.rawName) {
       const key = cust.phone || cust.rawName;
       const prev = CU[key] || { k: 0, s: 0, due: 0 };
@@ -507,19 +524,12 @@
         t: S.ct,
         k: (prev.k || 0) + 1,
         s: (prev.s || 0) + c.T,
-        due: (prev.due || 0) + c.due
+        due: (prev.due || 0) + dueAmt
       };
       saveCU();
     }
 
-    const dueAmt = Math.round(Number(c.due || 0));
-    const totalAmt = Math.round(Number(c.T || 0));
-    const paidAmt = Math.round(Number(c.paid || 0));
-    const billNo = invNo().replace(/^বিল নং\s*/, "").trim();
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const payMode = getPayMode();
-
-    if (credit || dueAmt > 0 || payMode === "pending_delivery") {
+    if (dueSelected || dueAmt > 0 || payMode === "pending_delivery") {
       let currentDues = [];
       try {
         currentDues = JSON.parse(localStorage.getItem("ts_dues_v1") || "[]");
@@ -604,9 +614,9 @@
         `<hr>` +
         (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
         `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>
-        <div class="l"><span>পরিশোধ (${PM[payMode] || "ক্যাশ"})</span><span>${tk(c.paid)}</span></div>` +
+        <div class="l"><span>পরিশোধ (${PM[payMode] || "ক্যাশ"})</span><span>${tk(paidAmt)}</span></div>` +
         (c.chg ? `<div class="l"><span>ফেরত</span><span>${tk(c.chg)}</span></div>` : "") +
-        (c.due ? `<div class="l"><b>বাকি</b><b>${tk(c.due)}</b></div>` : "") +
+        (dueAmt ? `<div class="l"><b>বাকি</b><b>${tk(dueAmt)}</b></div>` : "") +
         `<hr><div class="l" style="justify-content:center">আবার আসবেন</div>
         <div class="acts">
           <button type="button" class="btn alt" onclick="window.print()">প্রিন্ট</button>
