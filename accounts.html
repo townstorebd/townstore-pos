@@ -28,10 +28,10 @@
     <!-- Period Filter Bar -->
     <section class="filter-bar" aria-label="Report Period Filter">
       <div class="period-tabs" role="tablist">
-        <button type="button" class="tab-btn active" data-period="daily">Today (আজকের)</button>
-        <button type="button" class="tab-btn" data-period="monthly">Monthly (মাসিক)</button>
-        <button type="button" class="tab-btn" data-period="yearly">Yearly (বার্ষিক)</button>
-        <button type="button" class="tab-btn" data-period="custom">Custom (কাস্টম)</button>
+        <button type="button" class="tab-btn chip active" data-period="daily" aria-pressed="true">Today (আজকের)</button>
+        <button type="button" class="tab-btn chip" data-period="monthly" aria-pressed="false">Monthly (মাসিক)</button>
+        <button type="button" class="tab-btn chip" data-period="yearly" aria-pressed="false">Yearly (বার্ষিক)</button>
+        <button type="button" class="tab-btn chip" data-period="custom" aria-pressed="false">Custom (কাস্টম)</button>
       </div>
 
       <div class="filter-controls" id="filter-controls">
@@ -47,19 +47,19 @@
     <section class="kpi-grid" aria-label="Financial Summary">
       <div class="kpi-card">
         <span>Total Purchase</span>
-        <strong id="kpi-purchase">0.00 BDT</strong>
+        <strong class="kpi-val" id="kpi-purchase">0.00 BDT</strong>
       </div>
       <div class="kpi-card">
         <span>Total Sales</span>
-        <strong id="kpi-sales">0.00 BDT</strong>
+        <strong class="kpi-val" id="kpi-sales">0.00 BDT</strong>
       </div>
       <div class="kpi-card">
         <span>Total Expense</span>
-        <strong id="kpi-expense">0.00 BDT</strong>
+        <strong class="kpi-val" id="kpi-expense">0.00 BDT</strong>
       </div>
       <div class="kpi-card">
         <span>Net Profit / Loss</span>
-        <strong id="kpi-net">0.00 BDT</strong>
+        <strong class="kpi-val" id="kpi-net">0.00 BDT</strong>
       </div>
     </section>
 
@@ -76,7 +76,7 @@
       </div>
 
       <div class="panel" id="due-section">
-        <h2>Due / Credit Book (বাকির হিসাব)</h2>
+        <h2>Due / Credit Book & Home Delivery (বাকির হিসাব ও ডেলিভারি)</h2>
         <div id="due-mount"></div>
       </div>
 
@@ -97,6 +97,1299 @@
     <div id="print-body"></div>
   </section>
 
+  <script src="js/storage.js"></script>
   <script src="js/accounts.js"></script>
 </body>
 </html>
+```[cite: 11, 17]
+
+---
+
+### ২. আপডেটেড `js/accounts.js`
+
+আপনার `js/accounts.js` ফাইলটি বদলে নিচের কোডটি বসিয়ে দিন (এতে আগের সব ফাংশন ও `window.TownStoreAccounts` API ঠিক রাখা হয়েছে এবং কাস্টমারের মোট বাকি, আংশিক/সম্পূর্ণ পরিশোধ modal, হোম ডেলিভারি পেন্ডিং/পেমেন্ট মাধ্যম ও ক্লাউড সিঙ্ক যুক্ত করা হয়েছে)[cite: 16]:
+
+```javascript
+/**
+ * TownStore Accounts Module — Phase 3 & 4
+ */
+(function () {
+  "use strict";
+
+  const KEYS = {
+    productsApp: "townstore_pos_products_v1",
+    productsLegacy: "ts_products_v1",
+    customers: "ts_customers_v1",
+    sales: "ts_sales_v1",
+    purchases: "ts_purchases_v1",
+    expenses: "ts_expenses_v1",
+    dues: "ts_dues_v1",
+    bulkStock: "ts_bulk_stock_v1"
+  };
+
+  const EXPENSE_CATEGORIES = [
+    "দোকান ভাড়া",
+    "বিদ্যুৎ ও ইন্টারনেট বিল",
+    "কর্মচারী বেতন",
+    "পরিবহন ও ডেলিভারি",
+    "প্যাকেজিং ও ব্যাগ",
+    "রক্ষণাবেক্ষণ ও মেরামত",
+    "অন্যান্য খরচ"
+  ];
+
+  const PAYMENT_METHODS = [
+    "হোম ডেলিভারি (পরে জানা যাবে / পেন্ডিং)",
+    "ক্যাশ",
+    "বিকাশ",
+    "নগদ অ্যাপ",
+    "ব্যাংক"
+  ];
+
+  const $ = (id) => document.getElementById(id);
+
+  function readJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed !== null && parsed !== undefined ? parsed : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function writeJSON(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+  }
+
+  function toNumber(val, decimals) {
+    const dec = typeof decimals === "number" ? decimals : 3;
+    const factor = Math.pow(10, dec);
+    if (typeof val === "number") {
+      if (!Number.isFinite(val)) return 0;
+      return Math.round(val * factor) / factor;
+    }
+    const bnDigits = "০১২৩৪৫৬৭৮৯";
+    const normalized = String(val || "")
+      .trim()
+      .replace(/[০-৯]/g, (ch) => String(bnDigits.indexOf(ch)))
+      .replace(/,/g, "")
+      .replace(/[^\d.-]/g, "");
+    const num = parseFloat(normalized);
+    if (!Number.isFinite(num)) return 0;
+    return Math.round(num * factor) / factor;
+  }
+
+  function cleanPhone(raw) {
+    const bnDigits = "০১২৩৪৫৬৭৮৯";
+    return String(raw || "")
+      .replace(/[০-৯]/g, (ch) => String(bnDigits.indexOf(ch)))
+      .replace(/\D/g, "");
+  }
+
+  function formatBDT(amount) {
+    const n = toNumber(amount, 2);
+    return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " BDT";
+  }
+
+  function formatMoney(amount) {
+    const n = Math.round(toNumber(amount, 2));
+    return "৳ " + n.toLocaleString("en-US");
+  }
+
+  function formatQty(qty) {
+    const n = toNumber(qty, 3);
+    return n.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  }
+
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"]/g, (ch) => {
+      if (ch === "&") return "&amp;";
+      if (ch === "<") return "&lt;";
+      if (ch === ">") return "&gt;";
+      return "&quot;";
+    });
+  }
+
+  function todayISO() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function fixLegacyBangla(str) {
+    let s = String(str || "").trim();
+    if (!s) return "";
+
+    s = s.replace(/\(\s*fd\s*ÏÈ\?iTI/gi, "(লাল চিড়া");
+    s = s.replace(/Û\s*ïd/g, "চিড়া");
+    s = s.replace(/f\?°°ld/g, "মুড়ি");
+    s = s.replace(/\(\s*Ç4\]/g, "(দুধ)");
+    s = s.replace(/\(DeshiJ/gi, "(Deshi)");
+    s = s.replace(/\[Deshi\]/gi, "(Deshi)");
+    s = s.replace(/\(RoastedJ/gi, "(Roasted)");
+    s = s.replace(/f1our/gi, "flour");
+    s = s.replace(/3igsaw/gi, "Jigsaw");
+    s = s.replace(/5O0gm/gi, "500gm");
+
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function toBaseUnits(amount, unit) {
+    const qty = Math.max(0, toNumber(amount, 4));
+    const u = String(unit || "g").trim().toLowerCase();
+
+    if (u === "kg" || u === "কেজি") {
+      return { baseUnit: "g", baseQty: Math.round(qty * 1000) };
+    }
+    if (u === "g" || u === "gm" || u === "গ্রাম") {
+      return { baseUnit: "g", baseQty: Math.round(qty) };
+    }
+    if (u === "l" || u === "ltr" || u === "লিটার") {
+      return { baseUnit: "ml", baseQty: Math.round(qty * 1000) };
+    }
+    if (u === "ml" || u === "মিলি") {
+      return { baseUnit: "ml", baseQty: Math.round(qty) };
+    }
+    return { baseUnit: "pcs", baseQty: toNumber(qty, 3) };
+  }
+
+  function calcBulkToPacket(opts) {
+    const bulk = toBaseUnits(opts.bulkQty, opts.bulkUnit);
+    const pkt = toBaseUnits(opts.packetSize, opts.packetUnit);
+
+    if (pkt.baseQty <= 0) {
+      return {
+        baseUnit: bulk.baseUnit,
+        totalBaseQty: bulk.baseQty,
+        packetsCount: 0,
+        remainderBaseQty: bulk.baseQty,
+        packetBaseSize: 0
+      };
+    }
+
+    const packetsCount = Math.floor(bulk.baseQty / pkt.baseQty);
+    const remainderBaseQty =
+      bulk.baseUnit === "pcs" || pkt.baseUnit === "pcs"
+        ? toNumber(bulk.baseQty - packetsCount * pkt.baseQty, 3)
+        : Math.max(0, bulk.baseQty - packetsCount * pkt.baseQty);
+
+    return {
+      baseUnit: bulk.baseUnit,
+      totalBaseQty: bulk.baseQty,
+      packetsCount: packetsCount,
+      remainderBaseQty: remainderBaseQty,
+      packetBaseSize: pkt.baseQty
+    };
+  }
+
+  let products = [];
+  let customers = {};
+  let sales = [];
+  let purchases = [];
+  let expenses = [];
+  let dues = [];
+  let bulkStockMap = {};
+  let activeRange = { mode: "today", from: todayISO(), to: todayISO() };
+
+  function normalizeProducts(raw) {
+    if (!Array.isArray(raw)) return [];
+    const byKey = new Map();
+
+    raw.forEach((item, idx) => {
+      if (!item || typeof item !== "object") return;
+      const rawName = String(item.name || item.n || "").trim();
+      const sku = String(item.sku || item.b || item.barcode || "").trim();
+      if (!rawName && !sku) return;
+
+      const cleanName = fixLegacyBangla(rawName);
+      const cleanSize = fixLegacyBangla(item.size || item.s || "");
+      const finalName = cleanName || ("Product " + sku);
+      const dedupKey = (cleanName || sku).toLowerCase();
+
+      const candidate = {
+        id: String(item.id || item.i || "p_" + (idx + 1)),
+        sku: sku,
+        name: finalName,
+        size: cleanSize,
+        brand: String(item.brand || "TownStore"),
+        costPrice: toNumber(item.costPrice || item.cost_price || item.buyPrice || 0, 2),
+        sellPrice: toNumber(item.sellPrice || item.sell_price || item.p || 0, 2),
+        stock: toNumber(item.stock || item.st || 0, 3)
+      };
+
+      if (!byKey.has(dedupKey)) {
+        byKey.set(dedupKey, candidate);
+      } else {
+        const existing = byKey.get(dedupKey);
+        if (!existing.sku && candidate.sku) {
+          byKey.set(dedupKey, candidate);
+        }
+      }
+    });
+
+    return Array.from(byKey.values());
+  }
+
+  function loadAllState() {
+    const appProds = readJSON(KEYS.productsApp, null);
+    const legProds = readJSON(KEYS.productsLegacy, null);
+    const sourceProds = Array.isArray(appProds) && appProds.length ? appProds : (Array.isArray(legProds) ? legProds : []);
+    products = normalizeProducts(sourceProds);
+
+    customers = readJSON(KEYS.customers, {});
+    if (!customers || typeof customers !== "object") customers = {};
+
+    sales = readJSON(KEYS.sales, []);
+    if (!Array.isArray(sales)) sales = [];
+
+    purchases = readJSON(KEYS.purchases, []);
+    if (!Array.isArray(purchases)) purchases = [];
+
+    expenses = readJSON(KEYS.expenses, []);
+    if (!Array.isArray(expenses)) expenses = [];
+
+    dues = readJSON(KEYS.dues, []);
+    if (!Array.isArray(dues)) dues = [];
+
+    bulkStockMap = readJSON(KEYS.bulkStock, {});
+    if (!bulkStockMap || typeof bulkStockMap !== "object") bulkStockMap = {};
+
+    if (products.length) {
+      saveProducts();
+    }
+  }
+
+  function saveProducts() {
+    const forApp = products.map((p) => ({
+      id: p.id,
+      sku: p.sku,
+      name: p.name,
+      size: p.size,
+      brand: p.brand,
+      costPrice: p.costPrice,
+      sellPrice: p.sellPrice,
+      stock: p.stock
+    }));
+    writeJSON(KEYS.productsApp, forApp);
+
+    const forLegacy = products.map((p, i) => ({
+      i: i + 1,
+      n: p.name,
+      s: p.size,
+      p: p.sellPrice,
+      st: p.stock,
+      b: p.sku
+    }));
+    writeJSON(KEYS.productsLegacy, forLegacy);
+  }
+
+  function saveAccountsState() {
+    saveProducts();
+    writeJSON(KEYS.customers, customers);
+    writeJSON(KEYS.purchases, purchases);
+    writeJSON(KEYS.expenses, expenses);
+    writeJSON(KEYS.dues, dues);
+    writeJSON(KEYS.bulkStock, bulkStockMap);
+
+    if (window.TownStoreCloudSync && typeof window.TownStoreCloudSync.push === "function") {
+      window.TownStoreCloudSync.push();
+    }
+  }
+
+  function getPartyKey(name, phone) {
+    const p = cleanPhone(phone);
+    const n = String(name || "").trim().toLowerCase();
+    if (p) return "ph:" + p;
+    return "nm:" + n;
+  }
+
+  function findCustomerDueSummary(nameQuery, phoneQuery) {
+    const cleanQPhone = cleanPhone(phoneQuery);
+    const cleanQName = String(nameQuery || "").trim().toLowerCase();
+
+    if (!cleanQPhone && !cleanQName) return null;
+
+    const matchedDues = dues.filter((d) => {
+      if (d.direction === "payable") return false;
+      const bal = Math.max(0, toNumber(d.balance, 2));
+      if (bal <= 0) return false;
+
+      const dPhone = cleanPhone(d.partyPhone);
+      const dName = String(d.partyName || "").trim().toLowerCase();
+
+      if (cleanQPhone && dPhone && (dPhone === cleanQPhone || dPhone.includes(cleanQPhone) || cleanQPhone.includes(dPhone))) {
+        return true;
+      }
+      if (cleanQName && dName && (dName === cleanQName || dName.includes(cleanQName))) {
+        return true;
+      }
+      return false;
+    });
+
+    const totalFromDues = matchedDues.reduce((sum, d) => sum + Math.max(0, toNumber(d.balance, 2)), 0);
+
+    let totalFromCustomers = 0;
+    let displayName = nameQuery || "";
+    let displayPhone = cleanQPhone || "";
+
+    Object.keys(customers || {}).forEach((k) => {
+      const c = customers[k];
+      if (!c || typeof c !== "object") return;
+      const cPhone = cleanPhone(c.ph || k);
+      const cName = String(c.n || "").trim().toLowerCase();
+      const cDue = Math.max(0, toNumber(c.due, 2));
+
+      const matchPhone = cleanQPhone && cPhone && (cPhone === cleanQPhone || cPhone.includes(cleanQPhone));
+      const matchName = cleanQName && cName && (cName === cleanQName || cName.includes(cleanQName));
+
+      if (matchPhone || matchName) {
+        if (cDue > totalFromCustomers) totalFromCustomers = cDue;
+        if (!displayName && c.n) displayName = c.n;
+        if (!displayPhone && cPhone) displayPhone = cPhone;
+      }
+    });
+
+    if (!displayName && matchedDues[0]) displayName = matchedDues[0].partyName;
+    if (!displayPhone && matchedDues[0]) displayPhone = cleanPhone(matchedDues[0].partyPhone);
+
+    const totalDue = Math.max(totalFromDues, totalFromCustomers);
+    return {
+      name: displayName || nameQuery || "গ্রাহক",
+      phone: displayPhone || cleanQPhone || "",
+      totalDue: totalDue,
+      items: matchedDues
+    };
+  }
+
+  function getGroupedReceivableCustomers() {
+    const map = new Map();
+
+    dues.forEach((d) => {
+      if (d.direction === "payable") return;
+      const bal = Math.max(0, toNumber(d.balance, 2));
+      if (bal <= 0) return;
+
+      const key = getPartyKey(d.partyName, d.partyPhone);
+      if (!map.has(key)) {
+        map.set(key, {
+          key: key,
+          name: d.partyName || "গ্রাহক",
+          phone: cleanPhone(d.partyPhone),
+          totalDue: 0,
+          dueIds: [],
+          lastDate: d.date || todayISO(),
+          paymentMethod: d.paymentMethod || "হোম ডেলিভারি (পরে জানা যাবে / পেন্ডিং)"
+        });
+      }
+      const entry = map.get(key);
+      entry.totalDue = Math.round(entry.totalDue + bal);
+      entry.dueIds.push(d.id);
+      if (d.date && d.date > entry.lastDate) entry.lastDate = d.date;
+      if (d.paymentMethod) entry.paymentMethod = d.paymentMethod;
+    });
+
+    return Array.from(map.values());
+  }
+
+  function getRangeBounds(mode, customFrom, customTo) {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    const today = y + "-" + m + "-" + d;
+
+    if (mode === "monthly") {
+      return { from: y + "-" + m + "-01", to: today };
+    }
+    if (mode === "yearly") {
+      return { from: y + "-01-01", to: today };
+    }
+    if (mode === "custom") {
+      const f = customFrom || today;
+      const t = customTo || f;
+      return f <= t ? { from: f, to: t } : { from: t, to: f };
+    }
+    return { from: today, to: today };
+  }
+
+  function inRange(dateStr, bounds) {
+    const ds = String(dateStr || "").slice(0, 10);
+    if (!ds) return false;
+    return ds >= bounds.from && ds <= bounds.to;
+  }
+
+  function computeSummary(bounds) {
+    const fPurchases = purchases.filter((x) => inRange(x.date, bounds));
+    const fExpenses = expenses.filter((x) => inRange(x.date, bounds));
+    const fSales = sales.filter((x) => inRange(x.date, bounds));
+
+    const totalPurchase = fPurchases.reduce((sum, x) => sum + toNumber(x.totalCost, 2), 0);
+    const totalExpense = fExpenses.reduce((sum, x) => sum + toNumber(x.amount, 2), 0);
+    const totalSales = fSales.reduce((sum, x) => sum + toNumber(x.total || x.amount, 2), 0);
+
+    let cogs = 0;
+    fSales.forEach((s) => {
+      if (typeof s.cogs === "number") {
+        cogs += toNumber(s.cogs, 2);
+      } else if (Array.isArray(s.items)) {
+        s.items.forEach((it) => {
+          const prod = products.find((p) => p.id === String(it.id) || p.name === it.n);
+          const unitCost = toNumber(it.costPrice || (prod ? prod.costPrice : 0), 2);
+          cogs += unitCost * toNumber(it.q, 3);
+        });
+      }
+    });
+
+    const netProfitLoss = totalSales - cogs - totalExpense;
+    return {
+      totalPurchase: totalPurchase,
+      totalSales: totalSales,
+      cogs: cogs,
+      totalExpense: totalExpense,
+      netProfitLoss: netProfitLoss,
+      filteredPurchases: fPurchases,
+      filteredExpenses: fExpenses,
+      filteredSales: fSales
+    };
+  }
+
+  function addPurchase(opts) {
+    const prod = products.find((p) => p.id === String(opts.productId));
+    const q = toNumber(opts.qty, 3);
+    const cost = toNumber(opts.unitCost, 2);
+    if (!prod || q <= 0) {
+      return { ok: false, message: "সঠিক পণ্য ও পরিমাণ নির্বাচন করুন।" };
+    }
+
+    const totalCost = Math.round(q * cost);
+    const paid = Math.min(totalCost, Math.max(0, toNumber(opts.paidAmount, 2)));
+    const dueAmt = Math.max(0, totalCost - paid);
+    const phone = cleanPhone(opts.supplierPhone);
+    const supName = String(opts.supplierName || "").trim() || "সাধারণ সাপ্লায়ার";
+
+    prod.stock = toNumber(prod.stock + q, 3);
+    if (cost > 0) prod.costPrice = cost;
+
+    const entry = {
+      id: "PUR-" + Date.now(),
+      date: opts.date || todayISO(),
+      supplierName: supName,
+      supplierPhone: phone,
+      productId: prod.id,
+      productName: prod.name,
+      qty: q,
+      unitCost: cost,
+      totalCost: totalCost,
+      paidAmount: paid,
+      dueAmount: dueAmt,
+      note: String(opts.note || "").trim()
+    };
+    purchases.unshift(entry);
+
+    if (dueAmt > 0) {
+      dues.unshift({
+        id: "DUE-" + Date.now(),
+        date: entry.date,
+        partyType: "supplier",
+        partyName: supName,
+        partyPhone: phone,
+        direction: "payable",
+        paymentMethod: "বাকি",
+        amount: dueAmt,
+        paid: 0,
+        balance: dueAmt,
+        refId: entry.id,
+        status: "due",
+        note: "ক্রয় বাকি (" + prod.name + ")"
+      });
+    }
+
+    saveAccountsState();
+    return { ok: true, entry: entry };
+  }
+
+  function addExpense(opts) {
+    const amt = toNumber(opts.amount, 2);
+    if (amt <= 0) {
+      return { ok: false, message: "খরচের সঠিক পরিমাণ লিখুন।" };
+    }
+
+    const entry = {
+      id: "EXP-" + Date.now(),
+      date: opts.date || todayISO(),
+      category: String(opts.category || "অন্যান্য খরচ").trim(),
+      amount: Math.round(amt),
+      paymentMethod: String(opts.paymentMethod || "ক্যাশ").trim(),
+      note: String(opts.note || "").trim()
+    };
+    expenses.unshift(entry);
+    saveAccountsState();
+    return { ok: true, entry: entry };
+  }
+
+  function addDue(opts) {
+    const amt = toNumber(opts.amount, 2);
+    const name = String(opts.partyName || "").trim();
+    if (!name || amt <= 0) {
+      return { ok: false, message: "নাম ও বকেয়ার সঠিক টাকা লিখুন।" };
+    }
+    const phone = cleanPhone(opts.partyPhone);
+    const rounded = Math.round(amt);
+    const dir = opts.direction === "payable" ? "payable" : "receivable";
+    const payMethod = String(opts.paymentMethod || "হোম ডেলিভারি (পরে জানা যাবে / পেন্ডিং)").trim();
+
+    const entry = {
+      id: "DUE-" + Date.now(),
+      date: opts.date || todayISO(),
+      partyType: opts.partyType === "supplier" ? "supplier" : "customer",
+      partyName: name,
+      partyPhone: phone,
+      direction: dir,
+      paymentMethod: payMethod,
+      amount: rounded,
+      paid: 0,
+      balance: rounded,
+      status: "due",
+      note: String(opts.note || "").trim(),
+      payments: []
+    };
+    dues.unshift(entry);
+
+    if (entry.partyType === "customer" && dir === "receivable") {
+      const key = phone || name;
+      const prev = customers[key] || { k: 0, s: 0, due: 0 };
+      customers[key] = {
+        n: name,
+        ph: phone || prev.ph || "",
+        a: prev.a || "",
+        t: prev.t || "retail",
+        k: prev.k || 0,
+        s: prev.s || 0,
+        due: toNumber((prev.due || 0) + rounded, 2)
+      };
+    }
+
+    saveAccountsState();
+    return { ok: true, entry: entry };
+  }
+
+  function settleDue(dueId, payAmount, paymentMethod) {
+    const item = dues.find((d) => d.id === dueId);
+    if (!item) return { ok: false, message: "বাকির হিসাব পাওয়া যায়নি।" };
+
+    const pay = Math.min(item.balance, Math.max(0, toNumber(payAmount, 2)));
+    if (pay <= 0) return { ok: false, message: "পরিশোধের পরিমাণ ০-এর বেশি হতে হবে।" };
+
+    const method = String(paymentMethod || "ক্যাশ").trim();
+    item.paid = Math.round((item.paid || 0) + pay);
+    item.balance = Math.max(0, Math.round(item.amount - item.paid));
+    item.status = item.balance <= 0 ? "paid" : "partial";
+    item.paymentMethod = method;
+    item.settledAt = todayISO();
+
+    if (!Array.isArray(item.payments)) item.payments = [];
+    item.payments.push({
+      date: todayISO(),
+      amount: pay,
+      method: method
+    });
+
+    if (item.partyType === "customer" && item.direction === "receivable") {
+      const key = item.partyPhone || item.partyName;
+      if (customers[key]) {
+        customers[key].due = Math.max(0, Math.round((customers[key].due || 0) - pay));
+      }
+    }
+
+    saveAccountsState();
+    return { ok: true, item: item, paidNow: pay, method: method };
+  }
+
+  function settleCustomerTotalDue(partyKey, payAmount, paymentMethod) {
+    const method = String(paymentMethod || "ক্যাশ").trim();
+    const targetDues = dues
+      .filter((d) => d.direction !== "payable" && toNumber(d.balance, 2) > 0 && getPartyKey(d.partyName, d.partyPhone) === partyKey)
+      .slice()
+      .reverse();
+
+    const totalAvail = targetDues.reduce((s, d) => s + Math.max(0, toNumber(d.balance, 2)), 0);
+    let remainingPay = Math.min(totalAvail, Math.max(0, toNumber(payAmount, 2)));
+    if (remainingPay <= 0 || targetDues.length === 0) {
+      return { ok: false, message: "পরিশোধের সঠিক টাকা লিখুন।" };
+    }
+
+    const actuallyPaid = remainingPay;
+    let customerName = "";
+    let customerPhone = "";
+
+    targetDues.forEach((d) => {
+      if (remainingPay <= 0) return;
+      customerName = d.partyName || customerName;
+      customerPhone = cleanPhone(d.partyPhone) || customerPhone;
+      const curBal = Math.max(0, toNumber(d.balance, 2));
+      const cut = Math.min(curBal, remainingPay);
+      remainingPay = Math.max(0, Math.round(remainingPay - cut));
+
+      d.paid = Math.round((d.paid || 0) + cut);
+      d.balance = Math.max(0, Math.round(d.amount - d.paid));
+      d.status = d.balance <= 0 ? "paid" : "partial";
+      d.paymentMethod = method;
+      d.settledAt = todayISO();
+
+      if (!Array.isArray(d.payments)) d.payments = [];
+      d.payments.push({
+        date: todayISO(),
+        amount: cut,
+        method: method
+      });
+    });
+
+    const custKey = customerPhone || customerName;
+    if (custKey && customers[custKey]) {
+      customers[custKey].due = Math.max(0, Math.round((customers[custKey].due || 0) - actuallyPaid));
+    }
+
+    saveAccountsState();
+    return {
+      ok: true,
+      paidNow: actuallyPaid,
+      remainingDue: Math.max(0, Math.round(totalAvail - actuallyPaid)),
+      method: method
+    };
+  }
+
+  function applyBulkConversion(opts) {
+    const prod = products.find((p) => p.id === String(opts.productId));
+    if (!prod) return { ok: false, message: "পণ্য নির্বাচন করুন।" };
+
+    const calcResult = calcBulkToPacket(opts);
+    if (calcResult.packetsCount <= 0) {
+      return {
+        ok: false,
+        message: "নির্বাচিত বাল্ক পরিমাণ থেকে অন্তত ১টি প্যাকেট/ইউনিট তৈরি করা যাচ্ছে না।"
+      };
+    }
+
+    if (opts.addPacketsToStock !== false) {
+      prod.stock = toNumber(prod.stock + calcResult.packetsCount, 3);
+    }
+
+    bulkStockMap[prod.id] = {
+      productName: prod.name,
+      baseUnit: calcResult.baseUnit,
+      remainderBaseQty: calcResult.remainderBaseQty,
+      lastPacketsCreated: calcResult.packetsCount,
+      updatedAt: todayISO()
+    };
+
+    saveAccountsState();
+    return { ok: true, result: calcResult, product: prod };
+  }
+
+  function resolveProductFromInput(inputVal) {
+    const raw = String(inputVal || "").trim();
+    if (!raw) return null;
+    const lower = raw.toLowerCase();
+
+    let found = products.find((p) => {
+      const label = (p.name + " (স্টক: " + formatQty(p.stock) + ")").toLowerCase();
+      return label === lower || p.name.toLowerCase() === lower || p.sku.toLowerCase() === lower;
+    });
+    if (found) return found;
+
+    const stripped = raw.replace(/\s*\(স্টক:.*\)$/, "").trim().toLowerCase();
+    found = products.find((p) => p.name.toLowerCase().startsWith(stripped));
+    if (found) return found;
+
+    return products.find((p) => p.name.toLowerCase().includes(stripped) || p.sku.toLowerCase().includes(stripped)) || null;
+  }
+
+  function renderMount(mountId, html) {
+    const el = $(mountId);
+    if (el) el.innerHTML = html;
+  }
+
+  function updateKPIs() {
+    const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
+    const sum = computeSummary(bounds);
+
+    const kpis = document.querySelectorAll(".kpi-card .kpi-val");
+    if (kpis.length >= 4) {
+      kpis[0].textContent = formatBDT(sum.totalPurchase);
+      kpis[1].textContent = formatBDT(sum.totalSales);
+      kpis[2].textContent = formatBDT(sum.totalExpense);
+      kpis[3].textContent = formatBDT(sum.netProfitLoss);
+      kpis[3].classList.toggle("pos-val", sum.netProfitLoss > 0);
+      kpis[3].classList.toggle("neg-val", sum.netProfitLoss < 0);
+    }
+  }
+
+  function renderPurchaseAndBulkMount() {
+    const sortedProds = products.slice().sort((a, b) =>
+      a.name.localeCompare(b.name, ["bn", "en"], { sensitivity: "base", numeric: true })
+    );
+
+    const datalistOptions = sortedProds
+      .map((p) => '<option value="' + escapeHtml(p.name) + " (স্টক: " + formatQty(p.stock) + ')">' + escapeHtml(p.sku) + "</option>")
+      .join("");
+
+    const purRows = purchases.slice(0, 8).map((p) =>
+      "<tr>" +
+        "<td>" + escapeHtml(p.date) + "</td>" +
+        "<td><b>" + escapeHtml(p.productName) + '</b><div class="muted-sub">' + escapeHtml(p.supplierName) + "</div></td>" +
+        "<td>" + formatQty(p.qty) + "</td>" +
+        "<td>" + formatMoney(p.totalCost) + "</td>" +
+        '<td class="' + (p.dueAmount > 0 ? "neg-val" : "pos-val") + '">' + (p.dueAmount > 0 ? "বাকি " + formatMoney(p.dueAmount) : "পেইড") + "</td>" +
+      "</tr>"
+    ).join("") || '<tr><td colspan="5" class="empty-cell">কোনো ক্রয় এন্ট্রি নেই</td></tr>';
+
+    const bulkRows = Object.keys(bulkStockMap).map((pid) => {
+      const info = bulkStockMap[pid];
+      return "<tr>" +
+        "<td><b>" + escapeHtml(info.productName) + "</b></td>" +
+        "<td>" + formatQty(info.lastPacketsCreated) + "</td>" +
+        "<td>" + formatQty(info.remainderBaseQty) + " " + escapeHtml(info.baseUnit) + "</td>" +
+      "</tr>";
+    }).join("") || '<tr><td colspan="3" class="empty-cell">বাল্ক কনভার্সন নেই</td></tr>';
+
+    renderMount("purchase-mount",
+      '<datalist id="acc-product-list">' + datalistOptions + "</datalist>" +
+      '<form id="pur-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="pur-date">তারিখ</label><input id="pur-date" type="date" value="' + todayISO() + '" required /></div>' +
+        '<div class="acc-field"><label for="pur-prod-search">পণ্য (নাম বা অক্ষর লিখুন)</label><input id="pur-prod-search" list="acc-product-list" type="text" autocomplete="off" placeholder="পণ্যের নাম লিখুন..." required /></div>' +
+        '<div class="acc-field"><label for="pur-qty">পরিমাণ</label><input id="pur-qty" type="text" inputmode="decimal" placeholder="10 বা 1.5" required /></div>' +
+        '<div class="acc-field"><label for="pur-cost">ক্রয়দাম (৳)</label><input id="pur-cost" type="text" inputmode="decimal" placeholder="0" required /></div>' +
+        '<div class="acc-field"><label for="pur-sup">সাপ্লায়ার</label><input id="pur-sup" type="text" placeholder="ঐচ্ছিক" /></div>' +
+        '<div class="acc-field"><label for="pur-paid">পরিশোধ (৳)</label><input id="pur-paid" type="text" inputmode="decimal" placeholder="বাকি থাকলে কম দিন" /></div>' +
+        '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">ক্রয় যুক্ত করুন</button><span id="pur-msg" class="inline-msg"></span></div>' +
+      "</form>" +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>পণ্য</th><th>পরিমাণ</th><th>মোট</th><th>অবস্থা</th></tr></thead><tbody>' + purRows + "</tbody></table></div>" +
+      '<hr class="acc-divider" />' +
+      '<h3 class="acc-subhead">বাল্ক (g / ml / pcs) → প্যাকেট স্টক</h3>' +
+      '<form id="bulk-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="bulk-prod-search">পণ্য (নাম বা অক্ষর লিখুন)</label><input id="bulk-prod-search" list="acc-product-list" type="text" autocomplete="off" placeholder="পণ্যের নাম লিখুন..." required /></div>' +
+        '<div class="acc-field"><label for="bulk-qty">বাল্ক পরিমাণ</label><input id="bulk-qty" type="text" inputmode="decimal" placeholder="যেমন: 25 বা 5000" required /></div>' +
+        '<div class="acc-field"><label for="bulk-unit">বাল্ক একক</label><select id="bulk-unit"><option value="kg">কেজি (kg → g)</option><option value="g">গ্রাম (g)</option><option value="l">লিটার (l → ml)</option><option value="ml">মিলি (ml)</option><option value="pcs">পিস (pcs)</option></select></div>' +
+        '<div class="acc-field"><label for="pkt-size">প্যাকেট সাইজ</label><input id="pkt-size" type="text" inputmode="decimal" placeholder="500 বা 1.24" required /></div>' +
+        '<div class="acc-field"><label for="pkt-unit">প্যাকেট একক</label><select id="pkt-unit"><option value="g">গ্রাম (g)</option><option value="kg">কেজি (kg → g)</option><option value="ml">মিলি (ml)</option><option value="l">লিটার (l → ml)</option><option value="pcs">পিস (pcs)</option></select></div>' +
+        '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">প্যাকেট স্টকে যোগ করুন</button><span id="bulk-preview" class="inline-msg"></span></div>' +
+      "</form>" +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>পণ্য</th><th>তৈরি প্যাকেট</th><th>অবশিষ্ট</th></tr></thead><tbody>' + bulkRows + "</tbody></table></div>"
+    );
+
+    const purForm = $("pur-form");
+    if (purForm) {
+      purForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const prod = resolveProductFromInput($("pur-prod-search") ? $("pur-prod-search").value : "");
+        if (!prod) {
+          if ($("pur-msg")) { $("pur-msg").textContent = "তালিকা থেকে সঠিক পণ্য নির্বাচন করুন।"; $("pur-msg").style.color = "var(--rd)"; }
+          return;
+        }
+        const qty = toNumber($("pur-qty") ? $("pur-qty").value : 0, 3);
+        const unitCost = toNumber($("pur-cost") ? $("pur-cost").value : 0, 2);
+        const total = Math.round(qty * unitCost);
+        const paidRaw = $("pur-paid") ? $("pur-paid").value : "";
+        const paid = paidRaw === "" ? total : toNumber(paidRaw, 2);
+
+        const res = addPurchase({
+          date: $("pur-date") ? $("pur-date").value : todayISO(),
+          productId: prod.id,
+          qty: qty,
+          unitCost: unitCost,
+          supplierName: $("pur-sup") ? $("pur-sup").value : "",
+          paidAmount: paid
+        });
+        if (!res.ok) {
+          if ($("pur-msg")) { $("pur-msg").textContent = res.message; $("pur-msg").style.color = "var(--rd)"; }
+          return;
+        }
+        renderAll();
+        if ($("pur-msg")) {
+          $("pur-msg").textContent = "সংরক্ষিত: " + res.entry.productName + " (+" + formatQty(res.entry.qty) + ")";
+          $("pur-msg").style.color = "var(--gr)";
+        }
+      });
+    }
+
+    const updateBulkPreview = function () {
+      const r = calcBulkToPacket({
+        bulkQty: $("bulk-qty") ? $("bulk-qty").value : 0,
+        bulkUnit: $("bulk-unit") ? $("bulk-unit").value : "g",
+        packetSize: $("pkt-size") ? $("pkt-size").value : 0,
+        packetUnit: $("pkt-unit") ? $("pkt-unit").value : "g"
+      });
+      const el = $("bulk-preview");
+      if (!el) return;
+      if (r.packetsCount > 0) {
+        el.textContent = formatQty(r.totalBaseQty) + " " + r.baseUnit + " → " + formatQty(r.packetsCount) + " প্যাকেট (বাকি " + formatQty(r.remainderBaseQty) + " " + r.baseUnit + ")";
+        el.style.color = "var(--gr)";
+      } else {
+        el.textContent = "";
+      }
+    };
+
+    ["bulk-qty", "bulk-unit", "pkt-size", "pkt-unit"].forEach(function (id) {
+      const el = $(id);
+      if (el) {
+        el.addEventListener("input", updateBulkPreview);
+        el.addEventListener("change", updateBulkPreview);
+      }
+    });
+
+    const bulkForm = $("bulk-form");
+    if (bulkForm) {
+      bulkForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const prod = resolveProductFromInput($("bulk-prod-search") ? $("bulk-prod-search").value : "");
+        if (!prod) {
+          if ($("bulk-preview")) { $("bulk-preview").textContent = "তালিকা থেকে সঠিক পণ্য নির্বাচন করুন।"; $("bulk-preview").style.color = "var(--rd)"; }
+          return;
+        }
+        const res = applyBulkConversion({
+          productId: prod.id,
+          bulkQty: $("bulk-qty") ? $("bulk-qty").value : 0,
+          bulkUnit: $("bulk-unit") ? $("bulk-unit").value : "g",
+          packetSize: $("pkt-size") ? $("pkt-size").value : 0,
+          packetUnit: $("pkt-unit") ? $("pkt-unit").value : "g",
+          addPacketsToStock: true
+        });
+        if (!res.ok) {
+          if ($("bulk-preview")) { $("bulk-preview").textContent = res.message; $("bulk-preview").style.color = "var(--rd)"; }
+          return;
+        }
+        renderAll();
+        if ($("bulk-preview")) {
+          $("bulk-preview").textContent = "+" + formatQty(res.result.packetsCount) + " প্যাকেট যোগ হয়েছে (" + res.product.name + ")";
+          $("bulk-preview").style.color = "var(--gr)";
+        }
+      });
+    }
+  }
+
+  function renderExpenseMount() {
+    const catOptions = EXPENSE_CATEGORIES
+      .map((c) => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + "</option>")
+      .join("");
+
+    const rowsHtml = expenses.slice(0, 12).map((ex) =>
+      "<tr>" +
+        "<td>" + escapeHtml(ex.date) + "</td>" +
+        "<td><b>" + escapeHtml(ex.category) + "</b>" + (ex.note ? '<div class="muted-sub">' + escapeHtml(ex.note) + "</div>" : "") + "</td>" +
+        "<td>" + escapeHtml(ex.paymentMethod) + "</td>" +
+        '<td class="neg-val">' + formatMoney(ex.amount) + "</td>" +
+      "</tr>"
+    ).join("") || '<tr><td colspan="4" class="empty-cell">কোনো খরচ এন্ট্রি নেই</td></tr>';
+
+    renderMount("expense-mount",
+      '<form id="exp-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="exp-date">তারিখ</label><input id="exp-date" type="date" value="' + todayISO() + '" required /></div>' +
+        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>" +
+        '<div class="acc-field"><label for="exp-amt">টাকা (৳)</label><input id="exp-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
+        '<div class="acc-field"><label for="exp-pm">মাধ্যম</label><select id="exp-pm"><option value="ক্যাশ">ক্যাশ</option><option value="বিকাশ">বিকাশ</option><option value="নগদ অ্যাপ">নগদ অ্যাপ</option><option value="ব্যাংক">ব্যাংক</option></select></div>' +
+        '<div class="acc-field acc-span-2"><label for="exp-note">বিবরণ</label><input id="exp-note" type="text" placeholder="ঐচ্ছিক নোট" /></div>' +
+        '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">খরচ যুক্ত করুন</button><span id="exp-msg" class="inline-msg"></span></div>' +
+      "</form>" +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>খাত</th><th>মাধ্যম</th><th>খরচ</th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div>"
+    );
+
+    const expForm = $("exp-form");
+    if (expForm) {
+      expForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const res = addExpense({
+          date: $("exp-date") ? $("exp-date").value : todayISO(),
+          category: $("exp-cat") ? $("exp-cat").value : "অন্যান্য খরচ",
+          amount: $("exp-amt") ? $("exp-amt").value : 0,
+          paymentMethod: $("exp-pm") ? $("exp-pm").value : "ক্যাশ",
+          note: $("exp-note") ? $("exp-note").value : ""
+        });
+        if (!res.ok) {
+          if ($("exp-msg")) { $("exp-msg").textContent = res.message; $("exp-msg").style.color = "var(--rd)"; }
+          return;
+        }
+        renderAll();
+        if ($("exp-msg")) {
+          $("exp-msg").textContent = "খরচ যুক্ত হয়েছে: " + res.entry.category + " (" + formatMoney(res.entry.amount) + ")";
+          $("exp-msg").style.color = "var(--gr)";
+        }
+      });
+    }
+  }
+
+  function renderDueMount() {
+    const pmOptions = PAYMENT_METHODS
+      .map((m) => '<option value="' + escapeHtml(m) + '">' + escapeHtml(m) + "</option>")
+      .join("");
+
+    const settleMethods = ["ক্যাশ", "বিকাশ", "নগদ অ্যাপ", "ব্যাংক"]
+      .map((m) => '<option value="' + escapeHtml(m) + '">' + escapeHtml(m) + "</option>")
+      .join("");
+
+    const groupedCustomers = getGroupedReceivableCustomers();
+
+    const custSummaryRows = groupedCustomers.map((c) =>
+      "<tr>" +
+        "<td><b>" + escapeHtml(c.name) + '</b><div class="muted-sub">' + escapeHtml(c.phone || "ফোন নেই") + "</div></td>" +
+        '<td><span class="muted-sub">' + escapeHtml(c.paymentMethod) + "</span></td>" +
+        '<td class="neg-val"><b>' + formatMoney(c.totalDue) + "</b></td>" +
+        '<td><button type="button" class="btn-sm" data-open-settle-key="' + escapeHtml(c.key) + '" data-cust-name="' + escapeHtml(c.name) + '" data-cust-phone="' + escapeHtml(c.phone) + '" data-total-due="' + c.totalDue + '">পরিশোধ</button></td>' +
+      "</tr>"
+    ).join("") || '<tr><td colspan="4" class="empty-cell">কোনো গ্রাহকের বকেয়া নেই</td></tr>';
+
+    const recentDueRows = dues.slice(0, 10).map((d) => {
+      const dirLabel = d.direction === "payable" ? "সাপ্লায়ারকে দেবো" : "গ্রাহকের কাছে পাবো";
+      const settled = d.balance <= 0;
+      const pmBadge = d.paymentMethod ? '<div class="muted-sub">' + escapeHtml(d.paymentMethod) + "</div>" : "";
+      return "<tr>" +
+        "<td>" + escapeHtml(d.date) + "</td>" +
+        "<td><b>" + escapeHtml(d.partyName) + "</b>" + (d.partyPhone ? '<div class="muted-sub">' + escapeHtml(d.partyPhone) + "</div>" : "") + "</td>" +
+        "<td>" + dirLabel + pmBadge + "</td>" +
+        '<td class="' + (settled ? "pos-val" : "neg-val") + '">' + formatMoney(d.balance) + "</td>" +
+        "<td>" + (settled ? '<span class="pos-val">পেইড</span>' : '<button type="button" class="btn-sm outline" data-settle-single-id="' + escapeHtml(d.id) + '" data-party-name="' + escapeHtml(d.partyName) + '" data-bal="' + d.balance + '">পরিশোধ</button>') + "</td>" +
+      "</tr>";
+    }).join("") || '<tr><td colspan="5" class="empty-cell">কোনো বাকির হিসাব নেই</td></tr>';
+
+    renderMount("due-mount",
+      '<form id="due-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="due-date">তারিখ</label><input id="due-date" type="date" value="' + todayISO() + '" required /></div>' +
+        '<div class="acc-field"><label for="due-dir">ধরন</label><select id="due-dir"><option value="receivable">গ্রাহকের কাছে পাবো / ডেলিভারি</option><option value="payable">সাপ্লায়ারকে দেবো</option></select></div>' +
+        '<div class="acc-field"><label for="due-name">নাম</label><input id="due-name" type="text" placeholder="কাস্টমার বা সাপ্লায়ারের নাম" required /></div>' +
+        '<div class="acc-field"><label for="due-phone">ফোন</label><input id="due-phone" type="text" inputmode="tel" placeholder="01XXXXXXXXX" /></div>' +
+        '<div class="acc-field"><label for="due-amt">বাকি / ডেলিভারি টাকা (৳)</label><input id="due-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
+        '<div class="acc-field"><label for="due-pm">পেমেন্ট মাধ্যম</label><select id="due-pm">' + pmOptions + "</select></div>" +
+        '<div class="acc-field acc-span-2"><label for="due-note">নোট / ঠিকানা</label><input id="due-note" type="text" placeholder="যেমন: হোম ডেলিভারি, পেমেন্ট ডেলিভারির সময় জানা যাবে" /></div>' +
+        '<div class="acc-field acc-span-full">' +
+          '<div id="live-customer-due-banner" class="muted-sub" style="margin-bottom:6px;font-weight:600;"></div>' +
+          '<button type="submit" class="btn-sm">বাকি / এন্ট্রি যুক্ত করুন</button>' +
+          '<span id="due-msg" class="inline-msg"></span>' +
+        "</div>" +
+      "</form>" +
+      '<div id="due-settle-panel" style="display:none;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:10px 0;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
+          '<strong id="settle-modal-title">বাকি পরিশোধ</strong>' +
+          '<button type="button" class="btn-sm outline" id="btn-close-settle-panel">বন্ধ করুন</button>' +
+        "</div>" +
+        '<div id="settle-modal-info" class="muted-sub" style="margin-bottom:8px;"></div>' +
+        '<div class="acc-form-grid">' +
+          '<div class="acc-field"><label for="settle-pay-amt">পরিশোধের টাকা (৳)</label><input id="settle-pay-amt" type="text" inputmode="decimal" /></div>' +
+          '<div class="acc-field"><label for="settle-pay-method">পেমেন্ট মাধ্যম</label><select id="settle-pay-method">' + settleMethods + "</select></div>" +
+          '<div class="acc-field acc-span-full" style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn-sm" id="btn-settle-full">সব একবারে পরিশোধ</button>' +
+            '<button type="button" class="btn-sm outline" id="btn-settle-confirm">পরিশোধ সেভ করুন</button>' +
+          "</div>" +
+        "</div>" +
+      "</div>" +
+      '<h3 class="acc-subhead" style="margin-top:12px;">কাস্টমারভিত্তিক মোট বকেয়া</h3>' +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>কাস্টমার</th><th>সর্বশেষ মাধ্যম</th><th>মোট বকেয়া</th><th>একশন</th></tr></thead><tbody>' + custSummaryRows + "</tbody></table></div>" +
+      '<h3 class="acc-subhead" style="margin-top:14px;">সাম্প্রতিক বাকির লগ</h3>' +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>নাম</th><th>হিসাব / মাধ্যম</th><th>বকেয়া</th><th>একশন</th></tr></thead><tbody>' + recentDueRows + "</tbody></table></div>"
+    );
+
+    let activeSettleContext = null;
+
+    const refreshLiveDueBanner = function () {
+      const banner = $("live-customer-due-banner");
+      if (!banner) return;
+      const nameVal = $("due-name") ? $("due-name").value : "";
+      const phoneVal = $("due-phone") ? $("due-phone").value : "";
+      const info = findCustomerDueSummary(nameVal, phoneVal);
+      if (!info || info.totalDue <= 0) {
+        banner.textContent = "";
+        return;
+      }
+      banner.innerHTML =
+        'এই কাস্টমারের (<span style="color:#0f172a">' +
+        escapeHtml(info.name) +
+        (info.phone ? " • " + escapeHtml(info.phone) : "") +
+        '</span>) বর্তমান মোট বাকি: <span class="neg-val">' +
+        formatMoney(info.totalDue) +
+        "</span>";
+    };
+
+    if ($("due-name")) $("due-name").addEventListener("input", refreshLiveDueBanner);
+    if ($("due-phone")) $("due-phone").addEventListener("input", refreshLiveDueBanner);
+
+    const openSettleBox = function (ctx) {
+      activeSettleContext = ctx;
+      const panel = $("due-settle-panel");
+      if (!panel) return;
+      panel.style.display = "block";
+      if ($("settle-modal-title")) {
+        $("settle-modal-title").textContent = "পরিশোধ: " + ctx.partyName + (ctx.partyPhone ? " (" + ctx.partyPhone + ")" : "");
+      }
+      if ($("settle-modal-info")) {
+        $("settle-modal-info").textContent = "মোট বকেয়া: " + formatMoney(ctx.maxBalance) + " — পুরো টাকা বা আংশিক টাকা লিখে পেমেন্ট মাধ্যম বেছে নিন।";
+      }
+      if ($("settle-pay-amt")) {
+        $("settle-pay-amt").value = String(ctx.maxBalance);
+        $("settle-pay-amt").focus();
+      }
+    };
+
+    if ($("btn-close-settle-panel")) {
+      $("btn-close-settle-panel").addEventListener("click", function () {
+        activeSettleContext = null;
+        if ($("due-settle-panel")) $("due-settle-panel").style.display = "none";
+      });
+    }
+
+    if ($("btn-settle-full")) {
+      $("btn-settle-full").addEventListener("click", function () {
+        if (!activeSettleContext) return;
+        if ($("settle-pay-amt")) $("settle-pay-amt").value = String(activeSettleContext.maxBalance);
+      });
+    }
+
+    if ($("btn-settle-confirm")) {
+      $("btn-settle-confirm").addEventListener("click", function () {
+        if (!activeSettleContext) return;
+        const rawAmt = $("settle-pay-amt") ? $("settle-pay-amt").value : 0;
+        const payAmt = toNumber(rawAmt, 2);
+        const method = $("settle-pay-method") ? $("settle-pay-method").value : "ক্যাশ";
+
+        if (payAmt <= 0 || payAmt > activeSettleContext.maxBalance) {
+          if ($("due-msg")) {
+            $("due-msg").textContent = "১ থেকে " + activeSettleContext.maxBalance + " ৳ এর মধ্যে সঠিক টাকা লিখুন।";
+            $("due-msg").style.color = "var(--rd)";
+          }
+          return;
+        }
+
+        const res =
+          activeSettleContext.mode === "customer_total"
+            ? settleCustomerTotalDue(activeSettleContext.partyKey, payAmt, method)
+            : settleDue(activeSettleContext.dueId, payAmt, method);
+
+        if (!res.ok) {
+          if ($("due-msg")) { $("due-msg").textContent = res.message; $("due-msg").style.color = "var(--rd)"; }
+          return;
+        }
+
+        activeSettleContext = null;
+        renderAll();
+        if ($("due-msg")) {
+          $("due-msg").textContent =
+            formatMoney(res.paidNow) +
+            " (" +
+            method +
+            ") পরিশোধ হয়েছে। অবশিষ্ট বাকি: " +
+            formatMoney(res.remainingDue !== undefined ? res.remainingDue : (res.item ? res.item.balance : 0));
+          $("due-msg").style.color = "var(--gr)";
+        }
+      });
+    }
+
+    const dueForm = $("due-form");
+    if (dueForm) {
+      dueForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const dir = $("due-dir") ? $("due-dir").value : "receivable";
+        const res = addDue({
+          date: $("due-date") ? $("due-date").value : todayISO(),
+          partyType: dir === "payable" ? "supplier" : "customer",
+          partyName: $("due-name") ? $("due-name").value : "",
+          partyPhone: $("due-phone") ? $("due-phone").value : "",
+          paymentMethod: $("due-pm") ? $("due-pm").value : "হোম ডেলিভারি (পরে জানা যাবে / পেন্ডিং)",
+          direction: dir,
+          amount: $("due-amt") ? $("due-amt").value : 0,
+          note: $("due-note") ? $("due-note").value : ""
+        });
+        if (!res.ok) {
+          if ($("due-msg")) { $("due-msg").textContent = res.message; $("due-msg").style.color = "var(--rd)"; }
+          return;
+        }
+        renderAll();
+        if ($("due-msg")) {
+          $("due-msg").textContent = "সংরক্ষিত: " + res.entry.partyName + " (" + formatMoney(res.entry.balance) + " • " + res.entry.paymentMethod + ")";
+          $("due-msg").style.color = "var(--gr)";
+        }
+      });
+    }
+
+    const dueMount = $("due-mount");
+    if (dueMount) {
+      dueMount.querySelectorAll("[data-open-settle-key]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          openSettleBox({
+            mode: "customer_total",
+            partyKey: btn.getAttribute("data-open-settle-key"),
+            partyName: btn.getAttribute("data-cust-name") || "গ্রাহক",
+            partyPhone: btn.getAttribute("data-cust-phone") || "",
+            maxBalance: toNumber(btn.getAttribute("data-total-due"), 2)
+          });
+        });
+      });
+
+      dueMount.querySelectorAll("[data-settle-single-id]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          openSettleBox({
+            mode: "single_due",
+            dueId: btn.getAttribute("data-settle-single-id"),
+            partyName: btn.getAttribute("data-party-name") || "গ্রাহক",
+            partyPhone: "",
+            maxBalance: toNumber(btn.getAttribute("data-bal"), 2)
+          });
+        });
+      });
+    }
+  }
+
+  function renderPnlMount() {
+    const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
+    const sum = computeSummary(bounds);
+    const pnlClass = sum.netProfitLoss > 0 ? "pos-val" : (sum.netProfitLoss < 0 ? "neg-val" : "");
+
+    renderMount("pnl-mount",
+      '<div class="pnl-summary">' +
+        '<div class="pnl-line"><span>মেয়াদ</span><b>' + escapeHtml(bounds.from) + " → " + escapeHtml(bounds.to) + "</b></div>" +
+        '<div class="pnl-line"><span>মোট বিক্রয় (Revenue)</span><b>' + formatBDT(sum.totalSales) + "</b></div>" +
+        '<div class="pnl-line"><span>বিক্রিত পণ্যের খরচ (COGS)</span><span>− ' + formatBDT(sum.cogs) + "</span></div>" +
+        '<div class="pnl-line"><span>মোট পরিচালন খরচ (Expenses)</span><span>− ' + formatBDT(sum.totalExpense) + "</span></div>" +
+        '<hr class="acc-divider" />' +
+        '<div class="pnl-line pnl-total"><span>নিট লাভ / ক্ষতি (Net Profit / Loss)</span><b class="' + pnlClass + '">' + formatBDT(sum.netProfitLoss) + "</b></div>" +
+      "</div>"
+    );
+  }
+
+  function buildPrintableReport(modeLabel) {
+    const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
+    const sum = computeSummary(bounds);
+
+    if ($("print-title")) $("print-title").textContent = "TownStore — " + modeLabel;
+    if ($("print-meta")) {
+      $("print-meta").textContent = "Period: " + bounds.from + " to " + bounds.to + " | Generated: " + new Date().toLocaleString("en-US");
+    }
+
+    const expRows = sum.filteredExpenses.map((e) =>
+      "<tr><td>" + escapeHtml(e.date) + "</td><td>" + escapeHtml(e.category) + "</td><td>" + escapeHtml(e.note || "-") + '</td><td style="text-align:right">' + formatBDT(e.amount) + "</td></tr>"
+    ).join("") || '<tr><td colspan="4" style="text-align:center">No expenses in selected period</td></tr>';
+
+    if ($("print-body")) {
+      $("print-body").innerHTML =
+        '<table class="print-table"><tbody>' +
+          '<tr><td><b>Total Sales (Revenue)</b></td><td style="text-align:right"><b>' + formatBDT(sum.totalSales) + "</b></td></tr>" +
+          '<tr><td><b>Cost of Goods Sold (COGS)</b></td><td style="text-align:right">' + formatBDT(sum.cogs) + "</td></tr>" +
+          '<tr><td><b>Total Expenses</b></td><td style="text-align:right">' + formatBDT(sum.totalExpense) + "</td></tr>" +
+          '<tr><td><b>Total Purchase</b></td><td style="text-align:right">' + formatBDT(sum.totalPurchase) + "</td></tr>" +
+          '<tr><td><b>Net Profit / Loss</b></td><td style="text-align:right"><b>' + formatBDT(sum.netProfitLoss) + "</b></td></tr>" +
+        "</tbody></table>" +
+        '<h3 style="margin:14px 0 6px">Expense Breakdown</h3>' +
+        '<table class="print-table"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + expRows + "</tbody></table>";
+    }
+
+    if ($("print-sheet")) $("print-sheet").setAttribute("aria-hidden", "false");
+    window.print();
+  }
+
+  function bindControls() {
+    document.querySelectorAll(".filter-bar .chip").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        document.querySelectorAll(".filter-bar .chip").forEach(function (c) { c.setAttribute("aria-pressed", "false"); });
+        chip.setAttribute("aria-pressed", "true");
+        const txt = chip.textContent.toLowerCase();
+        if (txt.indexOf("monthly") !== -1) activeRange.mode = "monthly";
+        else if (txt.indexOf("yearly") !== -1) activeRange.mode = "yearly";
+        else if (txt.indexOf("custom") !== -1) activeRange.mode = "custom";
+        else activeRange.mode = "today";
+
+        const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
+        activeRange.from = bounds.from;
+        activeRange.to = bounds.to;
+
+        const dates = document.querySelectorAll('.filter-bar input[type="date"]');
+        if (dates[0]) dates[0].value = activeRange.from;
+        if (dates[1]) dates[1].value = activeRange.to;
+
+        updateKPIs();
+        renderPnlMount();
+      });
+    });
+
+    const dateInputs = document.querySelectorAll('.filter-bar input[type="date"]');
+    if (dateInputs[0]) dateInputs[0].value = activeRange.from;
+    if (dateInputs[1]) dateInputs[1].value = activeRange.to;
+
+    document.querySelectorAll(".filter-bar button").forEach(function (btn) {
+      const label = btn.textContent.trim().toLowerCase();
+      if (label === "apply") {
+        btn.addEventListener("click", function () {
+          activeRange.mode = "custom";
+          activeRange.from = dateInputs[0] ? dateInputs[0].value : todayISO();
+          activeRange.to = dateInputs[1] ? dateInputs[1].value : activeRange.from;
+          updateKPIs();
+          renderPnlMount();
+        });
+      } else if (label.indexOf("print a4") !== -1) {
+        btn.addEventListener("click", function () { buildPrintableReport("A4 Financial & P&L Statement"); });
+      } else if (label.indexOf("custom print") !== -1) {
+        btn.addEventListener("click", function () { buildPrintableReport("Custom Financial Statement"); });
+      }
+    });
+  }
+
+  function renderAll() {
+    updateKPIs();
+    renderPurchaseAndBulkMount();
+    renderExpenseMount();
+    renderDueMount();
+    renderPnlMount();
+  }
+
+  window.TownStoreAccounts = {
+    keys: KEYS,
+    getState: function () {
+      return { products: products, customers: customers, sales: sales, purchases: purchases, expenses: expenses, dues: dues, bulkStockMap: bulkStockMap };
+    },
+    reload: function () {
+      loadAllState();
+      renderAll();
+    },
+    toBaseUnits: toBaseUnits,
+    calcBulkToPacket: calcBulkToPacket,
+    applyBulkConversion: applyBulkConversion,
+    addPurchase: addPurchase,
+    addExpense: addExpense,
+    addDue: addDue,
+    settleDue: settleDue,
+    settleCustomerTotalDue: settleCustomerTotalDue,
+    formatMoney: formatMoney,
+    formatBDT: formatBDT,
+    formatQty: formatQty
+  };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    loadAllState();
+    bindControls();
+    renderAll();
+  });
+
+  window.addEventListener("storage", function (e) {
+    if (!e || !e.key) return;
+    if (
+      e.key === KEYS.dues ||
+      e.key === KEYS.sales ||
+      e.key === KEYS.customers ||
+      e.key === KEYS.productsApp ||
+      e.key === KEYS.productsLegacy
+    ) {
+      loadAllState();
+      renderAll();
+    }
+  });
+})();
+```[cite: 16]
+
+---
+
+### কীভাবে ব্যবহার করবেন?
+* **নাম বা ফোন লিখলেই মোট বাকি:** বাকির ফর্মে নাম বা ফোন নম্বর লিখলে নিচে **"বর্তমান মোট বাকি"** দেখাবে এবং **"কাস্টমারভিত্তিক মোট বকেয়া"** টেবিলে একসাথে মোট বকেয়া জমা থাকবে[cite: 16]।
+* **সব পরিশোধ বা আংশিক পরিশোধ:** **"পরিশোধ"** বাটনে চাপলে পরিশোধ বক্স খুলবে—**"সব একবারে পরিশোধ"** চাপলে পুরো বকেয়া ভরে যাবে, অথবা কম টাকা লিখে **"পরিশোধ সেভ করুন"** চাপলে আংশিক পরিশোধ হয়ে বাকি অংশ বকেয়া থাকবে[cite: 16]।
+* **হোম ডেলিভারি ও পেমেন্ট মাধ্যম:** অর্ডার/ডেলিভারি নেওয়ার সময় পেমেন্ট জানা না থাকলে **"হোম ডেলিভারি (পরে জানা যাবে / পেন্ডিং)"** সিলেক্ট করে রাখবেন, আর টাকা হাতে এলে বা অ্যাপ/ব্যাংকে পেলে পরিশোধের সময় **ক্যাশ / বিকাশ / নগদ অ্যাপ / ব্যাংক** বেছে নেবেন[cite: 16]।
+
+`accounts.html` ও `js/accounts.js` আপডেট করে `Ctrl + Shift + R` দিয়ে রিফ্রেশ করে দেখুন—কাস্টমারের মোট বাকি, আংশিক পরিশোধ ও ডেলিভারি পেমেন্ট অপশনগুলো ঠিকঠাক কাজ করছে কি না[cite: 16, 17]?
