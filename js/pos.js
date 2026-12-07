@@ -419,6 +419,10 @@
     const homeDeliv = isHomeDelivery();
     const reqDetails = requiresCustomerDetails();
 
+    if ($("dtype") && isPendingDeliveryMode() && $("dtype").value !== "home_delivery") {
+      $("dtype").value = "home_delivery";
+    }
+
     $("dnote-wrap")?.classList.toggle("hide", !homeDeliv);
 
     if ($("tt")) $("tt").textContent = tk(c.T);
@@ -768,6 +772,10 @@
   if ($("dnote")) $("dnote").oninput = tots;
   if ($("dtype")) {
     $("dtype").onchange = function () {
+      if (this.value === "counter" && $("pm")?.value === "pending_delivery") {
+        $("pm").value = "cash";
+        S.m = "cash";
+      }
       tots();
       sc?.focus();
     };
@@ -782,9 +790,12 @@
         S.recv = "0";
         if ($("pd")) $("pd").value = "0";
         if ($("rv")) $("rv").value = "0";
-      } else if (nextVal === "pending_delivery" && S.paid === "") {
-        S.paid = "0";
-        if ($("pd")) $("pd").value = "0";
+      } else if (nextVal === "pending_delivery") {
+        if ($("dtype")) $("dtype").value = "home_delivery";
+        if (S.paid === "") {
+          S.paid = "0";
+          if ($("pd")) $("pd").value = "0";
+        }
       }
 
       syncDuePaymentLock();
