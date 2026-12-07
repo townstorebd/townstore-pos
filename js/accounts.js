@@ -939,4 +939,17 @@
     bindControls();
     renderAll();
   });
+  window.addEventListener("storage", function (e) {
+    if (!e || !e.key) return;
+    if (
+      e.key === KEYS.dues ||
+      e.key === KEYS.sales ||
+      e.key === KEYS.customers ||
+      e.key === KEYS.productsApp ||
+      e.key === KEYS.productsLegacy
+    ) {
+      loadAllState();
+      renderAll();
+    }
+  });
 })();
