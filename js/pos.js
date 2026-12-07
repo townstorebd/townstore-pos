@@ -438,7 +438,58 @@
       };
       saveCU();
     }
+const dueAmt = Math.round(Number(c.due || 0));
+    const totalAmt = Math.round(Number(c.T || 0));
+    const paidAmt = Math.round(Number(c.paid || 0));
+    const billNo = invNo().replace(/^বিল নং\s*/, "").trim();
+    const todayStr = new Date().toISOString().slice(0, 10);
 
+    if (credit || dueAmt > 0) {
+      let currentDues = [];
+      try {
+        currentDues = JSON.parse(localStorage.getItem("ts_dues_v1") || "[]");
+        if (!Array.isArray(currentDues)) currentDues = [];
+      } catch (e) {
+        currentDues = [];
+      }
+
+      const alreadyLogged = currentDues.some((d) => d && d.refId === billNo);
+      if (!alreadyLogged && dueAmt > 0) {
+        currentDues.unshift({
+          id: "DUE-" + Date.now(),
+          date: todayStr,
+          partyType: "customer",
+          partyName: cust.displayName,
+          partyPhone: cust.phone || "",
+          direction: "receivable",
+          amount: totalAmt,
+          paid: paidAmt,
+          balance: dueAmt,
+          refId: billNo,
+          status: "due",
+          note: "POS বাকি বিক্রয় (" + billNo + ")"
+        });
+        try {
+          localStorage.setItem("ts_dues_v1", JSON.stringify(currentDues));
+        } catch (e) {}
+      }
+    }
+
+    try {
+      const currentSales = JSON.parse(localStorage.getItem("ts_sales_v1") || "[]");
+      const safeSales = Array.isArray(currentSales) ? currentSales : [];
+      safeSales.unshift({
+        id: billNo,
+        date: todayStr,
+        customer: cust.displayName,
+        phone: cust.phone || "",
+        total: totalAmt,
+        paid: paidAmt,
+        due: dueAmt,
+        method: $("pm")?.value || "cash"
+      });
+      localStorage.setItem("ts_sales_v1", JSON.stringify(safeSales));
+    } catch (e) {}
     const t = new Date();
     const items = S.cart.map((l) => ({
       n: l.p.name,
