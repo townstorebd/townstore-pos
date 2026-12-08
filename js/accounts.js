@@ -516,10 +516,16 @@ function extractItemsFromSaleRecord(s) {
       (it.product && (it.product.name || it.product.n)) ||
       "";
     const pName = fixLegacyBangla(rawName);
-    const qty = Math.max(0.001, toNumber(it.q !== undefined ? it.q : (it.qty !== undefined ? it.qty : (it.quantity || 1)), 3));
+    const qty = Math.max(
+      0.001,
+      toNumber(it.q !== undefined ? it.q : (it.qty !== undefined ? it.qty : (it.quantity || 1)), 3)
+    );
     const unitRaw = it.unit || it.u || it.uom || "";
     const unit = unitRaw ? String(unitRaw).trim() : "";
-    const unitPrice = toNumber(it.p !== undefined ? it.p : (it.price !== undefined ? it.price : (it.sellPrice || it.rate || 0)), 2);
+    const unitPrice = toNumber(
+      it.p !== undefined ? it.p : (it.price !== undefined ? it.price : (it.sellPrice || it.rate || 0)),
+      2
+    );
     const lineAmt = Math.max(
       0,
       toNumber(
@@ -537,6 +543,18 @@ function extractItemsFromSaleRecord(s) {
       unit: unit,
       amount: lineAmt
     };
+  }
+
+  function formatItemsBrief(normList, fallbackText) {
+    if (!Array.isArray(normList) || !normList.length) {
+      return fallbackText || "আইটেম বিস্তারিত সেভ হয়নি";
+    }
+    return normList
+      .map((it) => {
+        const unitText = it.unit ? " " + it.unit : "";
+        return it.name + " × " + formatQty(it.qty) + unitText + " (" + formatMoney(it.amount) + ")";
+      })
+      .join(", ");
   }
 
   function buildCustomerStatementData(opts) {
@@ -585,9 +603,9 @@ function extractItemsFromSaleRecord(s) {
       .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
 
     const productSummaryMap = new Map();
+    const billMap = new Map();
     const ledgerRows = [];
-    let totalBilledInPeriod = 0;
-    let totalPaidInPeriod = 0;
+    const seenSaleIds = new Set();
 
     function addToProductSummary(normItem) {
       if (!normItem || !normItem.name) return;
@@ -606,73 +624,80 @@ function extractItemsFromSaleRecord(s) {
     }
 
     matchedSales.forEach((s) => {
-      const billNo = String(s.id || s.invoiceId || s.receiptNo || "-");
+      const billNo = String(s.id || s.invoiceId || s.receiptNo || "BILL-" + Math.random().toString(36).slice(2, 7));
+      seenSaleIds.add(billNo);
+
       const dateStr = String(s.date || s.createdAt || "").slice(0, 10);
       const billTotal = Math.max(0, toNumber(s.total || s.amount || 0, 2));
       const billPaid = Math.max(0, toNumber(s.paidAmount || s.paid || 0, 2));
       const billDue = Math.max(0, toNumber(s.dueAmount || s.due || 0, 2));
+      const rawItems = extractItemsFromSaleRecord(s);
+      const normItems = rawItems.map(normalizeSaleItem).filter(Boolean);
 
-      let rawItems = extractItemsFromSaleRecord(s);
-      if (!rawItems.length && billTotal > 0) {
-        const matchedProd = products.find((p) => toNumber(p.sellPrice, 2) > 0 && Math.abs(toNumber(p.sellPrice, 2) - billTotal) < 0.01);
-        if (matchedProd) {
-          rawItems = [{ name: matchedProd.name, qty: 1, unit: matchedProd.size || "", amount: billTotal }];
-        }
+      if (!billMap.has(billNo)) {
+        billMap.set(billNo, {
+          billNo: billNo,
+          date: dateStr,
+          billAmt: billTotal,
+          paidAmt: billPaid,
+          dueAmt: billDue,
+          items: normItems.slice(),
+          fallbackNote: s.note || s.deliveryNote || ""
+        });
+      } else {
+        const existing = billMap.get(billNo);
+        if (billTotal > existing.billAmt) existing.billAmt = billTotal;
+        existing.paidAmt = Math.max(existing.paidAmt, billPaid);
+        existing.dueAmt = Math.max(0, existing.billAmt - existing.paidAmt);
+        normItems.forEach((it) => existing.items.push(it));
       }
+    });
 
-      const normalizedList = rawItems.map(normalizeSaleItem).filter(Boolean);
-      normalizedList.forEach(addToProductSummary);
+    let totalBilledInPeriod = 0;
+    let totalPaidInPeriod = 0;
 
-      totalBilledInPeriod += billTotal;
-      totalPaidInPeriod += billPaid;
-
-      const itemNames = normalizedList.length
-        ? normalizedList
-            .map((it) => {
-              const unitText = it.unit ? " " + it.unit : "";
-              return it.name + " (" + formatQty(it.qty) + unitText + " — " + formatMoney(it.amount) + ")";
-            })
-            .join(", ")
-        : (s.note || s.deliveryNote || "আইটেম বিস্তারিত সেভ হয়নি");
+    billMap.forEach((b) => {
+      b.items.forEach(addToProductSummary);
+      const effectiveDue = b.dueAmt > 0 ? b.dueAmt : Math.max(0, b.billAmt - b.paidAmt);
+      totalBilledInPeriod += b.billAmt;
+      totalPaidInPeriod += b.paidAmt;
 
       ledgerRows.push({
-        date: dateStr,
-        type: "বিক্রয় বিল #" + billNo,
-        details: itemNames,
-        billAmt: billTotal,
-        paidAmt: billPaid,
-        dueAmt: billDue
+        date: b.date,
+        type: "বিক্রয় বিল #" + b.billNo,
+        details: formatItemsBrief(b.items, b.fallbackNote),
+        billAmt: b.billAmt,
+        paidAmt: b.paidAmt,
+        dueAmt: effectiveDue
       });
     });
 
     matchedDues.forEach((d) => {
       const dDate = String(d.date || "").slice(0, 10);
-      const hasLinkedSale = d.saleId && matchedSales.some((s) => String(s.id || s.invoiceId || s.receiptNo || "") === String(d.saleId));
-      if (!hasLinkedSale && dDate >= fromDate && dDate <= toDate) {
+      const linkedId = d.saleId ? String(d.saleId) : "";
+      const alreadyInBills = linkedId && seenSaleIds.has(linkedId);
+
+      if (!alreadyInBills && dDate >= fromDate && dDate <= toDate) {
         const amt = Math.max(0, toNumber(d.amount, 2));
         const bal = Math.max(0, toNumber(d.balance, 2));
-        totalBilledInPeriod += amt;
+        const paidOnDue = Math.max(0, toNumber(d.paid, 2));
 
-        let dueItemText = d.note || "বাকি হিসাব এন্ট্রি";
-        if (d.saleId && Array.isArray(sales)) {
-          const refSale = sales.find((s) => String(s.id || s.invoiceId || s.receiptNo || "") === String(d.saleId));
+        let dueItems = [];
+        if (linkedId && Array.isArray(sales)) {
+          const refSale = sales.find((s) => String(s.id || s.invoiceId || s.receiptNo || "") === linkedId);
           if (refSale) {
-            const refItems = extractItemsFromSaleRecord(refSale).map(normalizeSaleItem).filter(Boolean);
-            if (refItems.length) {
-              refItems.forEach(addToProductSummary);
-              dueItemText = refItems
-                .map((it) => it.name + " (" + formatQty(it.qty) + (it.unit ? " " + it.unit : "") + " — " + formatMoney(it.amount) + ")")
-                .join(", ");
-            }
+            dueItems = extractItemsFromSaleRecord(refSale).map(normalizeSaleItem).filter(Boolean);
+            dueItems.forEach(addToProductSummary);
           }
         }
 
+        totalBilledInPeriod += amt;
         ledgerRows.push({
           date: dDate,
           type: d.paymentMethod || "বাকি এন্ট্রি",
-          details: dueItemText,
+          details: formatItemsBrief(dueItems, d.note || "বাকি হিসাব এন্ট্রি"),
           billAmt: amt,
-          paidAmt: Math.max(0, toNumber(d.paid, 2)),
+          paidAmt: paidOnDue,
           dueAmt: bal
         });
       }
@@ -686,7 +711,7 @@ function extractItemsFromSaleRecord(s) {
             ledgerRows.push({
               date: pDate,
               type: "পেমেন্ট (" + (pay.method || "ক্যাশ") + ")",
-              details: (d.saleId ? "বিল #" + d.saleId + " " : "") + "বকেয়া পরিশোধ",
+              details: (linkedId ? "বিল #" + linkedId + " " : "") + "বকেয়া পরিশোধ",
               billAmt: 0,
               paidAmt: pAmt,
               dueAmt: 0
