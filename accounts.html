@@ -3,132 +3,122 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TownStore - Purchase, Expense & Due Accounts</title>
+  <title>TownStore — Accounts & Financial Statements</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/common.css" />
   <link rel="stylesheet" href="css/accounts.css" />
-  <style>
-    .work-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      align-items: start;
-    }
-    .panel,
-    .pnl-summary,
-    .pnl-line,
-    .acc-table-wrap,
-    .acc-table td,
-    .acc-table th {
-      min-width: 0;
-      max-width: 100%;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-    .pnl-line {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    @media (max-width: 900px) {
-      .work-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="css/print.css" />
 </head>
 <body>
-  <header class="top-nav">
+  <header class="app-header no-print">
     <div class="brand-wrap">
-      <b>TownStore</b>
-      <span class="sub-badge">Accounts & P&L</span>
+      <div class="brand-logo" aria-hidden="true">TS</div>
+      <div>
+        <div class="brand-name">TownStore Accounts</div>
+        <div class="brand-sub">Purchase, Expense, Due & P&L Statement</div>
+      </div>
     </div>
 
-    <nav class="nav-actions" aria-label="Main Navigation">
-      <a class="nav-btn" href="index.html">পণ্য ও বারকোড</a>
-      <a class="nav-btn" href="pos.html">POS সেল</a>
-      <a class="nav-btn active" href="accounts.html">ক্রয়, খরচ ও বাকি</a>
+    <nav class="main-nav" aria-label="Primary Navigation">
+      <a href="index.html" class="nav-link">POS Billing</a>
+      <a href="accounts.html" class="nav-link active" aria-current="page">Accounts</a>
+      <a href="reports.html" class="nav-link">Reports</a>
+      <a href="inventory.html" class="nav-link">Inventory</a>
     </nav>
 
-    <div class="meta">
-      <span id="acc-date"></span>
+    <div class="header-actions">
+      <span id="cloud-sync-status" class="sync-badge">Sync Ready</span>
     </div>
   </header>
 
-  <main class="acc-shell">
-    <!-- Period Filter Bar -->
-    <section class="filter-bar" aria-label="Report Period Filter">
-      <div class="period-tabs" role="tablist">
-        <button type="button" class="tab-btn chip active" data-period="daily" aria-pressed="true">Today (আজকের)</button>
-        <button type="button" class="tab-btn chip" data-period="monthly" aria-pressed="false">Monthly (মাসিক)</button>
-        <button type="button" class="tab-btn chip" data-period="yearly" aria-pressed="false">Yearly (বার্ষিক)</button>
-        <button type="button" class="tab-btn chip" data-period="custom" aria-pressed="false">Custom (কাস্টম)</button>
+  <main class="page-container">
+    <section class="filter-bar no-print" aria-label="Date Filter and Print Controls">
+      <div class="chip-group" role="group" aria-label="Quick Period">
+        <button type="button" class="chip" aria-pressed="true">Today</button>
+        <button type="button" class="chip" aria-pressed="false">Monthly</button>
+        <button type="button" class="chip" aria-pressed="false">Yearly</button>
+        <button type="button" class="chip" aria-pressed="false">Custom</button>
       </div>
 
-      <div class="filter-controls" id="filter-controls">
-        <input type="date" id="filter-from" />
-        <input type="date" id="filter-to" />
-        <button type="button" class="btn-sm" id="btn-apply-filter">Apply</button>
-        <button type="button" class="btn-sm outline" id="btn-print-a4">Print A4</button>
-        <button type="button" class="btn-sm outline" id="btn-print-custom">Custom Print</button>
+      <div class="date-range-group">
+        <label>
+          <span>From</span>
+          <input type="date" id="acc-from-date" />
+        </label>
+        <label>
+          <span>To</span>
+          <input type="date" id="acc-to-date" />
+        </label>
+        <button type="button" class="btn-sm outline" id="acc-apply-btn">Apply</button>
+      </div>
+
+      <div class="print-actions">
+        <button type="button" class="btn-sm" id="acc-print-a4-btn">Print A4</button>
+        <button type="button" class="btn-sm outline" id="acc-custom-print-btn">Custom Print</button>
       </div>
     </section>
 
-    <!-- Summary Cards -->
-    <section class="kpi-grid" aria-label="Financial Summary">
-      <div class="kpi-card">
-        <span>Total Purchase</span>
-        <strong class="kpi-val" id="kpi-purchase">0.00 BDT</strong>
-      </div>
-      <div class="kpi-card">
-        <span>Total Sales</span>
-        <strong class="kpi-val" id="kpi-sales">0.00 BDT</strong>
-      </div>
-      <div class="kpi-card">
-        <span>Total Expense</span>
-        <strong class="kpi-val" id="kpi-expense">0.00 BDT</strong>
-      </div>
-      <div class="kpi-card">
-        <span>Net Profit / Loss</span>
-        <strong class="kpi-val" id="kpi-net">0.00 BDT</strong>
-      </div>
+    <section class="kpi-grid" aria-label="Financial Summary KPIs">
+      <article class="kpi-card">
+        <div class="kpi-label">Total Purchase</div>
+        <div class="kpi-val">0.00 BDT</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Total Sales</div>
+        <div class="kpi-val">0.00 BDT</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Total Expense</div>
+        <div class="kpi-val">0.00 BDT</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Net Profit / Loss</div>
+        <div class="kpi-val">0.00 BDT</div>
+      </article>
     </section>
 
-    <!-- Module Sections -->
-    <section class="work-grid">
-      <div class="panel" id="purchase-section">
-        <h2>Purchase & Bulk-to-Pack (ক্রয় ও বাল্ক/প্যাকেট)</h2>
+    <section class="accounts-grid">
+      <article class="acc-card">
+        <div class="acc-card-head">
+          <h2>Purchase & Bulk Packet Stock</h2>
+        </div>
         <div id="purchase-mount"></div>
-      </div>
+      </article>
 
-      <div class="panel" id="expense-section">
-        <h2>Expense Ledger (খরচের খাতা)</h2>
+      <article class="acc-card">
+        <div class="acc-card-head">
+          <h2>Expenses</h2>
+        </div>
         <div id="expense-mount"></div>
-      </div>
+      </article>
 
-      <div class="panel" id="due-section">
-        <h2>Due / Credit Book & Home Delivery (বাকির হিসাব ও ডেলিভারি)</h2>
+      <article class="acc-card">
+        <div class="acc-card-head">
+          <h2>Dues & Home Delivery</h2>
+        </div>
         <div id="due-mount"></div>
-      </div>
+      </article>
 
-      <div class="panel" id="pnl-section">
-        <h2>Profit & Loss Statement (লাভ ও লস স্টেটমেন্ট)</h2>
+      <article class="acc-card">
+        <div class="acc-card-head">
+          <h2>Profit & Loss Summary</h2>
+        </div>
         <div id="pnl-mount"></div>
-      </div>
+      </article>
     </section>
   </main>
 
-  <!-- Printable Statement Area -->
-  <section id="print-sheet" class="print-sheet" aria-hidden="true">
+  <div id="print-sheet" class="print-sheet" aria-hidden="true">
     <div class="print-header">
-      <img src="images/townstore-logo.png" alt="TownStore Logo" class="print-logo" />
-      <h1 id="print-title">Statement Report</h1>
+      <h1 id="print-title">TownStore Statement</h1>
       <p id="print-meta"></p>
     </div>
     <div id="print-body"></div>
-  </section>
+  </div>
 
-  <script src="js/storage.js"></script>
+  <script src="js/cloud-sync.js"></script>
   <script src="js/accounts.js"></script>
 </body>
 </html>
