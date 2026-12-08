@@ -109,6 +109,13 @@
     return y + "-" + m + "-" + day;
   }
 
+  function monthStartISO() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    return y + "-" + m + "-01";
+  }
+
   function fixLegacyBangla(str) {
     let s = String(str || "").trim();
     if (!s) return "";
@@ -183,6 +190,7 @@
   let dues = [];
   let bulkStockMap = {};
   let activeRange = { mode: "today", from: todayISO(), to: todayISO() };
+  let activeStatementState = null;
 
   function normalizeProducts(raw) {
     if (!Array.isArray(raw)) return [];
@@ -226,7 +234,7 @@
   function isPendingDeliverySale(s) {
     if (!s || typeof s !== "object") return false;
     const status = String(s.paymentStatus || s.status || "").toLowerCase();
-    const pm = String(s.paymentMethod || "").toLowerCase();
+    const pm = String(s.paymentMethod || s.method || "").toLowerCase();
     const deliv = String(s.deliveryType || "").toLowerCase();
     const dueAmt = Math.max(0, toNumber(s.dueAmount || s.due || 0, 2));
 
@@ -248,8 +256,8 @@
       const alreadyTracked = dues.some((d) => saleId && d.saleId === saleId);
       if (alreadyTracked) return;
 
-      const custName = String(s.customerName || s.partyName || (s.customer && s.customer.n) || "হোম ডেলিভারি গ্রাহক").trim();
-      const custPhone = cleanPhone(s.customerPhone || s.partyPhone || (s.customer && s.customer.ph) || "");
+      const custName = String(s.customerName || s.customer || s.partyName || (s.customer && s.customer.n) || "হোম ডেলিভারি গ্রাহক").trim();
+      const custPhone = cleanPhone(s.customerPhone || s.phone || s.partyPhone || (s.customer && s.customer.ph) || "");
       const noteText = String(s.deliveryNote || s.address || s.note || (saleId ? "POS বিল #" + saleId : "হোম ডেলিভারি")).trim();
 
       dues.unshift({
@@ -260,7 +268,7 @@
         partyName: custName,
         partyPhone: custPhone,
         direction: "receivable",
-        deliveryType: "home_delivery",
+        deliveryType: s.deliveryType || "home_delivery",
         paymentMethod: "হোম ডেলিভারি (পরে জানা যাবে / পেন্ডিং)",
         amount: totalAmt,
         paid: 0,
@@ -285,7 +293,9 @@
     const totalAmt = Math.max(0, toNumber(s.total || s.amount || 0, 2));
     const nextPaid = Math.min(totalAmt || (prevPaid + paidDelta), Math.round(prevPaid + paidDelta));
     s.paidAmount = nextPaid;
+    s.paid = nextPaid;
     s.dueAmount = Math.max(0, Math.round((totalAmt || nextPaid) - nextPaid));
+    s.due = s.dueAmount;
     s.paymentStatus = isFullSettled || s.dueAmount <= 0 ? "paid" : "partial";
     s.settledAt = todayISO();
   }
@@ -368,6 +378,21 @@
     return "nm:" + n;
   }
 
+  function matchesCustomer(recordName, recordPhone, queryName, queryPhone) {
+    const qPh = cleanPhone(queryPhone);
+    const qNm = String(queryName || "").trim().toLowerCase();
+    const rPh = cleanPhone(recordPhone);
+    const rNm = String(recordName || "").trim().toLowerCase();
+
+    if (qPh && rPh && (qPh === rPh || qPh.includes(rPh) || rPh.includes(qPh))) {
+      return true;
+    }
+    if (!qPh && qNm && rNm && (qNm === rNm || qNm.includes(rNm) || rNm.includes(qNm))) {
+      return true;
+    }
+    return false;
+  }
+
   function findCustomerDueSummary(nameQuery, phoneQuery) {
     const cleanQPhone = cleanPhone(phoneQuery);
     const cleanQName = String(nameQuery || "").trim().toLowerCase();
@@ -378,50 +403,17 @@
       if (d.direction === "payable") return false;
       const bal = Math.max(0, toNumber(d.balance, 2));
       if (bal <= 0) return false;
-
-      const dPhone = cleanPhone(d.partyPhone);
-      const dName = String(d.partyName || "").trim().toLowerCase();
-
-      if (cleanQPhone && dPhone && (dPhone === cleanQPhone || dPhone.includes(cleanQPhone) || cleanQPhone.includes(dPhone))) {
-        return true;
-      }
-      if (cleanQName && dName && (dName === cleanQName || dName.includes(cleanQName))) {
-        return true;
-      }
-      return false;
+      return matchesCustomer(d.partyName, d.partyPhone, nameQuery, phoneQuery);
     });
 
-    const totalFromDues = matchedDues.reduce((sum, d) => sum + Math.max(0, toNumber(d.balance, 2)), 0);
+    const totalDue = matchedDues.reduce((sum, d) => sum + Math.max(0, toNumber(d.balance, 2)), 0);
+    let displayName = nameQuery || (matchedDues[0] ? matchedDues[0].partyName : "গ্রাহক");
+    let displayPhone = cleanQPhone || (matchedDues[0] ? cleanPhone(matchedDues[0].partyPhone) : "");
 
-    let totalFromCustomers = 0;
-    let displayName = nameQuery || "";
-    let displayPhone = cleanQPhone || "";
-
-    Object.keys(customers || {}).forEach((k) => {
-      const c = customers[k];
-      if (!c || typeof c !== "object") return;
-      const cPhone = cleanPhone(c.ph || k);
-      const cName = String(c.n || "").trim().toLowerCase();
-      const cDue = Math.max(0, toNumber(c.due, 2));
-
-      const matchPhone = cleanQPhone && cPhone && (cPhone === cleanQPhone || cPhone.includes(cleanQPhone));
-      const matchName = cleanQName && cName && (cName === cleanQName || cName.includes(cleanQName));
-
-      if (matchPhone || matchName) {
-        if (cDue > totalFromCustomers) totalFromCustomers = cDue;
-        if (!displayName && c.n) displayName = c.n;
-        if (!displayPhone && cPhone) displayPhone = cPhone;
-      }
-    });
-
-    if (!displayName && matchedDues[0]) displayName = matchedDues[0].partyName;
-    if (!displayPhone && matchedDues[0]) displayPhone = cleanPhone(matchedDues[0].partyPhone);
-
-    const totalDue = Math.max(totalFromDues, totalFromCustomers);
     return {
-      name: displayName || nameQuery || "গ্রাহক",
-      phone: displayPhone || cleanQPhone || "",
-      totalDue: totalDue,
+      name: displayName,
+      phone: displayPhone,
+      totalDue: Math.round(totalDue),
       items: matchedDues
     };
   }
@@ -454,6 +446,343 @@
     });
 
     return Array.from(map.values());
+  }
+
+  function getLastPaymentDateForCustomer(nameQuery, phoneQuery) {
+    let lastPayDate = "";
+
+    dues.forEach((d) => {
+      if (d.direction === "payable") return;
+      if (!matchesCustomer(d.partyName, d.partyPhone, nameQuery, phoneQuery)) return;
+
+      if (Array.isArray(d.payments)) {
+        d.payments.forEach((p) => {
+          const pd = String((p && p.date) || "").slice(0, 10);
+          if (pd && (!lastPayDate || pd > lastPayDate)) {
+            lastPayDate = pd;
+          }
+        });
+      }
+
+      const paidAmt = Math.max(0, toNumber(d.paid, 2));
+      const settledAt = String(d.settledAt || "").slice(0, 10);
+      if (paidAmt > 0 && settledAt && (!lastPayDate || settledAt > lastPayDate)) {
+        lastPayDate = settledAt;
+      }
+    });
+
+    sales.forEach((s) => {
+      const sName = s.customerName || s.customer || s.partyName || "";
+      const sPhone = s.customerPhone || s.phone || s.partyPhone || "";
+      if (!matchesCustomer(sName, sPhone, nameQuery, phoneQuery)) return;
+
+      const paidAmt = Math.max(0, toNumber(s.paidAmount || s.paid || 0, 2));
+      const settledAt = String(s.settledAt || "").slice(0, 10);
+      if (paidAmt > 0 && settledAt && (!lastPayDate || settledAt > lastPayDate)) {
+        lastPayDate = settledAt;
+      }
+    });
+
+    return lastPayDate;
+  }
+
+  function buildCustomerStatementData(opts) {
+    const custName = String(opts.name || "").trim() || "গ্রাহক";
+    const custPhone = cleanPhone(opts.phone || "");
+    const preset = opts.preset || "month"; // "month" | "since_last_payment" | "custom"
+    const today = todayISO();
+    const lastPayDate = getLastPaymentDateForCustomer(custName, custPhone);
+
+    let fromDate = monthStartISO();
+    let toDate = opts.to || today;
+    let rangeLabel = "চলতি মাস (" + fromDate + " থেকে " + toDate + ")";
+
+    if (preset === "since_last_payment") {
+      fromDate = lastPayDate || monthStartISO();
+      toDate = today;
+      rangeLabel = lastPayDate
+        ? "শেষ পেমেন্টের পর (" + fromDate + " থেকে " + toDate + ")"
+        : "শেষ পেমেন্টের রেকর্ড নেই — চলতি মাস (" + fromDate + " থেকে " + toDate + ")";
+    } else if (preset === "custom") {
+      fromDate = opts.from || monthStartISO();
+      toDate = opts.to || today;
+      if (fromDate > toDate) {
+        const tmp = fromDate;
+        fromDate = toDate;
+        toDate = tmp;
+      }
+      rangeLabel = "নির্বাচিত মেয়াদ (" + fromDate + " থেকে " + toDate + ")";
+    }
+
+    const matchedSales = sales
+      .filter((s) => {
+        const ds = String(s.date || "").slice(0, 10);
+        if (!ds || ds < fromDate || ds > toDate) return false;
+        const sName = s.customerName || s.customer || s.partyName || "";
+        const sPhone = s.customerPhone || s.phone || s.partyPhone || "";
+        return matchesCustomer(sName, sPhone, custName, custPhone);
+      })
+      .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+
+    const matchedDues = dues
+      .filter((d) => {
+        if (d.direction === "payable") return false;
+        return matchesCustomer(d.partyName, d.partyPhone, custName, custPhone);
+      })
+      .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+
+    const productSummaryMap = new Map();
+    const ledgerRows = [];
+    let totalBilledInPeriod = 0;
+    let totalPaidInPeriod = 0;
+
+    matchedSales.forEach((s) => {
+      const billNo = String(s.id || s.invoiceId || s.receiptNo || "-");
+      const dateStr = String(s.date || "").slice(0, 10);
+      const billTotal = Math.max(0, toNumber(s.total || s.amount || 0, 2));
+      const billPaid = Math.max(0, toNumber(s.paidAmount || s.paid || 0, 2));
+      const billDue = Math.max(0, toNumber(s.dueAmount || s.due || 0, 2));
+      const items = Array.isArray(s.items) ? s.items : [];
+
+      totalBilledInPeriod += billTotal;
+      totalPaidInPeriod += billPaid;
+
+      const itemNames = items.length
+        ? items.map((it) => {
+            const pName = fixLegacyBangla(it.n || it.name || "পণ্য");
+            const qty = toNumber(it.q || it.qty || 1, 3);
+            const unit = it.unit ? String(it.unit) : "";
+            const lineAmt = Math.max(0, toNumber(it.lineTotal !== undefined ? it.lineTotal : (toNumber(it.p || it.price || 0, 2) * qty), 2));
+            const key = pName.toLowerCase() + "|" + unit;
+            if (!productSummaryMap.has(key)) {
+              productSummaryMap.set(key, {
+                name: pName,
+                unit: unit,
+                qty: 0,
+                amount: 0
+              });
+            }
+            const agg = productSummaryMap.get(key);
+            agg.qty = toNumber(agg.qty + qty, 3);
+            agg.amount = Math.round(agg.amount + lineAmt);
+            return pName + " (" + formatQty(qty) + unit + " — " + formatMoney(lineAmt) + ")";
+          }).join(", ")
+        : (s.note || s.deliveryNote || "বিস্তারিত পণ্য তালিকা নেই");
+
+      ledgerRows.push({
+        date: dateStr,
+        type: "বিক্রয় বিল #" + billNo,
+        details: itemNames,
+        billAmt: billTotal,
+        paidAmt: billPaid,
+        dueAmt: billDue
+      });
+    });
+
+    matchedDues.forEach((d) => {
+      const dDate = String(d.date || "").slice(0, 10);
+      const hasLinkedSale = d.saleId && matchedSales.some((s) => String(s.id || "") === String(d.saleId));
+      if (!hasLinkedSale && dDate >= fromDate && dDate <= toDate) {
+        const amt = Math.max(0, toNumber(d.amount, 2));
+        const bal = Math.max(0, toNumber(d.balance, 2));
+        totalBilledInPeriod += amt;
+        ledgerRows.push({
+          date: dDate,
+          type: d.paymentMethod || "বাকি এন্ট্রি",
+          details: d.note || "বাকি হিসাব এন্ট্রি",
+          billAmt: amt,
+          paidAmt: Math.max(0, toNumber(d.paid, 2)),
+          dueAmt: bal
+        });
+      }
+
+      if (Array.isArray(d.payments)) {
+        d.payments.forEach((pay) => {
+          const pDate = String((pay && pay.date) || "").slice(0, 10);
+          if (pDate && pDate >= fromDate && pDate <= toDate) {
+            const pAmt = Math.max(0, toNumber(pay.amount, 2));
+            totalPaidInPeriod += pAmt;
+            ledgerRows.push({
+              date: pDate,
+              type: "পেমেন্ট (" + (pay.method || "ক্যাশ") + ")",
+              details: (d.saleId ? "বিল #" + d.saleId + " " : "") + "বকেয়া পরিশোধ",
+              billAmt: 0,
+              paidAmt: pAmt,
+              dueAmt: 0
+            });
+          }
+        });
+      }
+    });
+
+    ledgerRows.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+
+    const currentTotalDue = matchedDues.reduce((sum, d) => sum + Math.max(0, toNumber(d.balance, 2)), 0);
+    const productSummaryList = Array.from(productSummaryMap.values()).sort((a, b) => b.amount - a.amount);
+
+    return {
+      name: custName,
+      phone: custPhone,
+      preset: preset,
+      fromDate: fromDate,
+      toDate: toDate,
+      lastPayDate: lastPayDate,
+      rangeLabel: rangeLabel,
+      productSummary: productSummaryList,
+      ledgerRows: ledgerRows,
+      totalBilledInPeriod: Math.round(totalBilledInPeriod),
+      totalPaidInPeriod: Math.round(totalPaidInPeriod),
+      currentTotalDue: Math.round(currentTotalDue)
+    };
+  }
+
+  function renderCustomerStatementPanel(st) {
+    const box = $("customer-statement-panel");
+    if (!box || !st) return;
+
+    const prodRowsHtml = st.productSummary.length
+      ? st.productSummary.map((p, idx) =>
+          "<tr>" +
+            "<td>" + (idx + 1) + "</td>" +
+            "<td><b>" + escapeHtml(p.name) + "</b></td>" +
+            '<td style="text-align:right">' + formatQty(p.qty) + escapeHtml(p.unit) + "</td>" +
+            '<td style="text-align:right"><b>' + formatMoney(p.amount) + "</b></td>" +
+          "</tr>"
+        ).join("")
+      : '<tr><td colspan="4" class="empty-cell">নির্বাচিত সময়ে পণ্যের বিস্তারিত লিস্ট নেই</td></tr>';
+
+    const ledgerHtml = st.ledgerRows.length
+      ? st.ledgerRows.map((r) =>
+          "<tr>" +
+            "<td>" + escapeHtml(r.date) + "</td>" +
+            "<td><b>" + escapeHtml(r.type) + "</b></td>" +
+            "<td>" + escapeHtml(r.details) + "</td>" +
+            '<td style="text-align:right">' + (r.billAmt > 0 ? formatMoney(r.billAmt) : "-") + "</td>" +
+            '<td style="text-align:right" class="pos-val">' + (r.paidAmt > 0 ? formatMoney(r.paidAmt) : "-") + "</td>" +
+            '<td style="text-align:right" class="neg-val">' + (r.dueAmt > 0 ? formatMoney(r.dueAmt) : "-") + "</td>" +
+          "</tr>"
+        ).join("")
+      : '<tr><td colspan="6" class="empty-cell">নির্বাচিত সময়ে কোনো লেনদেন পাওয়া যায়নি</td></tr>';
+
+    box.style.display = "block";
+    box.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
+        '<div>' +
+          '<strong>কাস্টমার A4 স্টেটমেন্ট: ' + escapeHtml(st.name) + (st.phone ? " (" + escapeHtml(st.phone) + ")" : "") + '</strong>' +
+          '<div class="muted-sub">' + escapeHtml(st.rangeLabel) + (st.lastPayDate ? " • সর্বশেষ পেমেন্ট: " + escapeHtml(st.lastPayDate) : "") + "</div>" +
+        "</div>" +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button type="button" class="btn-sm ' + (st.preset === "month" ? "" : "outline") + '" id="st-preset-month">পুরো মাস</button>' +
+          '<button type="button" class="btn-sm ' + (st.preset === "since_last_payment" ? "" : "outline") + '" id="st-preset-lastpay">শেষ পেমেন্টের পর থেকে</button>' +
+          '<button type="button" class="btn-sm" id="st-print-a4-btn">A4 প্রিন্ট করুন</button>' +
+          '<button type="button" class="btn-sm outline" id="st-close-btn">বন্ধ</button>' +
+        "</div>" +
+      "</div>" +
+      '<div class="acc-form-grid" style="margin-bottom:10px;">' +
+        '<div class="acc-field"><label for="st-from-date">শুরুর তারিখ</label><input id="st-from-date" type="date" value="' + escapeHtml(st.fromDate) + '" /></div>' +
+        '<div class="acc-field"><label for="st-to-date">শেষের তারিখ</label><input id="st-to-date" type="date" value="' + escapeHtml(st.toDate) + '" /></div>' +
+        '<div class="acc-field acc-span-2" style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;">' +
+          '<button type="button" class="btn-sm outline" id="st-apply-custom">তারিখ অনুযায়ী দেখুন</button>' +
+          '<span class="muted-sub">মেয়াদে মোট বিল: <b>' + formatMoney(st.totalBilledInPeriod) + '</b> • জমা: <b class="pos-val">' + formatMoney(st.totalPaidInPeriod) + '</b> • বর্তমান মোট বাকি: <b class="neg-val">' + formatMoney(st.currentTotalDue) + "</b></span>" +
+        "</div>" +
+      "</div>" +
+      '<h4 class="acc-subhead">মাসিক / মেয়াদভিত্তিক পণ্য ব্যবহারের সারসংক্ষেপ (কোন পণ্য কতটুকু নিয়েছেন)</h4>' +
+      '<div class="acc-table-wrap" style="margin-bottom:10px;"><table class="acc-table"><thead><tr><th>#</th><th>পণ্য</th><th style="text-align:right">মোট পরিমাণ</th><th style="text-align:right">মোট টাকা</th></tr></thead><tbody>' + prodRowsHtml + "</tbody></table></div>" +
+      '<h4 class="acc-subhead">তারিখ অনুযায়ী কেনাকাটা ও পেমেন্ট লগ</h4>' +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>ধরন</th><th>পণ্যের বিবরণ / নোট</th><th style="text-align:right">বিল</th><th style="text-align:right">জমা</th><th style="text-align:right">বাকি</th></tr></thead><tbody>' + ledgerHtml + "</tbody></table></div>";
+
+    if ($("st-preset-month")) {
+      $("st-preset-month").addEventListener("click", function () {
+        activeStatementState = buildCustomerStatementData({ name: st.name, phone: st.phone, preset: "month" });
+        renderCustomerStatementPanel(activeStatementState);
+      });
+    }
+    if ($("st-preset-lastpay")) {
+      $("st-preset-lastpay").addEventListener("click", function () {
+        activeStatementState = buildCustomerStatementData({ name: st.name, phone: st.phone, preset: "since_last_payment" });
+        renderCustomerStatementPanel(activeStatementState);
+      });
+    }
+    if ($("st-apply-custom")) {
+      $("st-apply-custom").addEventListener("click", function () {
+        activeStatementState = buildCustomerStatementData({
+          name: st.name,
+          phone: st.phone,
+          preset: "custom",
+          from: $("st-from-date") ? $("st-from-date").value : st.fromDate,
+          to: $("st-to-date") ? $("st-to-date").value : st.toDate
+        });
+        renderCustomerStatementPanel(activeStatementState);
+      });
+    }
+    if ($("st-print-a4-btn")) {
+      $("st-print-a4-btn").addEventListener("click", function () {
+        printCustomerStatementA4(activeStatementState || st);
+      });
+    }
+    if ($("st-close-btn")) {
+      $("st-close-btn").addEventListener("click", function () {
+        activeStatementState = null;
+        box.style.display = "none";
+        box.innerHTML = "";
+      });
+    }
+  }
+
+  function printCustomerStatementA4(st) {
+    if (!st) return;
+    if ($("print-title")) {
+      $("print-title").textContent = "TownStore — কাস্টমার কেনাকাটা ও বকেয়া স্টেটমেন্ট (A4)";
+    }
+    if ($("print-meta")) {
+      $("print-meta").textContent =
+        "Customer: " + st.name +
+        (st.phone ? " (" + st.phone + ")" : "") +
+        " | Period: " + st.fromDate + " to " + st.toDate +
+        (st.lastPayDate ? " | Last Payment: " + st.lastPayDate : "") +
+        " | Generated: " + new Date().toLocaleString("en-US");
+    }
+
+    const prodRows = st.productSummary.length
+      ? st.productSummary.map((p, idx) =>
+          "<tr>" +
+            "<td>" + (idx + 1) + "</td>" +
+            "<td><b>" + escapeHtml(p.name) + "</b></td>" +
+            '<td style="text-align:right">' + formatQty(p.qty) + escapeHtml(p.unit) + "</td>" +
+            '<td style="text-align:right">' + formatMoney(p.amount) + "</td>" +
+          "</tr>"
+        ).join("")
+      : '<tr><td colspan="4" style="text-align:center">No detailed items in selected period</td></tr>';
+
+    const txRows = st.ledgerRows.length
+      ? st.ledgerRows.map((r) =>
+          "<tr>" +
+            "<td>" + escapeHtml(r.date) + "</td>" +
+            "<td>" + escapeHtml(r.type) + "</td>" +
+            "<td>" + escapeHtml(r.details) + "</td>" +
+            '<td style="text-align:right">' + (r.billAmt > 0 ? formatMoney(r.billAmt) : "-") + "</td>" +
+            '<td style="text-align:right">' + (r.paidAmt > 0 ? formatMoney(r.paidAmt) : "-") + "</td>" +
+            '<td style="text-align:right">' + (r.dueAmt > 0 ? formatMoney(r.dueAmt) : "-") + "</td>" +
+          "</tr>"
+        ).join("")
+      : '<tr><td colspan="6" style="text-align:center">No transactions in selected period</td></tr>';
+
+    if ($("print-body")) {
+      $("print-body").innerHTML =
+        '<table class="print-table"><tbody>' +
+          "<tr><td><b>Customer Name</b></td><td>" + escapeHtml(st.name) + "</td><td><b>Phone</b></td><td>" + escapeHtml(st.phone || "-") + "</td></tr>" +
+          "<tr><td><b>Statement Range</b></td><td>" + escapeHtml(st.fromDate + " → " + st.toDate) + "</td><td><b>Last Payment Date</b></td><td>" + escapeHtml(st.lastPayDate || "None") + "</td></tr>" +
+          "<tr><td><b>Period Total Bill</b></td><td><b>" + formatMoney(st.totalBilledInPeriod) + "</b></td><td><b>Period Paid</b></td><td><b>" + formatMoney(st.totalPaidInPeriod) + "</b></td></tr>" +
+          '<tr><td><b>Current Total Due</b></td><td colspan="3"><b>' + formatMoney(st.currentTotalDue) + "</b></td></tr>" +
+        "</tbody></table>" +
+        '<h3 style="margin:14px 0 6px">Product-wise Summary (মাসে কোন পণ্য কতটুকু নেওয়া হয়েছে)</h3>' +
+        '<table class="print-table"><thead><tr><th>#</th><th>Product</th><th style="text-align:right">Total Qty</th><th style="text-align:right">Total Amount</th></tr></thead><tbody>' + prodRows + "</tbody></table>" +
+        '<h3 style="margin:14px 0 6px">Date-wise Purchase & Payment Log (তারিখ অনুযায়ী হিসাব)</h3>' +
+        '<table class="print-table"><thead><tr><th>Date</th><th>Type</th><th>Items / Note</th><th style="text-align:right">Bill</th><th style="text-align:right">Paid</th><th style="text-align:right">Due</th></tr></thead><tbody>' + txRows + "</tbody></table>";
+    }
+
+    if ($("print-sheet")) $("print-sheet").setAttribute("aria-hidden", "false");
+    window.print();
   }
 
   function getRangeBounds(mode, customFrom, customTo) {
@@ -957,7 +1286,7 @@
     renderMount("expense-mount",
       '<form id="exp-form" class="acc-form-grid">' +
         '<div class="acc-field"><label for="exp-date">তারিখ</label><input id="exp-date" type="date" value="' + todayISO() + '" required /></div>' +
-        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>" +
+        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>' +
         '<div class="acc-field"><label for="exp-amt">টাকা (৳)</label><input id="exp-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
         '<div class="acc-field"><label for="exp-pm">মাধ্যম</label><select id="exp-pm"><option value="ক্যাশ">ক্যাশ</option><option value="বিকাশ">বিকাশ</option><option value="নগদ অ্যাপ">নগদ অ্যাপ</option><option value="ব্যাংক">ব্যাংক</option></select></div>' +
         '<div class="acc-field acc-span-2"><label for="exp-note">বিবরণ</label><input id="exp-note" type="text" placeholder="ঐচ্ছিক নোট" /></div>' +
@@ -1006,7 +1335,10 @@
         "<td><b>" + escapeHtml(c.name) + '</b><div class="muted-sub">' + escapeHtml(c.phone || "ফোন নেই") + "</div></td>" +
         '<td><span class="muted-sub">' + escapeHtml(c.paymentMethod) + "</span></td>" +
         '<td class="neg-val"><b>' + formatMoney(c.totalDue) + "</b></td>" +
-        '<td><button type="button" class="btn-sm" data-open-settle-key="' + escapeHtml(c.key) + '" data-cust-name="' + escapeHtml(c.name) + '" data-cust-phone="' + escapeHtml(c.phone) + '" data-total-due="' + c.totalDue + '">পরিশোধ</button></td>' +
+        '<td style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button type="button" class="btn-sm" data-open-settle-key="' + escapeHtml(c.key) + '" data-cust-name="' + escapeHtml(c.name) + '" data-cust-phone="' + escapeHtml(c.phone) + '" data-total-due="' + c.totalDue + '">পরিশোধ</button>' +
+          '<button type="button" class="btn-sm outline" data-open-statement-name="' + escapeHtml(c.name) + '" data-open-statement-phone="' + escapeHtml(c.phone) + '">A4 স্টেটমেন্ট</button>' +
+        "</td>" +
       "</tr>"
     ).join("") || '<tr><td colspan="4" class="empty-cell">কোনো গ্রাহকের বকেয়া নেই</td></tr>';
 
@@ -1037,6 +1369,7 @@
           '<div id="live-customer-due-banner" class="muted-sub" style="margin-bottom:6px;font-weight:600;"></div>' +
           '<button type="submit" class="btn-sm">বাকি / এন্ট্রি যুক্ত করুন</button>' +
           '<button type="button" class="btn-sm outline" id="btn-sync-pos-delivery" style="margin-left:6px;">POS ডেলিভারি সিঙ্ক</button>' +
+          '<button type="button" class="btn-sm outline" id="btn-open-typed-statement" style="margin-left:6px;">কাস্টমার স্টেটমেন্ট</button>' +
           '<span id="due-msg" class="inline-msg"></span>' +
         "</div>" +
       "</form>" +
@@ -1055,11 +1388,23 @@
           "</div>" +
         "</div>" +
       "</div>" +
+      '<div id="customer-statement-panel" style="display:none;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:10px 0;"></div>' +
       '<h3 class="acc-subhead" style="margin-top:12px;">কাস্টমারভিত্তিক মোট বকেয়া</h3>' +
       '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>কাস্টমার</th><th>সর্বশেষ মাধ্যম</th><th>মোট বকেয়া</th><th>একশন</th></tr></thead><tbody>' + custSummaryRows + "</tbody></table></div>" +
       '<h3 class="acc-subhead" style="margin-top:14px;">সাম্প্রতিক বাকির লগ</h3>' +
       '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>নাম</th><th>হিসাব / মাধ্যম</th><th>বকেয়া</th><th>একশন</th></tr></thead><tbody>' + recentDueRows + "</tbody></table></div>"
     );
+
+    if (activeStatementState) {
+      activeStatementState = buildCustomerStatementData({
+        name: activeStatementState.name,
+        phone: activeStatementState.phone,
+        preset: activeStatementState.preset,
+        from: activeStatementState.fromDate,
+        to: activeStatementState.toDate
+      });
+      renderCustomerStatementPanel(activeStatementState);
+    }
 
     let activeSettleContext = null;
 
@@ -1084,6 +1429,22 @@
 
     if ($("due-name")) $("due-name").addEventListener("input", refreshLiveDueBanner);
     if ($("due-phone")) $("due-phone").addEventListener("input", refreshLiveDueBanner);
+
+    if ($("btn-open-typed-statement")) {
+      $("btn-open-typed-statement").addEventListener("click", function () {
+        const nm = $("due-name") ? $("due-name").value.trim() : "";
+        const ph = $("due-phone") ? $("due-phone").value.trim() : "";
+        if (!nm && !ph) {
+          if ($("due-msg")) {
+            $("due-msg").textContent = "কাস্টমারের নাম বা ফোন লিখুন অথবা কাস্টমারভিত্তিক বকেয়া টেবিল থেকে A4 স্টেটমেন্ট চাপুন।";
+            $("due-msg").style.color = "var(--rd)";
+          }
+          return;
+        }
+        activeStatementState = buildCustomerStatementData({ name: nm, phone: ph, preset: "month" });
+        renderCustomerStatementPanel(activeStatementState);
+      });
+    }
 
     if ($("btn-sync-pos-delivery")) {
       $("btn-sync-pos-delivery").addEventListener("click", function () {
@@ -1159,7 +1520,10 @@
           return;
         }
 
+        const stName = activeSettleContext.partyName;
+        const stPhone = activeSettleContext.partyPhone;
         activeSettleContext = null;
+        activeStatementState = buildCustomerStatementData({ name: stName, phone: stPhone, preset: "month" });
         renderAll();
         if ($("due-msg")) {
           $("due-msg").textContent =
@@ -1211,6 +1575,16 @@
             partyPhone: btn.getAttribute("data-cust-phone") || "",
             maxBalance: toNumber(btn.getAttribute("data-total-due"), 2)
           });
+        });
+      });
+
+      dueMount.querySelectorAll("[data-open-statement-name]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const nm = btn.getAttribute("data-open-statement-name") || "গ্রাহক";
+          const ph = btn.getAttribute("data-open-statement-phone") || "";
+          activeStatementState = buildCustomerStatementData({ name: nm, phone: ph, preset: "month" });
+          renderCustomerStatementPanel(activeStatementState);
+          $("customer-statement-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         });
       });
 
@@ -1339,6 +1713,8 @@
       renderAll();
     },
     syncPendingPosDeliveries: syncPendingPosDeliveries,
+    buildCustomerStatementData: buildCustomerStatementData,
+    printCustomerStatementA4: printCustomerStatementA4,
     toBaseUnits: toBaseUnits,
     calcBulkToPacket: calcBulkToPacket,
     applyBulkConversion: applyBulkConversion,
@@ -1372,3 +1748,4 @@
     }
   });
 })();
+```[cite: 18]
