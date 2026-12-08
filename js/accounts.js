@@ -407,8 +407,8 @@
     });
 
     const totalDue = matchedDues.reduce((sum, d) => sum + Math.max(0, toNumber(d.balance, 2)), 0);
-    let displayName = nameQuery || (matchedDues[0] ? matchedDues[0].partyName : "গ্রাহক");
-    let displayPhone = cleanQPhone || (matchedDues[0] ? cleanPhone(matchedDues[0].partyPhone) : "");
+    const displayName = nameQuery || (matchedDues[0] ? matchedDues[0].partyName : "গ্রাহক");
+    const displayPhone = cleanQPhone || (matchedDues[0] ? cleanPhone(matchedDues[0].partyPhone) : "");
 
     return {
       name: displayName,
@@ -489,7 +489,7 @@
   function buildCustomerStatementData(opts) {
     const custName = String(opts.name || "").trim() || "গ্রাহক";
     const custPhone = cleanPhone(opts.phone || "");
-    const preset = opts.preset || "month"; // "month" | "since_last_payment" | "custom"
+    const preset = opts.preset || "month";
     const today = todayISO();
     const lastPayDate = getLastPaymentDateForCustomer(custName, custPhone);
 
@@ -1286,7 +1286,7 @@
     renderMount("expense-mount",
       '<form id="exp-form" class="acc-form-grid">' +
         '<div class="acc-field"><label for="exp-date">তারিখ</label><input id="exp-date" type="date" value="' + todayISO() + '" required /></div>' +
-        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>' +
+        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>" +
         '<div class="acc-field"><label for="exp-amt">টাকা (৳)</label><input id="exp-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
         '<div class="acc-field"><label for="exp-pm">মাধ্যম</label><select id="exp-pm"><option value="ক্যাশ">ক্যাশ</option><option value="বিকাশ">বিকাশ</option><option value="নগদ অ্যাপ">নগদ অ্যাপ</option><option value="ব্যাংক">ব্যাংক</option></select></div>' +
         '<div class="acc-field acc-span-2"><label for="exp-note">বিবরণ</label><input id="exp-note" type="text" placeholder="ঐচ্ছিক নোট" /></div>' +
@@ -1584,7 +1584,8 @@
           const ph = btn.getAttribute("data-open-statement-phone") || "";
           activeStatementState = buildCustomerStatementData({ name: nm, phone: ph, preset: "month" });
           renderCustomerStatementPanel(activeStatementState);
-          $("customer-statement-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          const stmtEl = $("customer-statement-panel");
+          if (stmtEl) stmtEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
         });
       });
 
