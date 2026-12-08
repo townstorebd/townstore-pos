@@ -1,5 +1,5 @@
 /**
- * TownStore Accounts Module — Phase 3 & 4
+ * TownStore Accounts Module — Clean Ledger & Reset Edition
  */
 (function () {
   "use strict";
@@ -253,7 +253,7 @@
       const totalAmt = Math.round(toNumber(s.dueAmount || s.due || s.total || s.amount || 0, 2));
       if (totalAmt <= 0) return;
 
-      const alreadyTracked = dues.some((d) => saleId && d.saleId === saleId);
+      const alreadyTracked = dues.some((d) => saleId && (d.saleId === saleId || d.refId === saleId));
       if (alreadyTracked) return;
 
       const custName = String(s.customerName || s.customer || s.partyName || (s.customer && s.customer.n) || "হোম ডেলিভারি গ্রাহক").trim();
@@ -263,6 +263,7 @@
       dues.unshift({
         id: "DUE-POS-" + (saleId || Date.now()),
         saleId: saleId,
+        refId: saleId,
         date: String(s.date || todayISO()).slice(0, 10),
         partyType: "customer",
         partyName: custName,
@@ -369,6 +370,36 @@
     if (window.TownStoreCloudSync && typeof window.TownStoreCloudSync.push === "function") {
       window.TownStoreCloudSync.push();
     }
+  }
+
+  function resetAllSalesAndAccountsData() {
+    sales = [];
+    purchases = [];
+    expenses = [];
+    dues = [];
+    bulkStockMap = {};
+    activeStatementState = null;
+
+    Object.keys(customers).forEach((k) => {
+      if (customers[k] && typeof customers[k] === "object") {
+        customers[k].k = 0;
+        customers[k].s = 0;
+        customers[k].due = 0;
+      }
+    });
+
+    writeJSON(KEYS.sales, []);
+    writeJSON(KEYS.purchases, []);
+    writeJSON(KEYS.expenses, []);
+    writeJSON(KEYS.dues, []);
+    writeJSON(KEYS.bulkStock, {});
+    writeJSON(KEYS.customers, customers);
+
+    if (window.TownStoreCloudSync && typeof window.TownStoreCloudSync.push === "function") {
+      window.TownStoreCloudSync.push();
+    }
+
+    renderAll();
   }
 
   function getPartyKey(name, phone) {
@@ -486,7 +517,7 @@
     return lastPayDate;
   }
 
-function extractItemsFromSaleRecord(s) {
+  function extractItemsFromSaleRecord(s) {
     if (!s || typeof s !== "object") return [];
     const candidateArrays = [
       s.items,
@@ -623,8 +654,8 @@ function extractItemsFromSaleRecord(s) {
       agg.amount = Math.round(agg.amount + normItem.amount);
     }
 
-    matchedSales.forEach((s) => {
-      const billNo = String(s.id || s.invoiceId || s.receiptNo || "BILL-" + Math.random().toString(36).slice(2, 7));
+    matchedSales.forEach((s, idx) => {
+      const billNo = String(s.id || s.invoiceId || s.receiptNo || "BILL-" + (idx + 1));
       seenSaleIds.add(billNo);
 
       const dateStr = String(s.date || s.createdAt || "").slice(0, 10);
@@ -653,51 +684,59 @@ function extractItemsFromSaleRecord(s) {
       }
     });
 
-    let totalBilledInPeriod = 0;
-    let totalPaidInPeriod = 0;
-
     billMap.forEach((b) => {
       b.items.forEach(addToProductSummary);
-      const effectiveDue = b.dueAmt > 0 ? b.dueAmt : Math.max(0, b.billAmt - b.paidAmt);
-      totalBilledInPeriod += b.billAmt;
-      totalPaidInPeriod += b.paidAmt;
+      const linkedDue = matchedDues.find((d) => String(d.saleId || d.refId || "") === b.billNo);
+      const postSalePayments = linkedDue && Array.isArray(linkedDue.payments)
+        ? linkedDue.payments.reduce((s, p) => s + Math.max(0, toNumber(p && p.amount, 2)), 0)
+        : 0;
+
+      // বিলের সাথে সাথে যে টাকা জমা হয়েছিল (পরবর্তী কিস্তি বাদে)
+      const initialPaid = linkedDue
+        ? Math.max(0, Math.round(toNumber(linkedDue.paid, 2) - postSalePayments))
+        : b.paidAmt;
+      const effectiveDue = linkedDue
+        ? Math.max(0, toNumber(linkedDue.balance, 2))
+        : (b.dueAmt > 0 ? b.dueAmt : Math.max(0, b.billAmt - initialPaid));
 
       ledgerRows.push({
         date: b.date,
         type: "বিক্রয় বিল #" + b.billNo,
         details: formatItemsBrief(b.items, b.fallbackNote),
         billAmt: b.billAmt,
-        paidAmt: b.paidAmt,
+        paidAmt: initialPaid,
         dueAmt: effectiveDue
       });
     });
 
     matchedDues.forEach((d) => {
       const dDate = String(d.date || "").slice(0, 10);
-      const linkedId = d.saleId ? String(d.saleId) : "";
+      const linkedId = String(d.saleId || d.refId || "");
       const alreadyInBills = linkedId && seenSaleIds.has(linkedId);
+      const postSalePayments = Array.isArray(d.payments)
+        ? d.payments.reduce((s, p) => s + Math.max(0, toNumber(p && p.amount, 2)), 0)
+        : 0;
 
       if (!alreadyInBills && dDate >= fromDate && dDate <= toDate) {
         const amt = Math.max(0, toNumber(d.amount, 2));
         const bal = Math.max(0, toNumber(d.balance, 2));
-        const paidOnDue = Math.max(0, toNumber(d.paid, 2));
+        const initialPaidOnDue = Math.max(0, Math.round(toNumber(d.paid, 2) - postSalePayments));
 
-        let dueItems = [];
-        if (linkedId && Array.isArray(sales)) {
+        let dueItems = extractItemsFromSaleRecord(d).map(normalizeSaleItem).filter(Boolean);
+        if (!dueItems.length && linkedId && Array.isArray(sales)) {
           const refSale = sales.find((s) => String(s.id || s.invoiceId || s.receiptNo || "") === linkedId);
           if (refSale) {
             dueItems = extractItemsFromSaleRecord(refSale).map(normalizeSaleItem).filter(Boolean);
-            dueItems.forEach(addToProductSummary);
           }
         }
+        dueItems.forEach(addToProductSummary);
 
-        totalBilledInPeriod += amt;
         ledgerRows.push({
           date: dDate,
           type: d.paymentMethod || "বাকি এন্ট্রি",
           details: formatItemsBrief(dueItems, d.note || "বাকি হিসাব এন্ট্রি"),
           billAmt: amt,
-          paidAmt: paidOnDue,
+          paidAmt: initialPaidOnDue,
           dueAmt: bal
         });
       }
@@ -707,7 +746,6 @@ function extractItemsFromSaleRecord(s) {
           const pDate = String((pay && pay.date) || "").slice(0, 10);
           if (pDate && pDate >= fromDate && pDate <= toDate) {
             const pAmt = Math.max(0, toNumber(pay.amount, 2));
-            totalPaidInPeriod += pAmt;
             ledgerRows.push({
               date: pDate,
               type: "পেমেন্ট (" + (pay.method || "ক্যাশ") + ")",
@@ -723,7 +761,11 @@ function extractItemsFromSaleRecord(s) {
 
     ledgerRows.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
 
-    const currentTotalDue = matchedDues.reduce((sum, d) => sum + Math.max(0, toNumber(d.balance, 2)), 0);
+    // সারসংক্ষেপের যোগফল সরাসরি লগের সারি থেকে নেওয়া, যাতে বিল − জমা = বাকি একদম মিলে যায়
+    const totalBilledInPeriod = Math.round(ledgerRows.reduce((s, r) => s + r.billAmt, 0));
+    const totalPaidInPeriod = Math.round(ledgerRows.reduce((s, r) => s + r.paidAmt, 0));
+    const periodNetBalance = Math.max(0, totalBilledInPeriod - totalPaidInPeriod);
+    const currentTotalDue = Math.round(matchedDues.reduce((sum, d) => sum + Math.max(0, toNumber(d.balance, 2)), 0));
     const productSummaryList = Array.from(productSummaryMap.values()).sort((a, b) => b.amount - a.amount);
 
     return {
@@ -736,9 +778,10 @@ function extractItemsFromSaleRecord(s) {
       rangeLabel: rangeLabel,
       productSummary: productSummaryList,
       ledgerRows: ledgerRows,
-      totalBilledInPeriod: Math.round(totalBilledInPeriod),
-      totalPaidInPeriod: Math.round(totalPaidInPeriod),
-      currentTotalDue: Math.round(currentTotalDue)
+      totalBilledInPeriod: totalBilledInPeriod,
+      totalPaidInPeriod: totalPaidInPeriod,
+      periodNetBalance: periodNetBalance,
+      currentTotalDue: currentTotalDue
     };
   }
 
@@ -751,7 +794,7 @@ function extractItemsFromSaleRecord(s) {
           "<tr>" +
             "<td>" + (idx + 1) + "</td>" +
             "<td><b>" + escapeHtml(p.name) + "</b></td>" +
-            '<td style="text-align:right">' + formatQty(p.qty) + escapeHtml(p.unit) + "</td>" +
+            '<td style="text-align:right">' + formatQty(p.qty) + (p.unit ? " " + escapeHtml(p.unit) : "") + "</td>" +
             '<td style="text-align:right"><b>' + formatMoney(p.amount) + "</b></td>" +
           "</tr>"
         ).join("")
@@ -789,7 +832,7 @@ function extractItemsFromSaleRecord(s) {
         '<div class="acc-field"><label for="st-to-date">শেষের তারিখ</label><input id="st-to-date" type="date" value="' + escapeHtml(st.toDate) + '" /></div>' +
         '<div class="acc-field acc-span-2" style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;">' +
           '<button type="button" class="btn-sm outline" id="st-apply-custom">তারিখ অনুযায়ী দেখুন</button>' +
-          '<span class="muted-sub">মেয়াদে মোট বিল: <b>' + formatMoney(st.totalBilledInPeriod) + '</b> • জমা: <b class="pos-val">' + formatMoney(st.totalPaidInPeriod) + '</b> • বর্তমান মোট বাকি: <b class="neg-val">' + formatMoney(st.currentTotalDue) + "</b></span>" +
+          '<span class="muted-sub">মেয়াদে মোট বিল: <b>' + formatMoney(st.totalBilledInPeriod) + '</b> • মোট জমা: <b class="pos-val">' + formatMoney(st.totalPaidInPeriod) + '</b> • মেয়াদের বাকি (বিল − জমা): <b class="neg-val">' + formatMoney(st.periodNetBalance) + '</b> • সর্বমোট বর্তমান বাকি: <b class="neg-val">' + formatMoney(st.currentTotalDue) + "</b></span>" +
         "</div>" +
       "</div>" +
       '<h4 class="acc-subhead">মাসিক / মেয়াদভিত্তিক পণ্য ব্যবহারের সারসংক্ষেপ (কোন পণ্য কতটুকু নিয়েছেন)</h4>' +
@@ -854,7 +897,7 @@ function extractItemsFromSaleRecord(s) {
           "<tr>" +
             "<td>" + (idx + 1) + "</td>" +
             "<td><b>" + escapeHtml(p.name) + "</b></td>" +
-            '<td style="text-align:right">' + formatQty(p.qty) + escapeHtml(p.unit) + "</td>" +
+            '<td style="text-align:right">' + formatQty(p.qty) + (p.unit ? " " + escapeHtml(p.unit) : "") + "</td>" +
             '<td style="text-align:right">' + formatMoney(p.amount) + "</td>" +
           "</tr>"
         ).join("")
@@ -879,7 +922,7 @@ function extractItemsFromSaleRecord(s) {
           "<tr><td><b>Customer Name</b></td><td>" + escapeHtml(st.name) + "</td><td><b>Phone</b></td><td>" + escapeHtml(st.phone || "-") + "</td></tr>" +
           "<tr><td><b>Statement Range</b></td><td>" + escapeHtml(st.fromDate + " → " + st.toDate) + "</td><td><b>Last Payment Date</b></td><td>" + escapeHtml(st.lastPayDate || "None") + "</td></tr>" +
           "<tr><td><b>Period Total Bill</b></td><td><b>" + formatMoney(st.totalBilledInPeriod) + "</b></td><td><b>Period Paid</b></td><td><b>" + formatMoney(st.totalPaidInPeriod) + "</b></td></tr>" +
-          '<tr><td><b>Current Total Due</b></td><td colspan="3"><b>' + formatMoney(st.currentTotalDue) + "</b></td></tr>" +
+          "<tr><td><b>Period Due (Bill − Paid)</b></td><td><b>" + formatMoney(st.periodNetBalance) + "</b></td><td><b>Current Total Due</b></td><td><b>" + formatMoney(st.currentTotalDue) + "</b></td></tr>" +
         "</tbody></table>" +
         '<h3 style="margin:14px 0 6px">Product-wise Summary (মাসে কোন পণ্য কতটুকু নেওয়া হয়েছে)</h3>' +
         '<table class="print-table"><thead><tr><th>#</th><th>Product</th><th style="text-align:right">Total Qty</th><th style="text-align:right">Total Amount</th></tr></thead><tbody>' + prodRows + "</tbody></table>" +
@@ -933,9 +976,9 @@ function extractItemsFromSaleRecord(s) {
         cogs += toNumber(s.cogs, 2);
       } else if (Array.isArray(s.items)) {
         s.items.forEach((it) => {
-          const prod = products.find((p) => p.id === String(it.id) || p.name === it.n);
+          const prod = products.find((p) => p.id === String(it.id) || p.name === (it.n || it.name));
           const unitCost = toNumber(it.costPrice || (prod ? prod.costPrice : 0), 2);
-          cogs += unitCost * toNumber(it.q, 3);
+          cogs += unitCost * toNumber(it.q || it.qty, 3);
         });
       }
     });
@@ -1392,7 +1435,7 @@ function extractItemsFromSaleRecord(s) {
     renderMount("expense-mount",
       '<form id="exp-form" class="acc-form-grid">' +
         '<div class="acc-field"><label for="exp-date">তারিখ</label><input id="exp-date" type="date" value="' + todayISO() + '" required /></div>' +
-        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>" +
+        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>' +
         '<div class="acc-field"><label for="exp-amt">টাকা (৳)</label><input id="exp-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
         '<div class="acc-field"><label for="exp-pm">মাধ্যম</label><select id="exp-pm"><option value="ক্যাশ">ক্যাশ</option><option value="বিকাশ">বিকাশ</option><option value="নগদ অ্যাপ">নগদ অ্যাপ</option><option value="ব্যাংক">ব্যাংক</option></select></div>' +
         '<div class="acc-field acc-span-2"><label for="exp-note">বিবরণ</label><input id="exp-note" type="text" placeholder="ঐচ্ছিক নোট" /></div>' +
@@ -1469,7 +1512,7 @@ function extractItemsFromSaleRecord(s) {
         '<div class="acc-field"><label for="due-name">নাম</label><input id="due-name" type="text" placeholder="কাস্টমার বা সাপ্লায়ারের নাম" required /></div>' +
         '<div class="acc-field"><label for="due-phone">ফোন</label><input id="due-phone" type="text" inputmode="tel" placeholder="01XXXXXXXXX" /></div>' +
         '<div class="acc-field"><label for="due-amt">বাকি / ডেলিভারি টাকা (৳)</label><input id="due-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
-        '<div class="acc-field"><label for="due-pm">পেমেন্ট মাধ্যম</label><select id="due-pm">' + pmOptions + "</select></div>" +
+        '<div class="acc-field"><label for="due-pm">পেমেন্ট মাধ্যম</label><select id="due-pm">' + pmOptions + "</select></div>' +
         '<div class="acc-field acc-span-2"><label for="due-note">নোট / ঠিকানা</label><input id="due-note" type="text" placeholder="যেমন: হোম ডেলিভারি, পেমেন্ট ডেলিভারির সময় জানা যাবে" /></div>' +
         '<div class="acc-field acc-span-full">' +
           '<div id="live-customer-due-banner" class="muted-sub" style="margin-bottom:6px;font-weight:600;"></div>' +
@@ -1800,6 +1843,18 @@ function extractItemsFromSaleRecord(s) {
         btn.addEventListener("click", function () { buildPrintableReport("Custom Financial Statement"); });
       }
     });
+
+    const resetBtn = $("acc-reset-all-btn");
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        const confirmed = window.confirm(
+          "সব পুরোনো টেস্ট সেল, বকেয়া, ক্রয় ও খরচের ডেটা মুছে ফেলতে চান?\n(আপনার প্রোডাক্ট লিস্ট ও স্টক অক্ষত থাকবে)"
+        );
+        if (!confirmed) return;
+        resetAllSalesAndAccountsData();
+        window.alert("সব পুরোনো সেল ও হিসাব মুছে ফেলা হয়েছে। এখন নতুন করে শুরু করতে পারেন।");
+      });
+    }
   }
 
   function renderAll() {
@@ -1819,6 +1874,7 @@ function extractItemsFromSaleRecord(s) {
       loadAllState();
       renderAll();
     },
+    resetAllSalesAndAccountsData: resetAllSalesAndAccountsData,
     syncPendingPosDeliveries: syncPendingPosDeliveries,
     buildCustomerStatementData: buildCustomerStatementData,
     printCustomerStatementA4: printCustomerStatementA4,
