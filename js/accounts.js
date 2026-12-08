@@ -691,7 +691,6 @@
         ? linkedDue.payments.reduce((s, p) => s + Math.max(0, toNumber(p && p.amount, 2)), 0)
         : 0;
 
-      // বিলের সাথে সাথে যে টাকা জমা হয়েছিল (পরবর্তী কিস্তি বাদে)
       const initialPaid = linkedDue
         ? Math.max(0, Math.round(toNumber(linkedDue.paid, 2) - postSalePayments))
         : b.paidAmt;
@@ -761,7 +760,6 @@
 
     ledgerRows.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
 
-    // সারসংক্ষেপের যোগফল সরাসরি লগের সারি থেকে নেওয়া, যাতে বিল − জমা = বাকি একদম মিলে যায়
     const totalBilledInPeriod = Math.round(ledgerRows.reduce((s, r) => s + r.billAmt, 0));
     const totalPaidInPeriod = Math.round(ledgerRows.reduce((s, r) => s + r.paidAmt, 0));
     const periodNetBalance = Math.max(0, totalBilledInPeriod - totalPaidInPeriod);
