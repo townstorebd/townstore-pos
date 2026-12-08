@@ -7,9 +7,47 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/common.css" />
-  <link rel="stylesheet" href="css/accounts.css" />
-  <link rel="stylesheet" href="css/print.css" />
+  <link rel="stylesheet" href="./css/common.css" />
+  <link rel="stylesheet" href="./css/accounts.css" />
+  <link rel="stylesheet" href="./css/print.css" />
+  <style>
+    body { margin: 0; font-family: 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif; background: #f4f6f8; color: #0f172a; }
+    .app-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: #ffffff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { width: 38px; height: 38px; border-radius: 8px; background: #0f766e; color: #fff; display: grid; place-items: center; font-weight: 800; }
+    .brand-name { font-weight: 700; font-size: 1.05rem; }
+    .brand-sub { font-size: 0.82rem; color: #64748b; }
+    .main-nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-link { text-decoration: none; color: #334155; padding: 6px 12px; border-radius: 6px; font-weight: 600; font-size: 0.9rem; }
+    .nav-link.active { background: #0f766e; color: #fff; }
+    .page-container { max-width: 1280px; margin: 16px auto; padding: 0 16px; }
+    .filter-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 14px; }
+    .chip-group, .date-range-group, .print-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .chip { padding: 6px 12px; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .chip[aria-pressed="true"] { background: #0f766e; color: #fff; border-color: #0f766e; }
+    .btn-sm { padding: 6px 12px; border: 1px solid #0f766e; background: #0f766e; color: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn-sm.outline { background: #fff; color: #0f766e; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
+    .kpi-label { font-size: 0.85rem; color: #64748b; }
+    .kpi-val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    .accounts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+    .acc-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
+    .acc-card-head h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    .acc-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .acc-field { display: flex; flex-direction: column; gap: 4px; }
+    .acc-field input, .acc-field select { padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; }
+    .acc-span-2, .acc-span-full { grid-column: 1 / -1; }
+    .acc-table-wrap { overflow-x: auto; margin-top: 10px; }
+    .acc-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .acc-table th, .acc-table td { border-bottom: 1px solid #e2e8f0; padding: 7px 6px; text-align: left; }
+    .muted-sub { font-size: 0.78rem; color: #64748b; }
+    .pos-val { color: #15803d; }
+    .neg-val { color: #b91c1c; }
+    .empty-cell { text-align: center !important; color: #64748b; }
+    .print-sheet { display: none; }
+    @media print { .no-print, .page-container { display: none !important; } .print-sheet { display: block !important; } }
+  </style>
 </head>
 <body>
   <header class="app-header no-print">
@@ -17,7 +55,7 @@
       <div class="brand-logo" aria-hidden="true">TS</div>
       <div>
         <div class="brand-name">TownStore Accounts</div>
-        <div class="brand-sub">Purchase, Expense, Due & P&L Statement</div>
+        <div class="brand-sub">Purchase, Expense, Due &amp; P&amp;L Statement</div>
       </div>
     </div>
 
@@ -82,7 +120,7 @@
     <section class="accounts-grid">
       <article class="acc-card">
         <div class="acc-card-head">
-          <h2>Purchase & Bulk Packet Stock</h2>
+          <h2>Purchase &amp; Bulk Packet Stock</h2>
         </div>
         <div id="purchase-mount"></div>
       </article>
@@ -96,14 +134,14 @@
 
       <article class="acc-card">
         <div class="acc-card-head">
-          <h2>Dues & Home Delivery</h2>
+          <h2>Dues &amp; Home Delivery</h2>
         </div>
         <div id="due-mount"></div>
       </article>
 
       <article class="acc-card">
         <div class="acc-card-head">
-          <h2>Profit & Loss Summary</h2>
+          <h2>Profit &amp; Loss Summary</h2>
         </div>
         <div id="pnl-mount"></div>
       </article>
@@ -118,7 +156,7 @@
     <div id="print-body"></div>
   </div>
 
-  <script src="js/cloud-sync.js"></script>
-  <script src="js/accounts.js"></script>
+  <script src="./js/cloud-sync.js"></script>
+  <script src="./js/accounts.js"></script>
 </body>
 </html>
