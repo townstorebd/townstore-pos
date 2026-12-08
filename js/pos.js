@@ -117,7 +117,28 @@
     due: "বাকি",
     pending_delivery: "হোম ডেলিভারি (পরে জানা যাবে / Pending)"
   };
-  const S = { cart: [], hl: "", m: "cash", ct: "retail", dm: "tk", dv: "", paid: "", recv: "", n: 1 };
+
+  function getNextInvoiceSeq() {
+    const prefix = "TS-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-";
+    let maxSeq = 0;
+    try {
+      const existing = JSON.parse(localStorage.getItem("ts_sales_v1") || "[]");
+      if (Array.isArray(existing)) {
+        existing.forEach((s) => {
+          const idStr = String((s && (s.id || s.invoiceId || s.receiptNo)) || "");
+          if (idStr.startsWith(prefix)) {
+            const numPart = parseInt(idStr.slice(prefix.length), 10);
+            if (Number.isFinite(numPart) && numPart > maxSeq) {
+              maxSeq = numPart;
+            }
+          }
+        });
+      }
+    } catch (e) {}
+    return maxSeq + 1;
+  }
+
+  const S = { cart: [], hl: "", m: "cash", ct: "retail", dm: "tk", dv: "", paid: "", recv: "", n: getNextInvoiceSeq() };
 
   const $ = (id) => document.getElementById(id);
   const bn = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
@@ -504,6 +525,25 @@
       return;
     }
 
+    const saleItems = S.cart.map((l) => {
+      const unitStr = isWeightProduct(l.p) ? "kg" : (l.p.size || "");
+      const netPrice = net(l);
+      const lineTotal = Math.round(netPrice * l.q * 100) / 100;
+      return {
+        id: l.p.id,
+        sku: l.p.sku || "",
+        name: l.p.name,
+        n: l.p.name,
+        size: l.p.size || "",
+        unit: unitStr,
+        price: netPrice,
+        p: netPrice,
+        qty: l.q,
+        q: l.q,
+        lineTotal: lineTotal
+      };
+    });
+
     S.cart.forEach((l) => {
       const target = P.find((x) => x.id === l.p.id);
       if (target) target.stock = Math.max(0, Math.round((target.stock - l.q) * 1000) / 1000);
@@ -560,6 +600,7 @@
           balance: logBalance,
           refId: billNo,
           status: payMode === "pending_delivery" ? "pending_delivery" : "due",
+          items: saleItems,
           note: cust.deliveryNote || ((homeDeliv ? "হোম ডেলিভারি" : "POS বাকি বিক্রয়") + " (" + billNo + ")")
         });
         try {
@@ -581,6 +622,7 @@
         address: cust.addr || "",
         deliveryType: homeDeliv ? "home_delivery" : "counter",
         deliveryNote: cust.deliveryNote || "",
+        items: saleItems,
         total: totalAmt,
         paid: paidAmt,
         paidAmount: paidAmt,
@@ -593,13 +635,11 @@
       localStorage.setItem("ts_sales_v1", JSON.stringify(safeSales));
     } catch (e) {}
 
+    if (window.TownStoreAccounts && typeof window.TownStoreAccounts.reload === "function") {
+      try { window.TownStoreAccounts.reload(); } catch (e) {}
+    }
+
     const t = new Date();
-    const items = S.cart.map((l) => ({
-      n: l.p.name,
-      p: net(l),
-      q: l.q,
-      unit: isWeightProduct(l.p) ? " kg" : ""
-    }));
     const custMetaHtml =
       (cust.phone ? `<div class="l"><span>ফোন</span><span>${esc(cust.phone)}</span></div>` : "") +
       (cust.addr ? `<div class="l"><span>ঠিকানা</span><span>${esc(cust.addr)}</span></div>` : "") +
@@ -614,7 +654,10 @@
         <div class="l"><span>গ্রাহক (${S.ct === "dealer" ? "ডিলার" : "খুচরা"})</span><span>${esc(cust.displayName)}</span></div>
         ${custMetaHtml}
         <hr>` +
-        items.map((x) => `<div class="l"><span>${esc(x.n)} × ${bn(x.q)}${x.unit}</span><span>${tk(x.p * x.q)}</span></div>`).join("") +
+        saleItems.map((x) => {
+          const uLabel = x.unit ? " " + x.unit : "";
+          return `<div class="l"><span>${esc(x.name)} × ${bn(x.qty)}${esc(uLabel)}</span><span>${tk(x.lineTotal)}</span></div>`;
+        }).join("") +
         `<hr>` +
         (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
         `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>
