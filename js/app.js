@@ -450,29 +450,28 @@ document.addEventListener('DOMContentLoaded', () => {
     resetProductForm();
   });
 
-  function refreshCategoryFilterOptions() {
-    if (!filterCategorySelect) return;
-    const currentVal = filterCategorySelect.value;
-    const categories = Array.from(
-      new Set(
-        products
-          .map((p) => String(p.category || '').trim())
-          .filter(Boolean)
-      )
-    ).sort((a, b) => a.localeCompare(b, 'bn'));
+  function refreshCategoryDatalists() {
+    const catList = document.getElementById('category-suggestions');
+    const subList = document.getElementById('subcategory-suggestions');
 
-    filterCategorySelect.innerHTML =
-      '<option value="">সব ক্যাটাগরি</option>' +
-      '<option value="__UNCATEGORIZED__">ক্যাটাগরি ছাড়া (CSV পুরনো পণ্য)</option>' +
-      categories
-        .map((cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`)
-        .join('');
+    if (catList) {
+      const existingCats = Array.from(catList.querySelectorAll('option')).map((o) => o.value);
+      const productCats = products.map((p) => String(p.category || '').trim()).filter(Boolean);
+      const allCats = Array.from(new Set([...existingCats, ...productCats])).sort((a, b) =>
+        a.localeCompare(b, 'bn')
+      );
+      catList.innerHTML = allCats.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('');
+    }
 
-    if (Array.from(filterCategorySelect.options).some((opt) => opt.value === currentVal)) {
-      filterCategorySelect.value = currentVal;
+    if (subList) {
+      const existingSubs = Array.from(subList.querySelectorAll('option')).map((o) => o.value);
+      const productSubs = products.map((p) => String(p.subcategory || '').trim()).filter(Boolean);
+      const allSubs = Array.from(new Set([...existingSubs, ...productSubs])).sort((a, b) =>
+        a.localeCompare(b, 'bn')
+      );
+      subList.innerHTML = allSubs.map((s) => `<option value="${escapeHtml(s)}"></option>`).join('');
     }
   }
-
   function updateSelectionSummary() {
     if (selectedProductsCountSpan) {
       selectedProductsCountSpan.textContent = selectedIds.size;
