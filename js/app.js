@@ -511,28 +511,34 @@ document.addEventListener('DOMContentLoaded', () => {
     const query = String(filterText || '').trim().toLowerCase();
     const selectedCategory = filterCategorySelect?.value || '';
 
-    return products.filter((p) => {
-      const cat = String(p.category || '').trim();
-      const sub = String(p.subcategory || '').trim();
-      const unitStr = formatUnitDisplay(p).toLowerCase();
+    return products
+      .filter((p) => {
+        const cat = String(p.category || '').trim();
+        const sub = String(p.subcategory || '').trim();
+        const unitStr = formatUnitDisplay(p).toLowerCase();
 
-      if (selectedCategory === '__UNCATEGORIZED__' && (cat || sub)) {
-        return false;
-      }
-      if (selectedCategory && selectedCategory !== '__UNCATEGORIZED__' && cat !== selectedCategory) {
-        return false;
-      }
+        if (selectedCategory === '__UNCATEGORIZED__' && (cat || sub)) {
+          return false;
+        }
+        if (selectedCategory && selectedCategory !== '__UNCATEGORIZED__' && cat !== selectedCategory) {
+          return false;
+        }
 
-      if (!query) return true;
-      return (
-        String(p.name || '').toLowerCase().includes(query) ||
-        String(p.sku || '').toLowerCase().includes(query) ||
-        String(p.brand || '').toLowerCase().includes(query) ||
-        cat.toLowerCase().includes(query) ||
-        sub.toLowerCase().includes(query) ||
-        unitStr.includes(query)
+        if (!query) return true;
+        return (
+          String(p.name || '').toLowerCase().includes(query) ||
+          String(p.sku || '').toLowerCase().includes(query) ||
+          String(p.brand || '').toLowerCase().includes(query) ||
+          cat.toLowerCase().includes(query) ||
+          sub.toLowerCase().includes(query) ||
+          unitStr.includes(query)
+        );
+      })
+      .sort((a, b) =>
+        String(a.name || '').localeCompare(String(b.name || ''), ['bn', 'en'], {
+          sensitivity: 'base'
+        })
       );
-    });
   }
 
   // Render Products Table
