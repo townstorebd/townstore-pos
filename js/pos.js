@@ -138,7 +138,18 @@
     return maxSeq + 1;
   }
 
-  const S = { cart: [], hl: "", m: "cash", ct: "retail", dm: "tk", dv: "", paid: "", recv: "", n: getNextInvoiceSeq() };
+  const S = {
+    cart: [],
+    hl: "",
+    m: "cash",
+    ct: "retail",
+    dm: "tk",
+    dv: "",
+    paid: "",
+    recv: "",
+    n: getNextInvoiceSeq(),
+    manualHomeDelivery: false
+  };
 
   const $ = (id) => document.getElementById(id);
   const bn = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
@@ -196,6 +207,10 @@
     return $("pm")?.value || S.m || "cash";
   }
 
+  function isCashPayment() {
+    return getPayMode() === "cash";
+  }
+
   function isDueMode() {
     return getPayMode() === "due";
   }
@@ -204,7 +219,7 @@
     return getPayMode() === "pending_delivery";
   }
 
-function isHomeDeliverySelected() {
+  function isHomeDeliverySelected() {
     return ($("dtype")?.value || "counter") === "home_delivery";
   }
 
@@ -214,10 +229,11 @@ function isHomeDeliverySelected() {
   }
 
   function isHomeDelivery() {
-    return isHomeDeliverySelected() || isPendingDeliveryMode();
+    return (isHomeDeliverySelected() && !isCashPayment()) || isPendingDeliveryMode();
   }
 
   function requiresCustomerDetails() {
+    if (isCashPayment()) return false;
     return isHomeDeliverySelected() || isDueOrPartialPayment();
   }
 
@@ -525,7 +541,7 @@ function isHomeDeliverySelected() {
     if (!S.cart.length || c.short > 0) return;
     if (reqDetails && (!cust.rawName || !cust.phone || !cust.addr)) {
       say(
-        dueSelected
+        isDueOrPartialPayment()
           ? "বাকীতে পণ্য নিতে গ্রাহকের নাম, ফোন নম্বর এবং ঠিকানা অবশ্যই পূরণ করতে হবে।"
           : "হোম ডেলিভারির জন্য গ্রাহকের নাম, ফোন নম্বর এবং ঠিকানা অবশ্যই পূরণ করতে হবে।",
         true
@@ -693,6 +709,7 @@ function isHomeDeliverySelected() {
     S.recv = "";
     S.m = "cash";
     S.ct = "retail";
+    S.manualHomeDelivery = false;
     S.n++;
     resetUI();
     $("ov")?.classList.add("hide");
@@ -823,6 +840,7 @@ function isHomeDeliverySelected() {
   if ($("dnote")) $("dnote").oninput = tots;
   if ($("dtype")) {
     $("dtype").onchange = function () {
+      S.manualHomeDelivery = this.value === "home_delivery";
       if (this.value === "counter" && $("pm")?.value === "pending_delivery") {
         $("pm").value = "cash";
         S.m = "cash";
@@ -835,6 +853,10 @@ function isHomeDeliverySelected() {
     $("pm").onchange = function () {
       const nextVal = this.value;
       S.m = nextVal;
+
+      if (nextVal !== "pending_delivery" && $("dtype")?.value === "home_delivery" && !S.manualHomeDelivery) {
+        $("dtype").value = "counter";
+      }
 
       if (nextVal === "due") {
         S.paid = "0";
