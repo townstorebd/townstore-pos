@@ -327,6 +327,25 @@
           </div>
         </div>
 
+        <!-- টিম ক্লাউড সিঙ্ক বার (কনফ্লিক্ট-সুরক্ষিত) -->
+        <div id="cloud-sync-bar" class="sticker-settings" style="margin-bottom: 14px; padding: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <input
+                type="text"
+                id="sync-user-name"
+                placeholder="আপনার নাম (যেমন: Saiful)"
+                style="padding: 7px 10px; border-radius: 6px; border: 1px solid #cbd5e1; min-width: 170px;"
+              />
+              <button type="button" id="btn-cloud-load" class="btn-secondary btn-small">ক্লাউড থেকে লোড করুন</button>
+              <button type="button" id="btn-cloud-save" class="btn-primary btn-small">ক্লাউডে সেভ করুন</button>
+            </div>
+            <span id="cloud-sync-status" class="small-label" style="font-weight: 600;">
+              সর্বশেষ ক্লাউড আপডেট: জানা নেই
+            </span>
+          </div>
+        </div>
+
         <!-- বাল্ক ক্যাটাগরি ও সাব-ক্যাটাগরি অ্যাসাইন বার -->
         <div class="sticker-settings" style="margin-bottom: 14px; padding: 12px;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
@@ -417,5 +436,154 @@
 
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>
+  <script>
+    (function () {
+      const SYNC_URL = "https://townstore-sync.info-townstore.workers.dev/state";
+      const PRODUCT_KEY = "townstore_pos_products_v1";
+      const META_KEY = "townstore_cloud_sync_meta_v1";
+
+      function getSyncMeta() {
+        try {
+          return JSON.parse(localStorage.getItem(META_KEY) || "{}");
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function setSyncMeta(meta) {
+        try {
+          localStorage.setItem(META_KEY, JSON.stringify(meta));
+        } catch (_) {}
+        renderStatus();
+      }
+
+      function renderStatus(extraMsg = "") {
+        const el = document.getElementById("cloud-sync-status");
+        if (!el) return;
+        const meta = getSyncMeta();
+        const timeText = meta.updatedAt
+          ? new Date(meta.updatedAt).toLocaleString("bn-BD")
+          : "এখনও সিঙ্ক হয়নি";
+        const byText = meta.updatedBy ? ` (${meta.updatedBy})` : "";
+        el.textContent = `সর্বশেষ ক্লাউড আপডেট: ${timeText}${byText}${extraMsg ? " — " + extraMsg : ""}`;
+      }
+
+      function writeProductsToStorage(products) {
+        const list = Array.isArray(products) ? products : [];
+        localStorage.setItem(PRODUCT_KEY, JSON.stringify(list));
+        try {
+          if (typeof Storage !== "undefined" && typeof Storage.saveProducts === "function") {
+            Storage.saveProducts(list);
+          }
+        } catch (_) {}
+        try {
+          const legacy = list.map((p, i) => ({
+            i: i + 1,
+            n: p.name || "",
+            s: p.size || "",
+            p: Number(p.sellPrice ?? p.sell_price ?? p.p ?? 0) || 0,
+            st: Number(p.stock ?? p.st ?? 0) || 0,
+            b: p.sku || p.b || ""
+          }));
+          localStorage.setItem("ts_products_v1", JSON.stringify(legacy));
+        } catch (_) {}
+      }
+
+      async function loadFromCloud() {
+        const hasLocal = Boolean(localStorage.getItem(PRODUCT_KEY));
+        if (hasLocal) {
+          const ok = confirm("ক্লাউড থেকে লোড করলে বর্তমান লোকাল প্রোডাক্ট/ক্যাটাগরি ডেটা আপডেট হবে। আপনি কি নিশ্চিত?");
+          if (!ok) return;
+        }
+
+        renderStatus("লোড হচ্ছে...");
+        const res = await fetch(SYNC_URL, { method: "GET" });
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+          renderStatus("লোড ব্যর্থ হয়েছে");
+          alert(json.error || "ক্লাউড থেকে ডেটা আনা যায়নি।");
+          return;
+        }
+
+        const products = json.data?.[PRODUCT_KEY] || (Array.isArray(json.data) ? json.data : []);
+        writeProductsToStorage(products);
+        setSyncMeta({
+          updatedAt: json.updatedAt,
+          updatedBy: json.updatedBy || "Cloud"
+        });
+
+        alert("ক্লাউড থেকে সর্বশেষ প্রোডাক্ট ও ক্যাটাগরি লোড হয়েছে। পেজ রিফ্রেশ করা হচ্ছে।");
+        location.reload();
+      }
+
+      async function saveToCloud(force = false) {
+        const userInput = document.getElementById("sync-user-name");
+        const updatedBy = (userInput?.value || getSyncMeta().updatedBy || "Team Member").trim();
+        let products = [];
+        try {
+          products = JSON.parse(localStorage.getItem(PRODUCT_KEY) || "[]");
+        } catch (_) {
+          products = [];
+        }
+        const meta = getSyncMeta();
+
+        renderStatus("সেভ হচ্ছে...");
+        const res = await fetch(SYNC_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            updatedBy,
+            baseUpdatedAt: meta.updatedAt || null,
+            force,
+            data: {
+              [PRODUCT_KEY]: products
+            }
+          })
+        });
+
+        const json = await res.json();
+
+        if (res.status === 409 && json.conflict && !force) {
+          renderStatus("কনফ্লিক্ট পাওয়া গেছে!");
+          const overwrite = confirm(
+            `সতর্কতা: আপনি লোড করার পর অন্য কেউ (${json.serverUpdatedBy}) ক্লাউডে আপডেট করেছেন।\n\n` +
+            `আপনি কি তবুও নিজের ডেটা দিয়ে ক্লাউড ওভাররাইট করতে চান? (Cancel চাপলে আগে 'ক্লাউড থেকে লোড করুন' চাপুন)`
+          );
+          if (overwrite) {
+            return saveToCloud(true);
+          }
+          return;
+        }
+
+        if (!res.ok || !json.ok) {
+          renderStatus("সেভ ব্যর্থ হয়েছে");
+          alert(json.error || "ক্লাউডে সেভ করা যায়নি।");
+          return;
+        }
+
+        setSyncMeta({
+          updatedAt: json.updatedAt,
+          updatedBy
+        });
+        renderStatus("সফলভাবে ক্লাউডে সেভ হয়েছে");
+        alert("ক্যাটাগরি ও প্রোডাক্ট সফলভাবে ক্লাউডে সেভ হয়েছে!");
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const nameEl = document.getElementById("sync-user-name");
+        const meta = getSyncMeta();
+        if (nameEl && meta.updatedBy) nameEl.value = meta.updatedBy;
+        renderStatus();
+
+        document.getElementById("btn-cloud-load")?.addEventListener("click", () => {
+          loadFromCloud().catch((err) => alert("নেটওয়ার্ক ত্রুটি: " + err.message));
+        });
+
+        document.getElementById("btn-cloud-save")?.addEventListener("click", () => {
+          saveToCloud(false).catch((err) => alert("নেটওয়ার্ক ত্রুটি: " + err.message));
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
