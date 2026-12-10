@@ -204,13 +204,21 @@
     return getPayMode() === "pending_delivery";
   }
 
+function isHomeDeliverySelected() {
+    return ($("dtype")?.value || "counter") === "home_delivery";
+  }
+
+  function isDueOrPartialPayment() {
+    const c = calc();
+    return isDueMode() || c.due > 0;
+  }
+
   function isHomeDelivery() {
-    const dtypeVal = $("dtype")?.value || "counter";
-    return dtypeVal === "home_delivery" || isPendingDeliveryMode();
+    return isHomeDeliverySelected() || isPendingDeliveryMode();
   }
 
   function requiresCustomerDetails() {
-    return isDueMode() || isHomeDelivery();
+    return isHomeDeliverySelected() || isDueOrPartialPayment();
   }
 
   function calc() {
