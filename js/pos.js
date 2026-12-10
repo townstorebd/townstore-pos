@@ -842,7 +842,6 @@ function isHomeDeliverySelected() {
         if ($("pd")) $("pd").value = "0";
         if ($("rv")) $("rv").value = "0";
       } else if (nextVal === "pending_delivery") {
-        if ($("dtype")) $("dtype").value = "home_delivery";
         if (S.paid === "") {
           S.paid = "0";
           if ($("pd")) $("pd").value = "0";
