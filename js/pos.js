@@ -477,7 +477,7 @@ function isHomeDeliverySelected() {
     if (c.short) {
       h = `<div class="note bad">আরও ${tk(c.short)} কম আছে</div>`;
     } else if (reqDetails && missingFields.length) {
-      const reasonPrefix = dueSelected ? "বাকীতে বিক্রির জন্য" : "হোম ডেলিভারির জন্য";
+      const reasonPrefix = isDueOrPartialPayment() ? "বাকীতে বিক্রির জন্য" : "হোম ডেলিভারির জন্য";
       h = `<div class="note bad">${reasonPrefix} ${missingFields.join(", ")} অবশ্যই পূরণ করুন</div>`;
     } else if (dueSelected) {
       h = `<div class="note bad">বাকি থাকবে ${tk(c.T)} (${esc(cust.displayName)})</div>`;
