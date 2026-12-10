@@ -51,9 +51,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (typeof Storage !== 'undefined' && typeof Storage.saveProducts === 'function') {
         Storage.saveProducts(safeList);
       }
-      if (typeof Storage !== 'undefined' && typeof Storage.syncNow === 'function') {
-        Storage.syncNow();
-      }
     } catch (e) {
       console.error('Error saving products:', e);
     }
@@ -96,9 +93,6 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem(BRAND_STORAGE_KEY, JSON.stringify(settings));
       if (typeof Storage !== 'undefined' && typeof Storage.saveBrandSettings === 'function') {
         Storage.saveBrandSettings(settings);
-      }
-      if (typeof Storage !== 'undefined' && typeof Storage.syncNow === 'function') {
-        Storage.syncNow();
       }
     } catch (e) {
       console.error('Error saving brand settings:', e);
@@ -177,6 +171,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const productCountSpan = document.getElementById('product-count');
   const searchInput = document.getElementById('search-product');
   const filterCategorySelect = document.getElementById('filter-category-select');
+
+  const syncUserNameInput = document.getElementById('sync-user-name');
+  const btnCloudLoad = document.getElementById('btn-cloud-load');
+  const btnCloudSave = document.getElementById('btn-cloud-save');
+  const cloudSyncStatusSpan = document.getElementById('cloud-sync-status');
 
   const selectAllProductsCheckbox = document.getElementById('select-all-products');
   const selectedProductsCountSpan = document.getElementById('selected-products-count');
@@ -336,6 +335,170 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   syncBrandUiControls();
+
+  // Team Cloud Sync UI & Logic
+  function getCurrentSyncMeta() {
+    if (typeof Storage !== 'undefined' && typeof Storage.getSyncMeta === 'function') {
+      return Storage.getSyncMeta();
+    }
+    try {
+      return JSON.parse(localStorage.getItem('townstore_cloud_sync_meta_v1') || '{}');
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveCurrentSyncMeta(meta) {
+    if (typeof Storage !== 'undefined' && typeof Storage.setSyncMeta === 'function') {
+      Storage.setSyncMeta(meta);
+      return;
+    }
+    try {
+      localStorage.setItem('townstore_cloud_sync_meta_v1', JSON.stringify(meta || {}));
+    } catch (_) {}
+  }
+
+  function renderCloudSyncStatus(extraMsg = '') {
+    if (!cloudSyncStatusSpan) return;
+    const meta = getCurrentSyncMeta();
+    const timeText = meta.updatedAt
+      ? new Date(meta.updatedAt).toLocaleString('bn-BD')
+      : 'এখনও সিঙ্ক হয়নি';
+    const byText = meta.updatedBy ? ` (${meta.updatedBy})` : '';
+    cloudSyncStatusSpan.textContent = `সর্বশেষ ক্লাউড আপডেট: ${timeText}${byText}${extraMsg ? ' — ' + extraMsg : ''}`;
+  }
+
+  if (syncUserNameInput) {
+    const initMeta = getCurrentSyncMeta();
+    if (initMeta.updatedBy) syncUserNameInput.value = initMeta.updatedBy;
+    syncUserNameInput.addEventListener('change', () => {
+      const m = getCurrentSyncMeta();
+      const val = syncUserNameInput.value.trim();
+      if (val) {
+        saveCurrentSyncMeta({ ...m, updatedBy: val });
+        renderCloudSyncStatus();
+      }
+    });
+  }
+
+  async function handleCloudLoadClick() {
+    if (products.length > 0) {
+      const ok = confirm(
+        'ক্লাউড থেকে লোড করলে বর্তমান লোকাল পণ্য ও ক্যাটাগরি লিস্ট ক্লাউডের সর্বশেষ ডেটা দিয়ে আপডেট হবে। আপনি কি নিশ্চিত?'
+      );
+      if (!ok) return;
+    }
+
+    renderCloudSyncStatus('লোড হচ্ছে...');
+    try {
+      const endpoint =
+        typeof CLOUD_SYNC_CONFIG !== 'undefined' && CLOUD_SYNC_CONFIG.endpoint
+          ? CLOUD_SYNC_CONFIG.endpoint
+          : 'https://townstore-sync.info-townstore.workers.dev/state';
+      const storeKey =
+        typeof CLOUD_SYNC_CONFIG !== 'undefined' && CLOUD_SYNC_CONFIG.storeKey
+          ? CLOUD_SYNC_CONFIG.storeKey
+          : 'townstore_main';
+
+      const res = await fetch(`${endpoint}?store=${encodeURIComponent(storeKey)}&t=${Date.now()}`, {
+        cache: 'no-store'
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        renderCloudSyncStatus('লোড ব্যর্থ হয়েছে');
+        alert(json.error || 'ক্লাউড থেকে ডেটা আনা যায়নি।');
+        return;
+      }
+
+      const cloudData = json.data && typeof json.data === 'object' ? json.data : {};
+      let parsedProducts = [];
+
+      if (typeof cloudData[PRODUCTS_STORAGE_KEY] === 'string') {
+        parsedProducts = JSON.parse(cloudData[PRODUCTS_STORAGE_KEY] || '[]');
+      } else if (Array.isArray(cloudData[PRODUCTS_STORAGE_KEY])) {
+        parsedProducts = cloudData[PRODUCTS_STORAGE_KEY];
+      } else if (typeof cloudData.townstore_products_v1 === 'string') {
+        parsedProducts = JSON.parse(cloudData.townstore_products_v1 || '[]');
+      } else if (Array.isArray(cloudData.townstore_products_v1)) {
+        parsedProducts = cloudData.townstore_products_v1;
+      }
+
+      if (typeof applyCloudSnapshot === 'function') {
+        applyCloudSnapshot(cloudData);
+      }
+
+      saveProductsSafe(Array.isArray(parsedProducts) ? parsedProducts : []);
+      saveCurrentSyncMeta({
+        updatedAt: json.updatedAt || new Date().toISOString(),
+        updatedBy: json.updatedBy || 'Cloud'
+      });
+
+      products = loadProductsSafe();
+      brandSettings = loadBrandSettingsSafe();
+      selectedIds.clear();
+      syncBrandUiControls();
+      refreshCategoryUI();
+      renderProducts(searchInput?.value || '');
+      renderCloudSyncStatus('সফলভাবে লোড হয়েছে');
+      alert('ক্লাউড থেকে সর্বশেষ পণ্য ও ক্যাটাগরি লোড হয়েছে!');
+    } catch (err) {
+      renderCloudSyncStatus('লোড ব্যর্থ হয়েছে');
+      alert('নেটওয়ার্ক ত্রুটি: ' + (err?.message || err));
+    }
+  }
+
+  async function handleCloudSaveClick(force = false) {
+    // সেভ করার আগে বর্তমান লিস্ট লোকাল স্টোরেজে নিশ্চিত করি
+    saveProductsSafe(products);
+
+    const meta = getCurrentSyncMeta();
+    const updatedBy = (syncUserNameInput?.value || meta.updatedBy || 'Team Member').trim();
+
+    renderCloudSyncStatus('সেভ হচ্ছে...');
+    try {
+      const result =
+        typeof Storage !== 'undefined' && typeof Storage.syncNow === 'function'
+          ? await Storage.syncNow({
+              updatedBy,
+              baseUpdatedAt: meta.updatedAt || null,
+              force
+            })
+          : null;
+
+      if (!result) {
+        renderCloudSyncStatus('সেভ ব্যর্থ হয়েছে');
+        alert('সিঙ্ক মডিউল পাওয়া যায়নি।');
+        return;
+      }
+
+      if (result.conflict && !force) {
+        renderCloudSyncStatus('কনফ্লিক্ট পাওয়া গেছে!');
+        const overwrite = confirm(
+          `সতর্কতা: আপনি লোড করার পর অন্য কেউ (${result.serverUpdatedBy || 'Unknown'}) ক্লাউডে আপডেট করেছেন।\n\n` +
+          `আপনি কি তবুও নিজের ডেটা দিয়ে ক্লাউড ওভাররাইট করতে চান? (Cancel চাপলে আগে 'ক্লাউড থেকে লোড করুন' চাপুন)`
+        );
+        if (overwrite) {
+          return handleCloudSaveClick(true);
+        }
+        return;
+      }
+
+      if (!result.ok) {
+        renderCloudSyncStatus('সেভ ব্যর্থ হয়েছে');
+        alert(result.error || 'ক্লাউডে সেভ করা যায়নি।');
+        return;
+      }
+
+      renderCloudSyncStatus('সফলভাবে ক্লাউডে সেভ হয়েছে');
+      alert('পণ্য ও ক্যাটাগরি সফলভাবে ক্লাউডে সেভ হয়েছে!');
+    } catch (err) {
+      renderCloudSyncStatus('সেভ ব্যর্থ হয়েছে');
+      alert('নেটওয়ার্ক ত্রুটি: ' + (err?.message || err));
+    }
+  }
+
+  btnCloudLoad?.addEventListener('click', handleCloudLoadClick);
+  btnCloudSave?.addEventListener('click', () => handleCloudSaveClick(false));
 
   function updateBrandSettings() {
     brandSettings = {
@@ -658,7 +821,7 @@ document.addEventListener('DOMContentLoaded', () => {
     saveProductsSafe(products);
     refreshCategoryUI();
     renderProducts(searchInput?.value || '');
-    alert(`${selectedIds.size}টি পণ্যের ক্যাটাগরি/সাব-ক্যাটাগরি আপডেট হয়েছে!`);
+    alert(`${selectedIds.size}টি পণ্যের ক্যাটাগরি/সাব-ক্যাটাগরি আপডেট হয়েছে! ক্লাউডে পাঠাতে "ক্লাউডে সেভ করুন" চাপুন।`);
   });
 
   searchInput?.addEventListener('input', (e) => {
@@ -1212,6 +1375,7 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshCategoryUI();
   renderProducts();
   renderPrintQueue();
+  renderCloudSyncStatus();
 
   // Do not overwrite local edits with stale cloud snapshot on load
   if (window.TownStoreCloudSync && typeof window.TownStoreCloudSync.pull === 'function') {
@@ -1222,6 +1386,7 @@ document.addEventListener('DOMContentLoaded', () => {
         syncBrandUiControls();
         refreshCategoryUI();
         renderProducts(searchInput?.value || '');
+        renderCloudSyncStatus();
       }
     });
   }
