@@ -1,5 +1,5 @@
 /**
- * TownStore Storage Layer + Safe Cloudflare KV Sync
+ * TownStore Storage Layer + Team-Safe Cloudflare KV Sync
  * Local edits/deletions are protected from being overwritten by stale cloud snapshots.
  */
 
@@ -8,6 +8,7 @@ const CLOUD_SYNC_CONFIG = {
   storeKey: 'townstore_main',
   enabled: true,
   autoPullOnLoad: false, // পেজ খুললেই পুরোনো ক্লাউড ডেটা দিয়ে লোকাল ওভাররাইট করবে না
+  autoPushOnChange: false, // টিমে কাজ করার সময় অজান্তে ওভাররাইট এড়াতে ম্যানুয়াল সেভ বাটন ব্যবহার করুন
   pushDebounceMs: 400
 };
 
@@ -21,10 +22,22 @@ const STORAGE_KEYS = {
   PURCHASES: 'ts_purchases_v1',
   EXPENSES: 'ts_expenses_v1',
   DUES: 'ts_dues_v1',
-  BULK_STOCK: 'ts_bulk_stock_v1'
+  BULK_STOCK: 'ts_bulk_stock_v1',
+  SYNC_META: 'townstore_cloud_sync_meta_v1'
 };
 
-const SYNC_KEYS = Object.values(STORAGE_KEYS);
+const SYNC_KEYS = [
+  STORAGE_KEYS.PRODUCTS,
+  STORAGE_KEYS.SETTINGS,
+  STORAGE_KEYS.POS_PRODUCTS,
+  STORAGE_KEYS.LEGACY_PRODUCTS,
+  STORAGE_KEYS.CUSTOMERS,
+  STORAGE_KEYS.SALES,
+  STORAGE_KEYS.PURCHASES,
+  STORAGE_KEYS.EXPENSES,
+  STORAGE_KEYS.DUES,
+  STORAGE_KEYS.BULK_STOCK
+];
 
 const DEFAULT_KAYA_SVG =
   'data:image/svg+xml;utf8,' +
@@ -45,6 +58,20 @@ const DEFAULT_KAYA_SVG =
 let syncTimer = null;
 let isApplyingCloudData = false;
 
+function getSyncMeta() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.SYNC_META) || '{}');
+  } catch (_) {
+    return {};
+  }
+}
+
+function setSyncMeta(meta) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.SYNC_META, JSON.stringify(meta || {}));
+  } catch (_) {}
+}
+
 function collectLocalSnapshot() {
   const snap = {};
   for (const k of SYNC_KEYS) {
@@ -62,9 +89,10 @@ function applyCloudSnapshot(data) {
   isApplyingCloudData = true;
   try {
     for (const k of SYNC_KEYS) {
-      if (Object.prototype.hasOwnProperty.call(data, k) && typeof data[k] === 'string') {
-        if (localStorage.getItem(k) !== data[k]) {
-          localStorage.setItem(k, data[k]);
+      if (Object.prototype.hasOwnProperty.call(data, k)) {
+        const nextVal = typeof data[k] === 'string' ? data[k] : JSON.stringify(data[k]);
+        if (localStorage.getItem(k) !== nextVal) {
+          localStorage.setItem(k, nextVal);
           changed = true;
         }
       }
@@ -75,49 +103,112 @@ function applyCloudSnapshot(data) {
   return changed;
 }
 
-async function pushToCloud() {
+async function pushToCloud(options = {}) {
   if (!CLOUD_SYNC_CONFIG.enabled || !CLOUD_SYNC_CONFIG.endpoint || isApplyingCloudData) {
     return { ok: false, reason: 'disabled_or_applying' };
   }
+
+  const meta = getSyncMeta();
+  const updatedBy = String(options.updatedBy || meta.updatedBy || 'Team Member').trim();
+  const baseUpdatedAt =
+    options.baseUpdatedAt !== undefined ? options.baseUpdatedAt : (meta.updatedAt || null);
+  const force = Boolean(options.force);
+
   try {
     const url = `${CLOUD_SYNC_CONFIG.endpoint}?store=${encodeURIComponent(CLOUD_SYNC_CONFIG.storeKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        updatedAt: new Date().toISOString(),
+        updatedBy,
+        baseUpdatedAt,
+        force,
         data: collectLocalSnapshot()
       })
     });
-    return { ok: res.ok, status: res.status };
-  } catch (_) {
-    return { ok: false, reason: 'network_error' };
+
+    let json = {};
+    try {
+      json = await res.json();
+    } catch (_) {
+      json = {};
+    }
+
+    if (res.status === 409 || json.conflict) {
+      return {
+        ok: false,
+        status: 409,
+        conflict: true,
+        error: json.error || 'ক্লাউডে ইতিমধ্যে নতুন আপডেট এসেছে।',
+        serverUpdatedAt: json.serverUpdatedAt || null,
+        serverUpdatedBy: json.serverUpdatedBy || 'Unknown'
+      };
+    }
+
+    if (!res.ok || !json.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        error: json.error || `সেভ ব্যর্থ হয়েছে (Status: ${res.status})`
+      };
+    }
+
+    const nextMeta = {
+      updatedAt: json.updatedAt || new Date().toISOString(),
+      updatedBy: json.updatedBy || updatedBy
+    };
+    setSyncMeta(nextMeta);
+
+    return {
+      ok: true,
+      status: res.status,
+      updatedAt: nextMeta.updatedAt,
+      updatedBy: nextMeta.updatedBy
+    };
+  } catch (err) {
+    return { ok: false, reason: 'network_error', error: err?.message || 'নেটওয়ার্ক ত্রুটি' };
   }
 }
 
 function scheduleCloudPush() {
-  if (!CLOUD_SYNC_CONFIG.enabled || isApplyingCloudData) return;
+  if (!CLOUD_SYNC_CONFIG.enabled || !CLOUD_SYNC_CONFIG.autoPushOnChange || isApplyingCloudData) {
+    return;
+  }
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(pushToCloud, CLOUD_SYNC_CONFIG.pushDebounceMs || 400);
+  syncTimer = setTimeout(() => {
+    pushToCloud();
+  }, CLOUD_SYNC_CONFIG.pushDebounceMs || 400);
 }
 
 async function pullFromCloud(force = false) {
   if (!CLOUD_SYNC_CONFIG.enabled || !CLOUD_SYNC_CONFIG.endpoint) return null;
   if (!force && !CLOUD_SYNC_CONFIG.autoPullOnLoad) {
-    return { changed: false, skipped: true, updatedAt: null };
+    return { ok: true, changed: false, skipped: true, updatedAt: null };
   }
   try {
     const url = `${CLOUD_SYNC_CONFIG.endpoint}?store=${encodeURIComponent(CLOUD_SYNC_CONFIG.storeKey)}&t=${Date.now()}`;
     const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: `লোড ব্যর্থ হয়েছে (Status: ${res.status})` };
+    }
     const json = await res.json();
     if (json && json.ok && json.data && Object.keys(json.data).length > 0) {
       const changed = applyCloudSnapshot(json.data);
-      return { changed, updatedAt: json.updatedAt || null };
+      const nextMeta = {
+        updatedAt: json.updatedAt || new Date().toISOString(),
+        updatedBy: json.updatedBy || 'Cloud'
+      };
+      setSyncMeta(nextMeta);
+      return {
+        ok: true,
+        changed,
+        updatedAt: nextMeta.updatedAt,
+        updatedBy: nextMeta.updatedBy
+      };
     }
-    return { changed: false, updatedAt: null };
-  } catch (_) {
-    return null;
+    return { ok: true, changed: false, updatedAt: json?.updatedAt || null, updatedBy: json?.updatedBy || null };
+  } catch (err) {
+    return { ok: false, reason: 'network_error', error: err?.message || 'নেটওয়ার্ক ত্রুটি' };
   }
 }
 
@@ -153,6 +244,9 @@ const Storage = {
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
   },
 
+  getSyncMeta,
+  setSyncMeta,
+
   async fetchCsvFromUrl(csvUrl = 'data/products.csv') {
     const cacheBustUrl = `${csvUrl}${csvUrl.includes('?') ? '&' : '?'}t=${Date.now()}`;
     const response = await fetch(cacheBustUrl, { cache: 'no-store' });
@@ -162,12 +256,14 @@ const Storage = {
     return await response.text();
   },
 
-  syncNow: pushToCloud,
+  syncNow: (opts = {}) => pushToCloud(opts),
   pullNow: () => pullFromCloud(true)
 };
 
 window.TownStoreCloudSync = {
   config: CLOUD_SYNC_CONFIG,
-  push: pushToCloud,
+  getMeta: getSyncMeta,
+  setMeta: setSyncMeta,
+  push: (opts = {}) => pushToCloud(opts),
   pull: (force = true) => pullFromCloud(force)
 };
