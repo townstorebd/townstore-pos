@@ -539,6 +539,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (paperSizeSelect) paperSizeSelect.value = 'A4 portrait';
       if (stickerColsInput) stickerColsInput.value = 3;
       if (stickerHeightMmInput) stickerHeightMmInput.value = 34;
+    } else if (val === 'size-b5-grid') {
+      if (paperSizeSelect) paperSizeSelect.value = '176mm 250mm';
+      if (stickerColsInput) stickerColsInput.value = 3;
+      if (stickerHeightMmInput) stickerHeightMmInput.value = 30;
     } else if (val === 'size-50x30') {
       if (stickerColsInput) stickerColsInput.value = 2;
       if (stickerHeightMmInput) stickerHeightMmInput.value = 32;
