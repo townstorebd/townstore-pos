@@ -440,6 +440,7 @@
     (function () {
       const SYNC_URL = "https://townstore-sync.info-townstore.workers.dev/state";
       const PRODUCT_KEY = "townstore_pos_products_v1";
+      const MAIN_PRODUCT_KEY = "townstore_products_v1";
       const META_KEY = "townstore_cloud_sync_meta_v1";
 
       function getSyncMeta() {
@@ -471,6 +472,7 @@
       function writeProductsToStorage(products) {
         const list = Array.isArray(products) ? products : [];
         localStorage.setItem(PRODUCT_KEY, JSON.stringify(list));
+        localStorage.setItem(MAIN_PRODUCT_KEY, JSON.stringify(list));
         try {
           if (typeof Storage !== "undefined" && typeof Storage.saveProducts === "function") {
             Storage.saveProducts(list);
@@ -490,14 +492,16 @@
       }
 
       async function loadFromCloud() {
-        const hasLocal = Boolean(localStorage.getItem(PRODUCT_KEY));
+        const hasLocal = Boolean(
+          localStorage.getItem(PRODUCT_KEY) || localStorage.getItem(MAIN_PRODUCT_KEY)
+        );
         if (hasLocal) {
           const ok = confirm("ক্লাউড থেকে লোড করলে বর্তমান লোকাল প্রোডাক্ট/ক্যাটাগরি ডেটা আপডেট হবে। আপনি কি নিশ্চিত?");
           if (!ok) return;
         }
 
         renderStatus("লোড হচ্ছে...");
-        const res = await fetch(SYNC_URL, { method: "GET" });
+        const res = await fetch(SYNC_URL, { method: "GET", cache: "no-store" });
         const json = await res.json();
         if (!res.ok || !json.ok) {
           renderStatus("লোড ব্যর্থ হয়েছে");
@@ -505,15 +509,23 @@
           return;
         }
 
-        const products = json.data?.[PRODUCT_KEY] || (Array.isArray(json.data) ? json.data : []);
+        const rawCloudProducts =
+          json.data?.[PRODUCT_KEY] ??
+          json.data?.[MAIN_PRODUCT_KEY] ??
+          (Array.isArray(json.data) ? json.data : []);
+
+        const products =
+          typeof rawCloudProducts === "string"
+            ? JSON.parse(rawCloudProducts || "[]")
+            : rawCloudProducts;
+
         writeProductsToStorage(products);
         setSyncMeta({
           updatedAt: json.updatedAt,
           updatedBy: json.updatedBy || "Cloud"
         });
 
-        alert("ক্লাউড থেকে সর্বশেষ প্রোডাক্ট ও ক্যাটাগরি লোড হয়েছে। পেজ রিফ্রেশ করা হচ্ছে।");
-        location.reload();
+        alert("ক্লাউড থেকে সর্বশেষ প্রোডাক্ট ও ক্যাটাগরি লোড হয়েছে!");
       }
 
       async function saveToCloud(force = false) {
@@ -521,7 +533,9 @@
         const updatedBy = (userInput?.value || getSyncMeta().updatedBy || "Team Member").trim();
         let products = [];
         try {
-          products = JSON.parse(localStorage.getItem(PRODUCT_KEY) || "[]");
+          const raw =
+            localStorage.getItem(PRODUCT_KEY) || localStorage.getItem(MAIN_PRODUCT_KEY) || "[]";
+          products = JSON.parse(raw);
         } catch (_) {
           products = [];
         }
@@ -536,7 +550,8 @@
             baseUpdatedAt: meta.updatedAt || null,
             force,
             data: {
-              [PRODUCT_KEY]: products
+              [PRODUCT_KEY]: products,
+              [MAIN_PRODUCT_KEY]: products
             }
           })
         });
