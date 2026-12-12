@@ -148,6 +148,7 @@
     dc: "",
     paid: "",
     recv: "",
+    snote: "",
     n: getNextInvoiceSeq(),
     manualHomeDelivery: false
   };
@@ -239,7 +240,7 @@
   }
 
   function requiresCustomerDetails() {
-    if (isCashPayment()) return false;
+    if (isCashPayment() && !isDueOrPartialPayment()) return false;
     return isHomeDeliverySelected() || isDueOrPartialPayment();
   }
 
@@ -275,8 +276,10 @@
     const phone = cleanPhone($("cph")?.value || "");
     const addr = $("cad")?.value.trim() || "";
     const deliveryNote = $("dnote")?.value.trim() || "";
+    const saleNote = $("snote")?.value.trim() || S.snote || "";
+    const combinedNote = [saleNote, deliveryNote].filter(Boolean).join(" | ");
     const displayName = rawName || "Unknown / Anonymous";
-    return { rawName, displayName, phone, addr, deliveryNote };
+    return { rawName, displayName, phone, addr, deliveryNote, saleNote, combinedNote };
   }
 
   function syncDuePaymentLock() {
@@ -501,11 +504,11 @@
 
     if (c.short) {
       h = `<div class="note bad">আরও ${tk(c.short)} কম আছে</div>`;
+    } else if (c.T > 0 && c.due > 0 && !isPendingDeliveryMode()) {
+      h = `<div class="note bad">বাকি থাকবে: ${tk(c.due)}</div>`;
     } else if (reqDetails && missingFields.length) {
       const reasonPrefix = isDueOrPartialPayment() ? "বাকীতে বিক্রির জন্য" : "হোম ডেলিভারির জন্য";
       h = `<div class="note bad">${reasonPrefix} ${missingFields.join(", ")} অবশ্যই পূরণ করুন</div>`;
-    } else if (dueSelected) {
-      h = `<div class="note bad">বাকি থাকবে ${tk(c.T)} (${esc(cust.displayName)})</div>`;
     } else if (c.chg > 0) {
       h = `<div class="note">ফেরত দিন: ${tk(c.chg)}</div>`;
     } else if (c.dc > 0) {
@@ -516,7 +519,7 @@
     const f = $("fin");
     if (f) {
       f.disabled = !S.cart.length || c.short > 0 || (reqDetails && missingFields.length > 0);
-      f.textContent = dueSelected ? "বাকি বিক্রয় সম্পন্ন করুন" : "বিক্রয় সম্পন্ন করুন";
+      f.textContent = (dueSelected || c.due > 0) ? "বাকি বিক্রয় সম্পন্ন করুন" : "বিক্রয় সম্পন্ন করুন";
     }
     if ($("can")) $("can").disabled = !S.cart.length;
   }
@@ -530,6 +533,7 @@
     if ($("cph")) $("cph").value = "";
     if ($("cad")) $("cad").value = "";
     if ($("dnote")) $("dnote").value = "";
+    if ($("snote")) $("snote").value = "";
     if ($("dtype")) $("dtype").value = "counter";
     if ($("pm")) {
       $("pm").disabled = false;
@@ -642,7 +646,7 @@
           refId: billNo,
           status: payMode === "pending_delivery" ? "pending_delivery" : "due",
           items: saleItems,
-          note: cust.deliveryNote || ((showDeliveryBox ? "হোম ডেলিভারি" : "POS বাকি বিক্রয়") + " (" + billNo + ")")
+          note: cust.combinedNote || ((showDeliveryBox ? "হোম ডেলিভারি" : "POS বাকি বিক্রয়") + " (" + billNo + ")")
         });
         try {
           localStorage.setItem("ts_dues_v1", JSON.stringify(currentDues));
@@ -665,6 +669,8 @@
         deliveryCharge: deliveryCharge,
         itemsSubtotal: itemsTotalAmt,
         deliveryNote: cust.deliveryNote || "",
+        note: cust.saleNote || "",
+        combinedNote: cust.combinedNote || "",
         items: saleItems,
         total: totalAmt,
         paid: paidAmt,
@@ -687,7 +693,7 @@
       (cust.phone ? `<div class="l"><span>ফোন</span><span>${esc(cust.phone)}</span></div>` : "") +
       (cust.addr ? `<div class="l"><span>ঠিকানা</span><span>${esc(cust.addr)}</span></div>` : "") +
       (showDeliveryBox ? `<div class="l"><span>ডেলিভারি</span><span>${homeDeliv ? "হোম ডেলিভারি" : "শপ/কাউন্টার (ডেলিভারি চার্জসহ)"}</span></div>` : "") +
-      (cust.deliveryNote ? `<div class="l"><span>নোট</span><span>${esc(cust.deliveryNote)}</span></div>` : "");
+      (cust.combinedNote ? `<div class="l"><span>নোট</span><span>${esc(cust.combinedNote)}</span></div>` : "");
 
     if ($("rc")) {
       $("rc").innerHTML =
@@ -728,6 +734,7 @@
     S.dm = "tk";
     S.paid = "";
     S.recv = "";
+    S.snote = "";
     S.m = "cash";
     S.ct = "retail";
     S.manualHomeDelivery = false;
@@ -860,6 +867,7 @@
   }
   if ($("cad")) $("cad").oninput = tots;
   if ($("dnote")) $("dnote").oninput = tots;
+  if ($("snote")) $("snote").oninput = function () { S.snote = this.value; };
   if ($("dtype")) {
     $("dtype").onchange = function () {
       S.manualHomeDelivery = this.value === "home_delivery";
@@ -907,7 +915,7 @@
     };
   });
 
-  [$("rv"), $("pd"), $("dv"), $("dcharge"), $("cu"), $("cph"), $("cad"), $("dnote")].forEach((el) => {
+  [$("rv"), $("pd"), $("dv"), $("dcharge"), $("cu"), $("cph"), $("cad"), $("dnote"), $("snote")].forEach((el) => {
     if (!el) return;
     el.onkeydown = (ev) => {
       if (ev.key === "Enter") { ev.preventDefault(); sc?.focus(); }
