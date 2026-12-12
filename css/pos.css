@@ -436,19 +436,22 @@ tr.hl td {
 }
 
 .note {
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--gold);
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: #FFE066;
+  border: 1.5px solid #D4A100;
   color: #16211A;
-  font-weight: 700;
-  font-size: 13.5px;
+  font-weight: 600;
+  font-size: clamp(15.5px, 1.75vh, 18.5px);
+  line-height: 1.3;
 }
 
 .note.bad {
   background: #FFF5F5;
   color: var(--rd);
   border: 1.5px solid var(--rd);
-  font-size: 13px;
+  font-weight: 600;
+  font-size: clamp(13.5px, 1.45vh, 15px);
 }
 
 .btn {
