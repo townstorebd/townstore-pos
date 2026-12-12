@@ -787,18 +787,24 @@ footer {
     margin: 5px 0;
   }
   .rc-logo-wrap {
-    display: flex !important;
-    justify-content: center !important;
-    margin: 2px 0 6px !important;
-  }
-  .rc-logo {
-    max-height: 26px !important;
-    max-width: 110px !important;
-    filter: grayscale(100%) brightness(0) contrast(1000%) !important;
-    -webkit-filter: grayscale(100%) brightness(0) contrast(1000%) !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+
+.rc-logo {
+  max-height: 30px;
+  max-width: 125px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  /* স্ক্রিন ও প্রিন্ট—উভয় জায়গায় লোগো একদম কালো দেখাবে */
+  filter: grayscale(100%) brightness(0) contrast(1000%) !important;
+  -webkit-filter: grayscale(100%) brightness(0) contrast(1000%) !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 @media print {
