@@ -483,8 +483,10 @@ tr.hl td {
 
 #rt {
   background: var(--soft);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--gr);
+  font-size: clamp(15px, 1.65vh, 17.5px);
+  min-height: 34px;
 }
 
 .dcin {
