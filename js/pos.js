@@ -694,7 +694,21 @@
       (cust.addr ? `<div class="l"><span>ঠিকানা</span><span>${esc(cust.addr)}</span></div>` : "") +
       (showDeliveryBox ? `<div class="l"><span>ডেলিভারি</span><span>${homeDeliv ? "হোম ডেলিভারি" : "শপ/কাউন্টার (ডেলিভারি চার্জসহ)"}</span></div>` : "") +
       (cust.combinedNote ? `<div class="l"><span>নোট</span><span>${esc(cust.combinedNote)}</span></div>` : "");
-
+    const shopMetaHtml = `
+      <div class="rc-shop-info">
+        <div class="rc-shop-line">
+          <svg class="rc-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/>
+          </svg>
+          <span>H-11, R-12, Merul Badda, DIT project, Dhaka</span>
+        </div>
+        <div class="rc-shop-line">
+          <svg class="rc-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6.62 10.79a15.053 15.053 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.24 1.01l-2.21 2.2z"/>
+          </svg>
+          <span>01720003870</span>
+        </div>
+      </div>`;
     if ($("rc")) {
       $("rc").innerHTML =
         `<div class="ok">বিক্রয় সম্পন্ন হয়েছে</div>
