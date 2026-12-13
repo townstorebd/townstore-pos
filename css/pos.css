@@ -902,14 +902,17 @@ footer {
     margin-bottom: 6px;
   }
   .rc-shop-line {
-    display: inline-flex;
+    display: flex;
     align-items: flex-start;
     justify-content: center;
     gap: 4px;
-    width: auto;
-    max-width: 100%;
+    width: 100%;
     margin-top: 2px;
     text-align: center;
+  }
+  .rc-shop-line .rc-addr-text {
+    text-align: center;
+    word-break: break-word;
   }
   .rc .rc-ico,
   .rc-ico {
@@ -924,4 +927,3 @@ footer {
     margin-top: 2px !important;
     fill: #000000 !important;
   }
-}
