@@ -817,12 +817,13 @@ footer {
 @media print {
   @page {
     size: 58mm auto;
-    margin: 2mm;
+    margin: 1.5mm 2.5mm;
   }
   html, body {
     height: auto;
-    width: 54mm;
-    margin: 0;
+    width: 100%;
+    max-width: 53mm;
+    margin: 0 auto;
     padding: 0;
     overflow: visible;
     display: block;
@@ -841,41 +842,70 @@ footer {
     position: static;
     background: none;
     padding: 0;
+    display: block;
   }
   .rc {
-    width: 54mm;
-    max-width: 54mm;
+    width: 100%;
+    max-width: 53mm;
     max-height: none;
-    padding: 0;
+    padding: 0 1mm 14px;
     border-radius: 0;
-    font-size: 11px;
-    line-height: 1.3;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
     color: #000000;
+    overflow: visible;
   }
   .rc .l {
-    padding: 2px 0;
-    gap: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 2.5px 0;
+  }
+  .rc .l > span:first-child,
+  .rc .l > b:first-child {
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+  }
+  .rc .l > span:last-child,
+  .rc .l > b:last-child {
+    flex-shrink: 0;
+    white-space: nowrap;
+    text-align: right;
   }
   .rc hr {
-    border-top: 1px dashed #000000;
-    margin: 5px 0;
+    border: 0;
+    border-top: 1.5px dashed #000000;
+    margin: 6px 0;
   }
   .rc-logo-wrap {
     display: flex !important;
     justify-content: center !important;
-    margin: 2px 0 4px !important;
+    margin: 2px 0 5px !important;
   }
   .rc-logo {
-    max-height: 24px !important;
-    max-width: 105px !important;
-    filter: grayscale(100%) contrast(150%) !important;
-    -webkit-filter: grayscale(100%) contrast(150%) !important;
+    max-height: 26px !important;
+    max-width: 112px !important;
+    filter: grayscale(100%) contrast(220%) !important;
+    -webkit-filter: grayscale(100%) contrast(220%) !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
   .rc-shop-info {
-    font-size: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
     color: #000000;
+    margin-bottom: 6px;
+  }
+  .rc-shop-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 2px;
   }
   .rc .rc-ico,
   .rc-ico {
@@ -887,6 +917,6 @@ footer {
     max-height: 11px !important;
     flex: 0 0 11px !important;
     display: inline-block !important;
-    fill: currentColor !important;
+    fill: #000000 !important;
   }
 }
