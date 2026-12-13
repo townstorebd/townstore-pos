@@ -726,7 +726,7 @@
         `<hr>` +
         (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
         (deliveryCharge > 0 ? `<div class="l"><span>ডেলিভারি চার্জ</span><span>+ ${tk(deliveryCharge)}</span></div>` : "") +
-        `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>
+        `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>` +
         `<div class="l"><span>পরিশোধ · ${esc(PM[payMode] || "ক্যাশ")}</span><span>${tk(paidAmt)}</span></div>` +
         (c.chg ? `<div class="l"><span>ফেরত</span><span>${tk(c.chg)}</span></div>` : "") +
         (dueAmt ? `<div class="l"><b>বাকি</b><b>${tk(dueAmt)}</b></div>` : "") +
