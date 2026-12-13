@@ -7,8 +7,119 @@
   <link rel="stylesheet" href="css/style.css" />
   <!-- বারকোড জেনারেট করার লাইব্রেরি -->
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <style>
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .auth-overlay.hidden {
+      display: none;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.25);
+    }
+    .auth-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+    }
+    .auth-card p {
+      margin: 0 0 16px;
+      font-size: 0.9rem;
+      color: #475569;
+    }
+    .auth-field {
+      margin-bottom: 12px;
+    }
+    .auth-field label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .auth-field input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      box-sizing: border-box;
+    }
+    .auth-error {
+      color: #b91c1c;
+      font-size: 0.86rem;
+      margin-bottom: 10px;
+      min-height: 18px;
+    }
+    .auth-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: #14532d;
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .user-session-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: 10px;
+      flex-wrap: wrap;
+    }
+    .user-badge {
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .logout-mini-btn {
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
 </head>
 <body>
+
+  <!-- লগইন ওভারলে -->
+  <div id="auth-overlay" class="auth-overlay no-print">
+    <div class="auth-card">
+      <h2>TownStore লগইন</h2>
+      <p>আপনার User ID ও Password দিয়ে প্রবেশ করুন</p>
+      <form id="ts-login-form">
+        <div class="auth-field">
+          <label for="login-user-id">User ID</label>
+          <input type="text" id="login-user-id" autocomplete="username" placeholder="যেমন: admin1" required />
+        </div>
+        <div class="auth-field">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="পাসওয়ার্ড লিখুন" required />
+        </div>
+        <div id="auth-error-msg" class="auth-error"></div>
+        <button type="submit" class="auth-btn">লগইন করুন</button>
+      </form>
+    </div>
+  </div>
 
   <!-- টপ বার (প্রিন্টের সময় লুকানো থাকবে) -->
   <header class="topbar no-print">
@@ -16,13 +127,17 @@
       <h1>TownStore <span>POS & হিসাব</span></h1>
     </div>
     <nav class="nav-tabs">
-      <button class="tab-btn active" data-tab="products-tab">পণ্য ও বারকোড</button>
+      <button class="tab-btn active" data-tab="products-tab" data-admin-only="true">পণ্য ও বারকোড</button>
       <a href="pos.html" class="tab-btn nav-btn">POS সেল</a>
-      <a href="accounts.html" class="tab-btn nav-btn">ক্রয়, খরচ ও বাকি</a>
+      <a href="accounts.html" class="tab-btn nav-btn" data-admin-only="true">ক্রয়, খরচ ও বাকি</a>
+      <div id="user-session-bar" class="user-session-bar" style="display: none;">
+        <span id="current-user-label" class="user-badge"></span>
+        <button type="button" id="ts-logout-btn" class="logout-mini-btn">লগআউট</button>
+      </div>
     </nav>
   </header>
 
-  <main class="container no-print">
+  <main class="container no-print" id="main-protected-content" style="display: none;">
     <!-- সেকশন ১: পণ্য ও বারকোড স্টিকার মডিউল -->
     <section id="products-tab" class="tab-content active">
 
@@ -438,6 +553,102 @@
 
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>
+
+  <!-- ইউজার ও রোল লগইন কন্ট্রোল (২ জন Admin, ৩ জন Salesman) -->
+  <script>
+    (function () {
+      const SESSION_KEY = "townstore_auth_session_v1";
+
+      // প্রয়োজন অনুযায়ী পাসওয়ার্ডগুলো বদলে নেবেন
+      const USERS = {
+        admin1: { password: "ChangeAdmin1@123", name: "Admin 1", role: "admin" },
+        admin2: { password: "ChangeAdmin2@123", name: "Admin 2", role: "admin" },
+        sales1: { password: "ChangeSales1@123", name: "Salesman 1", role: "salesman" },
+        sales2: { password: "ChangeSales2@123", name: "Salesman 2", role: "salesman" },
+        sales3: { password: "ChangeSales3@123", name: "Salesman 3", role: "salesman" }
+      };
+
+      function getSession() {
+        try {
+          return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function setSession(userObj) {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+          userId: userObj.userId,
+          name: userObj.name,
+          role: userObj.role,
+          loggedInAt: Date.now()
+        }));
+      }
+
+      function clearSession() {
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+
+      function applyRoleUI(session) {
+        const overlay = document.getElementById("auth-overlay");
+        const mainContent = document.getElementById("main-protected-content");
+        const sessionBar = document.getElementById("user-session-bar");
+        const userLabel = document.getElementById("current-user-label");
+
+        if (!session || !session.role) {
+          overlay?.classList.remove("hidden");
+          if (mainContent) mainContent.style.display = "none";
+          if (sessionBar) sessionBar.style.display = "none";
+          return;
+        }
+
+        // Salesman হলে index.html-এ না রেখে সরাসরি POS সেলে পাঠাবে
+        if (session.role === "salesman") {
+          window.location.replace("pos.html");
+          return;
+        }
+
+        // Admin হলে পুরো index.html দেখানো হবে
+        overlay?.classList.add("hidden");
+        if (mainContent) mainContent.style.display = "";
+        if (sessionBar) sessionBar.style.display = "flex";
+        if (userLabel) {
+          userLabel.textContent = `${session.name} (${session.userId}) • Admin`;
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const current = getSession();
+        applyRoleUI(current);
+
+        const loginForm = document.getElementById("ts-login-form");
+        const errorEl = document.getElementById("auth-error-msg");
+
+        loginForm?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const uid = (document.getElementById("login-user-id")?.value || "").trim();
+          const pass = document.getElementById("login-password")?.value || "";
+          const matched = USERS[uid];
+
+          if (!matched || matched.password !== pass) {
+            if (errorEl) errorEl.textContent = "ভুল User ID অথবা Password দিয়েছেন।";
+            return;
+          }
+
+          if (errorEl) errorEl.textContent = "";
+          setSession({ userId: uid, name: matched.name, role: matched.role });
+          applyRoleUI(getSession());
+        });
+
+        document.getElementById("ts-logout-btn")?.addEventListener("click", () => {
+          clearSession();
+          window.location.reload();
+        });
+      });
+    })();
+  </script>
+
+  <!-- ক্লাউড সিঙ্ক স্ক্রিপ্ট -->
   <script>
     (function () {
       const SYNC_URL = "https://townstore-sync.info-townstore.workers.dev/state";
