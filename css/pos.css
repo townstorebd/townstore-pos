@@ -266,6 +266,10 @@ td {
   font-size: 15px;
 }
 
+td.nowrap {
+  white-space: nowrap;
+}
+
 .r {
   text-align: right;
 }
@@ -281,20 +285,32 @@ tr.hl td {
 .q {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .q button {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 7px;
   border: 2px solid var(--gr);
   background: var(--sf);
   color: var(--gr);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   line-height: 1;
+}
+
+.q input.qin {
+  width: 46px;
+  height: 28px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 15px;
+  border: 1.5px solid var(--ln);
+  border-radius: 7px;
+  background: var(--bg);
+  padding: 0 3px;
 }
 
 .q output {
@@ -302,6 +318,13 @@ tr.hl td {
   text-align: center;
   font-weight: 700;
   font-size: 16px;
+}
+
+.q .qunit {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--mu);
+  margin-left: 1px;
 }
 
 .del-btn {
@@ -681,6 +704,57 @@ footer {
   margin-bottom: 10px;
 }
 
+.rc-logo-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 4px 0 4px;
+}
+
+.rc-logo {
+  max-height: 28px;
+  max-width: 115px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  filter: grayscale(100%) brightness(0) contrast(1000%) !important;
+  -webkit-filter: grayscale(100%) brightness(0) contrast(1000%) !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.rc-shop-info {
+  text-align: center;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #16211A;
+}
+
+.rc-shop-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.rc .rc-ico,
+.rc-ico {
+  width: 13px !important;
+  height: 13px !important;
+  min-width: 13px !important;
+  max-width: 13px !important;
+  min-height: 13px !important;
+  max-height: 13px !important;
+  flex: 0 0 13px !important;
+  display: inline-block !important;
+  vertical-align: -2px !important;
+  fill: currentColor !important;
+}
+
 .rc .acts {
   display: flex;
   gap: 8px;
@@ -787,59 +861,6 @@ footer {
     margin: 5px 0;
   }
   .rc-logo-wrap {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: 4px 0 4px;
-}
-
-.rc-logo {
-  max-height: 28px;
-  max-width: 115px;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  display: block;
-  /* স্ক্রিন ও প্রিন্ট—উভয় জায়গায় লোগো একদম কালো দেখাবে */
-  filter: grayscale(100%) brightness(0) contrast(1000%) !important;
-  -webkit-filter: grayscale(100%) brightness(0) contrast(1000%) !important;
-  -webkit-print-color-adjust: exact !important;
-  print-color-adjust: exact !important;
-}
-
-.rc-shop-info {
-  text-align: center;
-  margin-bottom: 6px;
-  font-size: 12px;
-  line-height: 1.35;
-  color: #16211A;
-}
-
-.rc-shop-line {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 100%;
-  margin-top: 2px;
-}
-
-.rc .rc-ico,
-.rc-ico {
-  width: 13px !important;
-  height: 13px !important;
-  min-width: 13px !important;
-  max-width: 13px !important;
-  min-height: 13px !important;
-  max-height: 13px !important;
-  flex: 0 0 13px !important;
-  display: inline-block !important;
-  vertical-align: -2px !important;
-  fill: currentColor !important;
-}
-
-@media print {
-  .rc-logo-wrap {
     display: flex !important;
     justify-content: center !important;
     margin: 2px 0 4px !important;
@@ -868,26 +889,4 @@ footer {
     display: inline-block !important;
     fill: currentColor !important;
   }
-}
-.q input.qin {
-  width: 62px;
-  height: 32px;
-  text-align: center;
-  font-weight: 700;
-  font-size: 15.5px;
-  border: 1.5px solid var(--ln);
-  border-radius: 7px;
-  background: var(--bg);
-  padding: 0 4px;
-}
-
-td.nowrap {
-  white-space: nowrap;
-}
-
-.q .qunit {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--mu);
-  margin-left: 2px;
 }
