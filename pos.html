@@ -6,26 +6,143 @@
   <title>টাউনস্টোর – POS সেল কাউন্টার</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/pos.css">
+  <style>
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .auth-overlay.hidden {
+      display: none;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.25);
+    }
+    .auth-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+    }
+    .auth-card p {
+      margin: 0 0 16px;
+      font-size: 0.9rem;
+      color: #475569;
+    }
+    .auth-field {
+      margin-bottom: 12px;
+    }
+    .auth-field label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .auth-field input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      box-sizing: border-box;
+    }
+    .auth-error {
+      color: #b91c1c;
+      font-size: 0.86rem;
+      margin-bottom: 10px;
+      min-height: 18px;
+    }
+    .auth-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: #14532d;
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .user-session-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: 8px;
+      flex-wrap: wrap;
+    }
+    .user-badge {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .logout-mini-btn {
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+  </style>
 </head>
 <body>
+  <!-- লগইন ওভারলে -->
+  <div id="auth-overlay" class="auth-overlay no-print">
+    <div class="auth-card">
+      <h2>TownStore লগইন</h2>
+      <p>আপনার User ID ও Password দিয়ে প্রবেশ করুন</p>
+      <form id="ts-login-form">
+        <div class="auth-field">
+          <label for="login-user-id">User ID</label>
+          <input type="text" id="login-user-id" autocomplete="username" placeholder="যেমন: sales1 বা admin1" required />
+        </div>
+        <div class="auth-field">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="পাসওয়ার্ড লিখুন" required />
+        </div>
+        <div id="auth-error-msg" class="auth-error"></div>
+        <button type="submit" class="auth-btn">লগইন করুন</button>
+      </form>
+    </div>
+  </div>
+
   <header class="top-nav">
     <div class="brand-wrap">
       <b>TownStore</b>
       <span class="sub-badge">POS &amp; হিসাব</span>
     </div>
     <nav class="nav-actions" aria-label="প্রধান মেনু">
-      <a href="index.html" class="nav-btn">পণ্য ও বারকোড</a>
+      <a href="index.html" class="nav-btn" data-admin-only="true">পণ্য ও বারকোড</a>
       <a href="pos.html" class="nav-btn active">POS সেল</a>
-      <a href="accounts.html" class="nav-btn">ক্রয়, খরচ ও বাকি</a>
+      <a href="accounts.html" class="nav-btn" data-admin-only="true">ক্রয়, খরচ ও বাকি</a>
     </nav>
     <div class="meta">
       <span id="inv"></span>
       <span>·</span>
       <span id="dt"></span>
+      <div id="user-session-bar" class="user-session-bar" style="display: none;">
+        <span id="current-user-label" class="user-badge"></span>
+        <button type="button" id="ts-logout-btn" class="logout-mini-btn">লগআউট</button>
+      </div>
     </div>
   </header>
 
-  <div class="app">
+  <div class="app" id="pos-protected-app" style="display: none;">
     <section class="left">
       <div class="scan">
         <input id="sc" type="text" autocomplete="off" spellcheck="false"
@@ -133,6 +250,100 @@
   </footer>
 
   <div class="ov hide" id="ov"><div class="rc" id="rc" role="dialog" aria-modal="true" aria-label="রসিদ"></div></div>
+
+  <!-- ইউজার ও রোল লগইন কন্ট্রোল (২ জন Admin, ৩ জন Salesman) -->
+  <script>
+    (function () {
+      const SESSION_KEY = "townstore_auth_session_v1";
+
+      // index.html-এর সাথে মিলিয়ে একই ইউজার/পাসওয়ার্ড রাখবেন
+      const USERS = {
+        admin1: { password: "ChangeAdmin1@123", name: "Admin 1", role: "admin" },
+        admin2: { password: "ChangeAdmin2@123", name: "Admin 2", role: "admin" },
+        sales1: { password: "ChangeSales1@123", name: "Salesman 1", role: "salesman" },
+        sales2: { password: "ChangeSales2@123", name: "Salesman 2", role: "salesman" },
+        sales3: { password: "ChangeSales3@123", name: "Salesman 3", role: "salesman" }
+      };
+
+      function getSession() {
+        try {
+          return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function setSession(userObj) {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+          userId: userObj.userId,
+          name: userObj.name,
+          role: userObj.role,
+          loggedInAt: Date.now()
+        }));
+      }
+
+      function clearSession() {
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+
+      function applyRoleUI(session) {
+        const overlay = document.getElementById("auth-overlay");
+        const appEl = document.getElementById("pos-protected-app");
+        const sessionBar = document.getElementById("user-session-bar");
+        const userLabel = document.getElementById("current-user-label");
+        const adminOnlyEls = document.querySelectorAll('[data-admin-only="true"]');
+
+        if (!session || !session.role) {
+          overlay?.classList.remove("hidden");
+          if (appEl) appEl.style.display = "none";
+          if (sessionBar) sessionBar.style.display = "none";
+          adminOnlyEls.forEach((el) => { el.style.display = "none"; });
+          return;
+        }
+
+        overlay?.classList.add("hidden");
+        if (appEl) appEl.style.display = "";
+        if (sessionBar) sessionBar.style.display = "inline-flex";
+
+        const isAdmin = session.role === "admin";
+        adminOnlyEls.forEach((el) => {
+          el.style.display = isAdmin ? "" : "none";
+        });
+
+        if (userLabel) {
+          userLabel.textContent = `${session.name} (${session.userId}) • ${isAdmin ? "Admin" : "Salesman"}`;
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        applyRoleUI(getSession());
+
+        const loginForm = document.getElementById("ts-login-form");
+        const errorEl = document.getElementById("auth-error-msg");
+
+        loginForm?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const uid = (document.getElementById("login-user-id")?.value || "").trim();
+          const pass = document.getElementById("login-password")?.value || "";
+          const matched = USERS[uid];
+
+          if (!matched || matched.password !== pass) {
+            if (errorEl) errorEl.textContent = "ভুল User ID অথবা Password দিয়েছেন।";
+            return;
+          }
+
+          if (errorEl) errorEl.textContent = "";
+          setSession({ userId: uid, name: matched.name, role: matched.role });
+          applyRoleUI(getSession());
+        });
+
+        document.getElementById("ts-logout-btn")?.addEventListener("click", () => {
+          clearSession();
+          window.location.reload();
+        });
+      });
+    })();
+  </script>
 
   <script src="js/storage.js"></script>
   <script src="js/pos.js"></script>
