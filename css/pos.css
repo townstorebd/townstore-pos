@@ -790,12 +790,12 @@ footer {
   display: flex;
   justify-content: center;
   align-items: center;
-  margin: 4px 0 8px;
+  margin: 4px 0 4px;
 }
 
 .rc-logo {
-  max-height: 30px;
-  max-width: 125px;
+  max-height: 28px;
+  max-width: 115px;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -807,19 +807,53 @@ footer {
   print-color-adjust: exact !important;
 }
 
+.rc-shop-info {
+  text-align: center;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #16211A;
+}
+
+.rc-shop-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.rc-ico {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
 @media print {
   .rc-logo-wrap {
     display: flex !important;
     justify-content: center !important;
+    margin: 2px 0 4px !important;
   }
   .rc-logo {
-    filter: none !important;
-    -webkit-filter: none !important;
+    max-height: 24px !important;
+    max-width: 105px !important;
+    filter: grayscale(100%) brightness(0) contrast(1000%) !important;
+    -webkit-filter: grayscale(100%) brightness(0) contrast(1000%) !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+  .rc-shop-info {
+    font-size: 10px;
+    color: #000000;
+  }
+  .rc-ico {
+    width: 10px;
+    height: 10px;
+  }
 }
-
 .q input.qin {
   width: 62px;
   height: 32px;
