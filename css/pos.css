@@ -824,11 +824,18 @@ footer {
   margin-top: 2px;
 }
 
+.rc .rc-ico,
 .rc-ico {
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-  fill: currentColor;
+  width: 13px !important;
+  height: 13px !important;
+  min-width: 13px !important;
+  max-width: 13px !important;
+  min-height: 13px !important;
+  max-height: 13px !important;
+  flex: 0 0 13px !important;
+  display: inline-block !important;
+  vertical-align: -2px !important;
+  fill: currentColor !important;
 }
 
 @media print {
