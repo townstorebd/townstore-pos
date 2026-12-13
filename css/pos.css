@@ -817,12 +817,12 @@ footer {
 @media print {
   @page {
     size: 58mm auto;
-    margin: 1.5mm 2.5mm;
+    margin: 1.5mm 3.5mm;
   }
   html, body {
     height: auto;
     width: 100%;
-    max-width: 53mm;
+    max-width: 51mm;
     margin: 0 auto;
     padding: 0;
     overflow: visible;
@@ -846,11 +846,11 @@ footer {
   }
   .rc {
     width: 100%;
-    max-width: 53mm;
+    max-width: 51mm;
     max-height: none;
-    padding: 0 1mm 14px;
+    padding: 0 1.5mm 16px;
     border-radius: 0;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     line-height: 1.35;
     color: #000000;
@@ -894,6 +894,7 @@ footer {
     print-color-adjust: exact !important;
   }
   .rc-shop-info {
+    text-align: center;
     font-size: 11px;
     font-weight: 600;
     line-height: 1.35;
@@ -901,11 +902,14 @@ footer {
     margin-bottom: 6px;
   }
   .rc-shop-line {
-    display: flex;
-    align-items: center;
+    display: inline-flex;
+    align-items: flex-start;
     justify-content: center;
     gap: 4px;
+    width: auto;
+    max-width: 100%;
     margin-top: 2px;
+    text-align: center;
   }
   .rc .rc-ico,
   .rc-ico {
@@ -917,6 +921,7 @@ footer {
     max-height: 11px !important;
     flex: 0 0 11px !important;
     display: inline-block !important;
+    margin-top: 2px !important;
     fill: #000000 !important;
   }
 }
