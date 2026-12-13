@@ -849,9 +849,17 @@ footer {
     font-size: 10px;
     color: #000000;
   }
+  .rc .rc-ico,
   .rc-ico {
-    width: 10px;
-    height: 10px;
+    width: 11px !important;
+    height: 11px !important;
+    min-width: 11px !important;
+    max-width: 11px !important;
+    min-height: 11px !important;
+    max-height: 11px !important;
+    flex: 0 0 11px !important;
+    display: inline-block !important;
+    fill: currentColor !important;
   }
 }
 .q input.qin {
