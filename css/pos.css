@@ -860,18 +860,18 @@ footer {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 6px;
+    gap: 8px;
     padding: 2.5px 0;
   }
   .rc .l > span:first-child,
   .rc .l > b:first-child {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     word-break: break-word;
   }
   .rc .l > span:last-child,
   .rc .l > b:last-child {
-    flex-shrink: 0;
+    flex: 0 0 auto;
     white-space: nowrap;
     text-align: right;
   }
