@@ -20,6 +20,7 @@
     .main-nav { display: flex; gap: 8px; flex-wrap: wrap; }
     .nav-link { text-decoration: none; color: #334155; padding: 6px 12px; border-radius: 6px; font-weight: 600; font-size: 0.9rem; }
     .nav-link.active { background: #0f766e; color: #fff; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .page-container { max-width: 1280px; margin: 16px auto; padding: 0 16px; }
     .filter-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 14px; }
     .chip-group, .date-range-group, .print-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -47,9 +48,93 @@
     .empty-cell { text-align: center !important; color: #64748b; }
     .print-sheet { display: none; }
     @media print { .no-print, .page-container { display: none !important; } .print-sheet { display: block !important; } }
+
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .auth-overlay.hidden { display: none; }
+    .auth-card {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.25);
+    }
+    .auth-card h2 { margin: 0 0 6px; font-size: 1.25rem; }
+    .auth-card p { margin: 0 0 16px; font-size: 0.9rem; color: #475569; }
+    .auth-field { margin-bottom: 12px; }
+    .auth-field label { display: block; font-size: 0.88rem; font-weight: 600; margin-bottom: 5px; }
+    .auth-field input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      box-sizing: border-box;
+    }
+    .auth-error { color: #b91c1c; font-size: 0.86rem; margin-bottom: 10px; min-height: 18px; }
+    .auth-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: #0f766e;
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .user-badge {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .logout-mini-btn {
+      background: #b91c1c;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
+  <!-- লগইন ওভারলে -->
+  <div id="auth-overlay" class="auth-overlay no-print">
+    <div class="auth-card">
+      <h2>TownStore লগইন</h2>
+      <p>অ্যাকাউন্টস সেকশনে প্রবেশ করতে Admin ID ও Password দিন</p>
+      <form id="ts-login-form">
+        <div class="auth-field">
+          <label for="login-user-id">User ID</label>
+          <input type="text" id="login-user-id" autocomplete="username" placeholder="যেমন: admin1" required />
+        </div>
+        <div class="auth-field">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="পাসওয়ার্ড লিখুন" required />
+        </div>
+        <div id="auth-error-msg" class="auth-error"></div>
+        <button type="submit" class="auth-btn">লগইন করুন</button>
+      </form>
+    </div>
+  </div>
+
   <header class="app-header no-print">
     <div class="brand-wrap">
       <div class="brand-logo" aria-hidden="true">TS</div>
@@ -60,18 +145,21 @@
     </div>
 
     <nav class="main-nav" aria-label="Primary Navigation">
-      <a href="index.html" class="nav-link">POS Billing</a>
-      <a href="accounts.html" class="nav-link active" aria-current="page">Accounts</a>
-      <a href="reports.html" class="nav-link">Reports</a>
-      <a href="inventory.html" class="nav-link">Inventory</a>
+      <a href="index.html" class="nav-link">পণ্য ও বারকোড</a>
+      <a href="pos.html" class="nav-link">POS সেল</a>
+      <a href="accounts.html" class="nav-link active" aria-current="page">ক্রয়, খরচ ও বাকি</a>
     </nav>
 
     <div class="header-actions">
       <span id="cloud-sync-status" class="sync-badge">Sync Ready</span>
+      <div id="user-session-bar" style="display: none; align-items: center; gap: 8px;">
+        <span id="current-user-label" class="user-badge"></span>
+        <button type="button" id="ts-logout-btn" class="logout-mini-btn">লগআউট</button>
+      </div>
     </div>
   </header>
 
-  <main class="page-container">
+  <main class="page-container" id="accounts-protected-main" style="display: none;">
     <section class="filter-bar no-print" aria-label="Date Filter and Print Controls">
       <div class="chip-group" role="group" aria-label="Quick Period">
         <button type="button" class="chip" aria-pressed="true">Today</button>
@@ -156,6 +244,96 @@
     </div>
     <div id="print-body"></div>
   </div>
+
+  <!-- ইউজার ও রোল লগইন কন্ট্রোল (২ জন Admin, ৩ জন Salesman) -->
+  <script>
+    (function () {
+      const SESSION_KEY = "townstore_auth_session_v1";
+
+      const USERS = {
+        admin1: { password: "ChangeAdmin1@123", name: "Admin 1", role: "admin" },
+        admin2: { password: "ChangeAdmin2@123", name: "Admin 2", role: "admin" },
+        sales1: { password: "ChangeSales1@123", name: "Salesman 1", role: "salesman" },
+        sales2: { password: "ChangeSales2@123", name: "Salesman 2", role: "salesman" },
+        sales3: { password: "ChangeSales3@123", name: "Salesman 3", role: "salesman" }
+      };
+
+      function getSession() {
+        try {
+          return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function setSession(userObj) {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+          userId: userObj.userId,
+          name: userObj.name,
+          role: userObj.role,
+          loggedInAt: Date.now()
+        }));
+      }
+
+      function clearSession() {
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+
+      function applyRoleUI(session) {
+        const overlay = document.getElementById("auth-overlay");
+        const mainEl = document.getElementById("accounts-protected-main");
+        const sessionBar = document.getElementById("user-session-bar");
+        const userLabel = document.getElementById("current-user-label");
+
+        if (!session || !session.role) {
+          overlay?.classList.remove("hidden");
+          if (mainEl) mainEl.style.display = "none";
+          if (sessionBar) sessionBar.style.display = "none";
+          return;
+        }
+
+        if (session.role === "salesman") {
+          window.location.replace("pos.html");
+          return;
+        }
+
+        overlay?.classList.add("hidden");
+        if (mainEl) mainEl.style.display = "";
+        if (sessionBar) sessionBar.style.display = "inline-flex";
+        if (userLabel) {
+          userLabel.textContent = `${session.name} (${session.userId}) • Admin`;
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        applyRoleUI(getSession());
+
+        const loginForm = document.getElementById("ts-login-form");
+        const errorEl = document.getElementById("auth-error-msg");
+
+        loginForm?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const uid = (document.getElementById("login-user-id")?.value || "").trim();
+          const pass = document.getElementById("login-password")?.value || "";
+          const matched = USERS[uid];
+
+          if (!matched || matched.password !== pass) {
+            if (errorEl) errorEl.textContent = "ভুল User ID অথবা Password দিয়েছেন।";
+            return;
+          }
+
+          if (errorEl) errorEl.textContent = "";
+          setSession({ userId: uid, name: matched.name, role: matched.role });
+          applyRoleUI(getSession());
+        });
+
+        document.getElementById("ts-logout-btn")?.addEventListener("click", () => {
+          clearSession();
+          window.location.reload();
+        });
+      });
+    })();
+  </script>
 
   <script src="./js/cloud-sync.js"></script>
   <script src="./js/accounts.js"></script>
