@@ -715,8 +715,8 @@
         `<div class="ok">বিক্রয় সম্পন্ন হয়েছে</div>
         <div class="rc-logo-wrap"><img src="images/townstore-logo.png" alt="TownStore" class="rc-logo" onerror="this.onerror=null;this.src='images/kaya-logo.png';" /></div>
         ${shopMetaHtml}
-        <div class="l"><span>${invNo()}</span><span>${t.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</span></div>
-        <div class="l"><span>গ্রাহক (${S.ct === "dealer" ? "ডিলার" : "খুচরা"})</span><span>${esc(cust.displayName)}</span></div>
+        <div class="l"><span style="white-space:nowrap;">বিল নং ${invNo()}</span><span>${t.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</span></div>
+        <div class="l"><span style="white-space:nowrap;">গ্রাহক (${S.ct === "dealer" ? "ডিলার" : "খুচরা"})</span><span>${esc(cust.displayName)}</span></div>
         ${custMetaHtml}
         <hr>` +
         saleItems.map((x) => {
