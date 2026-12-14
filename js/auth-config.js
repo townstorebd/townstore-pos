@@ -8,8 +8,8 @@
 
   const USERS = {
     Saiful: { password: "Saiful@061984", name: "Saiful", role: "admin" },
-    admin2: { password: "ChangeAdmin2@123", name: "Admin 2", role: "admin" },
-    sales1: { password: "ChangeSales1@123", name: "Salesman 1", role: "salesman" },
+    Iftekhar: { password: "Iftekhar@041985", name: "Iftekhar", role: "admin" },
+    Monoar: { password: "Monoar@111988", name: "Monoar", role: "salesman" },
     sales2: { password: "ChangeSales2@123", name: "Salesman 2", role: "salesman" },
     sales3: { password: "ChangeSales3@123", name: "Salesman 3", role: "salesman" }
   };
