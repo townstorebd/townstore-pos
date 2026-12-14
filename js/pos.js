@@ -38,6 +38,7 @@
         sku: sku,
         name: cleanName || `Product ${sku}`,
         size: String(item.size ?? item.s ?? "").trim(),
+        costPrice: Number(item.costPrice ?? item.cost_price ?? item.buyPrice ?? 0) || 0,
         sellPrice: Number(item.sellPrice ?? item.sell_price ?? item.p ?? 0) || 0,
         stock: Number(item.stock ?? item.st ?? 0) || 0,
         brand: String(item.brand ?? "Kaya")
@@ -83,6 +84,7 @@
       name: p.name,
       size: p.size,
       brand: p.brand,
+      costPrice: p.costPrice,
       sellPrice: p.sellPrice,
       stock: p.stock
     }));
@@ -117,6 +119,30 @@
     due: "বাকি",
     pending_delivery: "হোম ডেলিভারি (পরে জানা যাবে / Pending)"
   };
+
+  function getActiveSalesmanMeta() {
+    try {
+      if (window.TownStoreAuth && typeof window.TownStoreAuth.getCurrentSalesmanMeta === "function") {
+        return window.TownStoreAuth.getCurrentSalesmanMeta();
+      }
+      const rawSession = sessionStorage.getItem("townstore_auth_session_v1");
+      if (rawSession) {
+        const parsed = JSON.parse(rawSession);
+        if (parsed && parsed.userId) {
+          return {
+            salesmanId: String(parsed.userId),
+            salesmanName: String(parsed.name || parsed.userId),
+            salesmanRole: String(parsed.role || "salesman")
+          };
+        }
+      }
+    } catch (e) {}
+    return {
+      salesmanId: "pos_counter",
+      salesmanName: "POS Counter",
+      salesmanRole: "unknown"
+    };
+  }
 
   function getNextInvoiceSeq() {
     const prefix = "TS-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-";
@@ -551,6 +577,7 @@
   function finish() {
     const c = calc();
     const cust = getCustomerInfo();
+    const salesman = getActiveSalesmanMeta();
     const dueSelected = isDueMode();
     const homeDeliv = isHomeDelivery();
     const showDeliveryBox = isHomeDeliverySelected() || isPendingDeliveryMode();
@@ -579,6 +606,7 @@
         n: l.p.name,
         size: l.p.size || "",
         unit: unitStr,
+        costPrice: Number(l.p.costPrice || 0) || 0,
         price: netPrice,
         p: netPrice,
         qty: l.q,
@@ -596,6 +624,7 @@
 
     const dueAmt = dueSelected ? Math.round(Number(c.T || 0)) : Math.round(Number(c.due || 0));
     const totalAmt = Math.round(Number(c.T || 0));
+    const discountAmt = Math.round(Number(c.d || 0));
     const itemsTotalAmt = Math.max(0, totalAmt - deliveryCharge);
     const paidAmt = dueSelected ? 0 : Math.round(Number(c.paid || 0));
     const billNo = invNo().replace(/^বিল নং\s*/, "").trim();
@@ -645,6 +674,8 @@
           balance: logBalance,
           refId: billNo,
           status: payMode === "pending_delivery" ? "pending_delivery" : "due",
+          salesmanId: salesman.salesmanId,
+          salesmanName: salesman.salesmanName,
           items: saleItems,
           note: cust.combinedNote || ((showDeliveryBox ? "হোম ডেলিভারি" : "POS বাকি বিক্রয়") + " (" + billNo + ")")
         });
@@ -667,10 +698,15 @@
         address: cust.addr || "",
         deliveryType: showDeliveryBox ? "home_delivery" : "counter",
         deliveryCharge: deliveryCharge,
+        discount: discountAmt,
         itemsSubtotal: itemsTotalAmt,
         deliveryNote: cust.deliveryNote || "",
         note: cust.saleNote || "",
         combinedNote: cust.combinedNote || "",
+        salesmanId: salesman.salesmanId,
+        salesmanName: salesman.salesmanName,
+        soldBy: salesman.salesmanName,
+        userId: salesman.salesmanId,
         items: saleItems,
         total: totalAmt,
         paid: paidAmt,
@@ -692,6 +728,7 @@
     const custMetaHtml =
       (cust.phone ? `<div class="l"><span>ফোন</span><span>${esc(cust.phone)}</span></div>` : "") +
       (cust.addr ? `<div class="l"><span>ঠিকানা</span><span>${esc(cust.addr)}</span></div>` : "") +
+      `<div class="l"><span>বিক্রেতা</span><span>${esc(salesman.salesmanName)} (${esc(salesman.salesmanId)})</span></div>` +
       (showDeliveryBox ? `<div class="l"><span>ডেলিভারি</span><span>${homeDeliv ? "হোম ডেলিভারি" : "শপ/কাউন্টার (ডেলিভারি চার্জসহ)"}</span></div>` : "") +
       (cust.combinedNote ? `<div class="l"><span>নোট</span><span>${esc(cust.combinedNote)}</span></div>` : "");
     const shopMetaHtml = `
