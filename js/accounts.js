@@ -1,5 +1,5 @@
 /**
- * TownStore Accounts Module — Clean Ledger & Reset Edition
+ * TownStore Accounts Module — Clean Ledger, Reports & Inventory Edition
  */
 (function () {
   "use strict";
@@ -32,6 +32,8 @@
     "নগদ অ্যাপ",
     "ব্যাংক"
   ];
+
+  const LOW_STOCK_THRESHOLD = 5;
 
   const $ = (id) => document.getElementById(id);
 
@@ -213,9 +215,9 @@
         name: finalName,
         size: cleanSize,
         brand: String(item.brand || "TownStore"),
-        costPrice: toNumber(item.costPrice || item.cost_price || item.buyPrice || 0, 2),
-        sellPrice: toNumber(item.sellPrice || item.sell_price || item.p || 0, 2),
-        stock: toNumber(item.stock || item.st || 0, 3)
+        costPrice: toNumber(item.costPrice ?? item.cost_price ?? item.buyPrice ?? item.buy_price ?? 0, 2),
+        sellPrice: toNumber(item.sellPrice ?? item.sell_price ?? item.p ?? 0, 2),
+        stock: toNumber(item.stock ?? item.st ?? 0, 3)
       };
 
       if (!byKey.has(dedupKey)) {
@@ -569,6 +571,8 @@
 
     if (!pName && lineAmt <= 0) return null;
     return {
+      id: String(it.id || it.productId || ""),
+      sku: String(it.sku || it.b || it.barcode || "").trim(),
       name: pName || "পণ্য",
       qty: qty,
       unit: unit,
@@ -972,26 +976,424 @@
     fSales.forEach((s) => {
       if (typeof s.cogs === "number") {
         cogs += toNumber(s.cogs, 2);
-      } else if (Array.isArray(s.items)) {
-        s.items.forEach((it) => {
-          const prod = products.find((p) => p.id === String(it.id) || p.name === (it.n || it.name));
-          const unitCost = toNumber(it.costPrice || (prod ? prod.costPrice : 0), 2);
-          cogs += unitCost * toNumber(it.q || it.qty, 3);
+      } else {
+        const items = extractItemsFromSaleRecord(s);
+        items.forEach((it) => {
+          const prod = products.find((p) => p.id === String(it.id) || p.name === fixLegacyBangla(it.n || it.name || ""));
+          const unitCost = toNumber(it.costPrice || it.buyPrice || (prod ? prod.costPrice : 0), 2);
+          cogs += unitCost * toNumber(it.q ?? it.qty ?? 1, 3);
         });
       }
     });
 
-    const netProfitLoss = totalSales - cogs - totalExpense;
+    const grossProfit = totalSales - cogs;
+    const netProfitLoss = grossProfit - totalExpense;
     return {
       totalPurchase: totalPurchase,
       totalSales: totalSales,
       cogs: cogs,
+      grossProfit: grossProfit,
       totalExpense: totalExpense,
       netProfitLoss: netProfitLoss,
       filteredPurchases: fPurchases,
       filteredExpenses: fExpenses,
       filteredSales: fSales
     };
+  }
+
+  function normalizePaymentLabel(rawMethod) {
+    const m = String(rawMethod || "").trim();
+    const low = m.toLowerCase();
+    if (!m) return "ক্যাশ";
+    if (low === "cash" || m.includes("ক্যাশ")) return "ক্যাশ";
+    if (low === "bkash" || m.includes("বিকাশ")) return "বিকাশ";
+    if (low === "nagad" || m.includes("নগদ")) return "নগদ অ্যাপ";
+    if (low === "card" || m.includes("কার্ড")) return "কার্ড";
+    if (low === "bank" || m.includes("ব্যাংক")) return "ব্যাংক";
+    if (low === "due" || m.includes("বাকি")) return "বাকি (Due)";
+    if (low === "pending_delivery" || m.includes("পেন্ডিং") || m.includes("ডেলিভারি")) {
+      return "হোম ডেলিভারি / পেন্ডিং";
+    }
+    return m;
+  }
+
+  function computeDetailedSalesReport(bounds) {
+    const fSales = sales.filter((s) => inRange(s.date || s.createdAt || "", bounds));
+    const fExpenses = expenses.filter((e) => inRange(e.date || "", bounds));
+
+    let totalSales = 0;
+    let totalDiscount = 0;
+    let totalDelivery = 0;
+    let cogs = 0;
+
+    const paymentMap = new Map();
+    const salesmanMap = new Map();
+    const productMap = new Map();
+
+    fSales.forEach((s, idx) => {
+      const amt = Math.max(0, toNumber(s.total ?? s.amount ?? 0, 2));
+      const disc = Math.max(0, toNumber(s.discount ?? s.disc ?? 0, 2));
+      const deliv = Math.max(0, toNumber(s.deliveryCharge ?? s.delivery ?? 0, 2));
+
+      totalSales += amt;
+      totalDiscount += disc;
+      totalDelivery += deliv;
+
+      const pmLabel = normalizePaymentLabel(s.paymentMethod || s.method || "cash");
+      if (!paymentMap.has(pmLabel)) {
+        paymentMap.set(pmLabel, { method: pmLabel, count: 0, amount: 0 });
+      }
+      const pmEntry = paymentMap.get(pmLabel);
+      pmEntry.count += 1;
+      pmEntry.amount = Math.round(pmEntry.amount + amt);
+
+      const smLabel = String(
+        s.salesmanName ||
+        s.salesmanId ||
+        s.soldBy ||
+        s.createdBy ||
+        s.userId ||
+        "POS Counter"
+      ).trim() || "POS Counter";
+      if (!salesmanMap.has(smLabel)) {
+        salesmanMap.set(smLabel, { salesman: smLabel, bills: 0, amount: 0 });
+      }
+      const smEntry = salesmanMap.get(smLabel);
+      smEntry.bills += 1;
+      smEntry.amount = Math.round(smEntry.amount + amt);
+
+      const rawItems = extractItemsFromSaleRecord(s);
+      rawItems.forEach((rawIt) => {
+        const norm = normalizeSaleItem(rawIt);
+        if (!norm) return;
+        const matchedProd = products.find(
+          (p) =>
+            (norm.id && p.id === norm.id) ||
+            (norm.sku && p.sku && p.sku.toLowerCase() === norm.sku.toLowerCase()) ||
+            p.name.toLowerCase() === norm.name.toLowerCase()
+        );
+        const unitCost = toNumber(
+          rawIt.costPrice ?? rawIt.buyPrice ?? (matchedProd ? matchedProd.costPrice : 0),
+          2
+        );
+        const itemCogs = unitCost * norm.qty;
+        cogs += itemCogs;
+
+        const pKey = (matchedProd ? matchedProd.sku : norm.sku) || norm.name.toLowerCase();
+        if (!productMap.has(pKey)) {
+          productMap.set(pKey, {
+            sku: (matchedProd && matchedProd.sku) || norm.sku || "-",
+            name: (matchedProd && matchedProd.name) || norm.name,
+            qty: 0,
+            unit: norm.unit || (matchedProd && matchedProd.size) || "",
+            revenue: 0,
+            profit: 0
+          });
+        }
+        const pEntry = productMap.get(pKey);
+        pEntry.qty = toNumber(pEntry.qty + norm.qty, 3);
+        pEntry.revenue = Math.round(pEntry.revenue + norm.amount);
+        pEntry.profit = Math.round(pEntry.profit + (norm.amount - itemCogs));
+      });
+
+      if (!rawItems.length && typeof s.cogs === "number") {
+        cogs += toNumber(s.cogs, 2);
+      }
+    });
+
+    const totalExpense = fExpenses.reduce((sum, e) => sum + toNumber(e.amount, 2), 0);
+    const grossProfit = totalSales - cogs;
+    const netProfit = grossProfit - totalExpense;
+
+    return {
+      bounds: bounds,
+      billCount: fSales.length,
+      totalSales: Math.round(totalSales),
+      totalDiscount: Math.round(totalDiscount),
+      totalDelivery: Math.round(totalDelivery),
+      grossProfit: Math.round(grossProfit),
+      netProfit: Math.round(netProfit),
+      payments: Array.from(paymentMap.values()).sort((a, b) => b.amount - a.amount),
+      salesmen: Array.from(salesmanMap.values()).sort((a, b) => b.amount - a.amount),
+      products: Array.from(productMap.values()).sort((a, b) => b.revenue - a.revenue)
+    };
+  }
+
+  function buildStockMovements() {
+    const logs = [];
+
+    purchases.forEach((p) => {
+      logs.push({
+        date: String(p.date || "").slice(0, 10) || "-",
+        type: "ক্রয় (Purchase)",
+        detail: (p.productName || "পণ্য") + (p.supplierName ? " • " + p.supplierName : ""),
+        deltaText: "+" + formatQty(p.qty),
+        isPositive: true
+      });
+    });
+
+    Object.keys(bulkStockMap).forEach((pid) => {
+      const b = bulkStockMap[pid];
+      if (!b || !b.lastPacketsCreated) return;
+      logs.push({
+        date: String(b.updatedAt || "").slice(0, 10) || "-",
+        type: "বাল্ক → প্যাকেট",
+        detail: b.productName || "পণ্য",
+        deltaText: "+" + formatQty(b.lastPacketsCreated) + " pkt",
+        isPositive: true
+      });
+    });
+
+    sales.forEach((s, idx) => {
+      const sDate = String(s.date || s.createdAt || "").slice(0, 10) || "-";
+      const billId = String(s.id || s.invoiceId || s.receiptNo || "BILL-" + (idx + 1));
+      const items = extractItemsFromSaleRecord(s).map(normalizeSaleItem).filter(Boolean);
+      if (items.length) {
+        items.forEach((it) => {
+          logs.push({
+            date: sDate,
+            type: "POS বিক্রয়",
+            detail: it.name + " (বিল #" + billId + ")",
+            deltaText: "−" + formatQty(it.qty),
+            isPositive: false
+          });
+        });
+      }
+    });
+
+    logs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    return logs.slice(0, 25);
+  }
+
+  function renderSalesReportPanel() {
+    if (!$("panel-sales-report")) return;
+    const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
+    const rep = computeDetailedSalesReport(bounds);
+
+    if ($("rep-total-sales")) $("rep-total-sales").textContent = formatMoney(rep.totalSales);
+    if ($("rep-total-discount")) $("rep-total-discount").textContent = formatMoney(rep.totalDiscount);
+    if ($("rep-total-delivery")) $("rep-total-delivery").textContent = formatMoney(rep.totalDelivery);
+    if ($("rep-gross-profit")) {
+      $("rep-gross-profit").textContent = formatMoney(rep.grossProfit);
+      $("rep-gross-profit").className = "v " + (rep.grossProfit >= 0 ? "pos-val" : "neg-val");
+    }
+    if ($("rep-net-profit")) {
+      $("rep-net-profit").textContent = formatMoney(rep.netProfit);
+      $("rep-net-profit").className = "v " + (rep.netProfit >= 0 ? "pos-val" : "neg-val");
+    }
+
+    if ($("rep-payment-tbody")) {
+      $("rep-payment-tbody").innerHTML = rep.payments.length
+        ? rep.payments.map((pm) =>
+            "<tr>" +
+              "<td><b>" + escapeHtml(pm.method) + "</b></td>" +
+              "<td>" + pm.count + "</td>" +
+              "<td><b>" + formatMoney(pm.amount) + "</b></td>" +
+            "</tr>"
+          ).join("")
+        : '<tr><td colspan="3" class="empty-cell">নির্বাচিত সময়ে বিক্রয় তথ্য নেই</td></tr>';
+    }
+
+    if ($("rep-salesman-tbody")) {
+      $("rep-salesman-tbody").innerHTML = rep.salesmen.length
+        ? rep.salesmen.map((sm) =>
+            "<tr>" +
+              "<td><b>" + escapeHtml(sm.salesman) + "</b></td>" +
+              "<td>" + sm.bills + "</td>" +
+              "<td><b>" + formatMoney(sm.amount) + "</b></td>" +
+            "</tr>"
+          ).join("")
+        : '<tr><td colspan="3" class="empty-cell">নির্বাচিত সময়ে সেলসম্যান রিপোর্ট নেই</td></tr>';
+    }
+
+    if ($("rep-product-tbody")) {
+      $("rep-product-tbody").innerHTML = rep.products.length
+        ? rep.products.map((pr) =>
+            "<tr>" +
+              "<td>" + escapeHtml(pr.sku) + "</td>" +
+              "<td><b>" + escapeHtml(pr.name) + "</b></td>" +
+              "<td>" + formatQty(pr.qty) + (pr.unit ? " " + escapeHtml(pr.unit) : "") + "</td>" +
+              "<td><b>" + formatMoney(pr.revenue) + "</b></td>" +
+              '<td class="' + (pr.profit >= 0 ? "pos-val" : "neg-val") + '"><b>' + formatMoney(pr.profit) + "</b></td>" +
+            "</tr>"
+          ).join("")
+        : '<tr><td colspan="5" class="empty-cell">নির্বাচিত সময়ে পণ্যভিত্তিক বিক্রয় নেই</td></tr>';
+    }
+  }
+
+  function renderInventoryStockPanel() {
+    if (!$("panel-inventory-stock")) return;
+
+    let totalCostVal = 0;
+    let totalSellVal = 0;
+    const lowStockItems = [];
+
+    products.forEach((p) => {
+      const st = Math.max(0, toNumber(p.stock, 3));
+      const cPrice = Math.max(0, toNumber(p.costPrice, 2));
+      const sPrice = Math.max(0, toNumber(p.sellPrice, 2));
+      totalCostVal += st * cPrice;
+      totalSellVal += st * sPrice;
+
+      if (st <= LOW_STOCK_THRESHOLD) {
+        lowStockItems.push({
+          sku: p.sku || "-",
+          name: p.name,
+          stock: st,
+          isOut: st <= 0
+        });
+      }
+    });
+
+    lowStockItems.sort((a, b) => a.stock - b.stock);
+
+    if ($("stk-total-items")) $("stk-total-items").textContent = String(products.length);
+    if ($("stk-alert-count")) {
+      $("stk-alert-count").textContent = String(lowStockItems.length);
+      $("stk-alert-count").className = "v " + (lowStockItems.length > 0 ? "neg-val" : "pos-val");
+    }
+    if ($("stk-cost-value")) $("stk-cost-value").textContent = formatMoney(totalCostVal);
+    if ($("stk-sell-value")) $("stk-sell-value").textContent = formatMoney(totalSellVal);
+
+    if ($("stk-alert-tbody")) {
+      $("stk-alert-tbody").innerHTML = lowStockItems.length
+        ? lowStockItems.map((it) =>
+            "<tr>" +
+              "<td>" + escapeHtml(it.sku) + "</td>" +
+              "<td><b>" + escapeHtml(it.name) + "</b></td>" +
+              '<td class="neg-val"><b>' + formatQty(it.stock) + "</b></td>" +
+              "<td>" + (it.isOut ? '<span class="badge-warn">স্টক শেষ (Out)</span>' : '<span class="badge-warn">লো স্টক</span>') + "</td>" +
+            "</tr>"
+          ).join("")
+        : '<tr><td colspan="4" class="empty-cell"><span class="badge-ok">সব পণ্যের স্টক স্বাভাবিক আছে</span></td></tr>';
+    }
+
+    const movements = buildStockMovements();
+    if ($("stk-movement-tbody")) {
+      $("stk-movement-tbody").innerHTML = movements.length
+        ? movements.map((mv) =>
+            "<tr>" +
+              "<td>" + escapeHtml(mv.date) + "</td>" +
+              "<td><b>" + escapeHtml(mv.type) + "</b></td>" +
+              "<td>" + escapeHtml(mv.detail) + "</td>" +
+              '<td class="' + (mv.isPositive ? "pos-val" : "neg-val") + '"><b>' + escapeHtml(mv.deltaText) + "</b></td>" +
+            "</tr>"
+          ).join("")
+        : '<tr><td colspan="4" class="empty-cell">কোনো স্টক মুভমেন্ট রেকর্ড নেই</td></tr>';
+    }
+  }
+
+  function downloadCSV(filename, headers, rows) {
+    const csvLines = [headers.map((h) => '"' + String(h).replace(/"/g, '""') + '"').join(",")];
+    rows.forEach((r) => {
+      csvLines.push(r.map((cell) => '"' + String(cell ?? "").replace(/"/g, '""') + '"').join(","));
+    });
+    const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function printSalesReportSection() {
+    const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
+    const rep = computeDetailedSalesReport(bounds);
+
+    if ($("print-title")) $("print-title").textContent = "TownStore — বিক্রয় ও বাকি রিপোর্ট";
+    if ($("print-meta")) {
+      $("print-meta").textContent = "Period: " + bounds.from + " to " + bounds.to + " | Bills: " + rep.billCount;
+    }
+
+    const pmRows = rep.payments.map((pm) =>
+      "<tr><td>" + escapeHtml(pm.method) + "</td><td>" + pm.count + '</td><td style="text-align:right">' + formatMoney(pm.amount) + "</td></tr>"
+    ).join("") || '<tr><td colspan="3" style="text-align:center">No payment data</td></tr>';
+
+    const prRows = rep.products.map((pr) =>
+      "<tr><td>" + escapeHtml(pr.sku) + "</td><td>" + escapeHtml(pr.name) + "</td><td>" + formatQty(pr.qty) + '</td><td style="text-align:right">' + formatMoney(pr.revenue) + '</td><td style="text-align:right">' + formatMoney(pr.profit) + "</td></tr>"
+    ).join("") || '<tr><td colspan="5" style="text-align:center">No product sales</td></tr>';
+
+    if ($("print-body")) {
+      $("print-body").innerHTML =
+        '<table class="print-table"><tbody>' +
+          '<tr><td><b>Total Sales</b></td><td style="text-align:right"><b>' + formatMoney(rep.totalSales) + '</b></td><td><b>Total Discount</b></td><td style="text-align:right">' + formatMoney(rep.totalDiscount) + "</td></tr>" +
+          '<tr><td><b>Delivery Charge</b></td><td style="text-align:right">' + formatMoney(rep.totalDelivery) + '</td><td><b>Est. Gross Profit</b></td><td style="text-align:right">' + formatMoney(rep.grossProfit) + "</td></tr>" +
+          '<tr><td><b>Est. Net Profit</b></td><td colspan="3" style="text-align:right"><b>' + formatMoney(rep.netProfit) + "</b></td></tr>" +
+        "</tbody></table>" +
+        '<h3 style="margin:14px 0 6px">Payment Method Breakdown</h3>' +
+        '<table class="print-table"><thead><tr><th>Method</th><th>Bills</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + pmRows + "</tbody></table>" +
+        '<h3 style="margin:14px 0 6px">Product-wise Sales</h3>' +
+        '<table class="print-table"><thead><tr><th>SKU</th><th>Product</th><th>Qty</th><th style="text-align:right">Revenue</th><th style="text-align:right">Est. Profit</th></tr></thead><tbody>' + prRows + "</tbody></table>";
+    }
+
+    if ($("print-sheet")) $("print-sheet").setAttribute("aria-hidden", "false");
+    window.print();
+  }
+
+  function printStockSummarySection() {
+    let totalCostVal = 0;
+    let totalSellVal = 0;
+    const rows = products.map((p) => {
+      const st = Math.max(0, toNumber(p.stock, 3));
+      const cVal = st * Math.max(0, toNumber(p.costPrice, 2));
+      const sVal = st * Math.max(0, toNumber(p.sellPrice, 2));
+      totalCostVal += cVal;
+      totalSellVal += sVal;
+      return "<tr><td>" + escapeHtml(p.sku || "-") + "</td><td>" + escapeHtml(p.name) + '</td><td style="text-align:right">' + formatQty(st) + '</td><td style="text-align:right">' + formatMoney(cVal) + '</td><td style="text-align:right">' + formatMoney(sVal) + "</td></tr>";
+    }).join("") || '<tr><td colspan="5" style="text-align:center">No products</td></tr>';
+
+    if ($("print-title")) $("print-title").textContent = "TownStore — ইনভেন্টরি ও স্টক ভ্যালুয়েশন রিপোর্ট";
+    if ($("print-meta")) {
+      $("print-meta").textContent = "Total SKUs: " + products.length + " | Cost Value: " + formatMoney(totalCostVal) + " | Sell Value: " + formatMoney(totalSellVal);
+    }
+    if ($("print-body")) {
+      $("print-body").innerHTML =
+        '<table class="print-table"><thead><tr><th>SKU</th><th>Product</th><th style="text-align:right">Stock</th><th style="text-align:right">Cost Value</th><th style="text-align:right">Sell Value</th></tr></thead><tbody>' + rows + "</tbody></table>";
+    }
+    if ($("print-sheet")) $("print-sheet").setAttribute("aria-hidden", "false");
+    window.print();
+  }
+
+  function bindReportAndStockActions() {
+    if ($("btn-export-sales-csv")) {
+      $("btn-export-sales-csv").addEventListener("click", function () {
+        const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
+        const rep = computeDetailedSalesReport(bounds);
+        const csvRows = rep.products.map((p) => [p.sku, p.name, p.qty, p.unit, p.revenue, p.profit]);
+        downloadCSV(
+          "townstore-sales-report-" + bounds.from + "-to-" + bounds.to + ".csv",
+          ["SKU", "Product Name", "Sold Qty", "Unit", "Revenue (BDT)", "Est. Profit (BDT)"],
+          csvRows
+        );
+      });
+    }
+
+    if ($("btn-print-sales-report")) {
+      $("btn-print-sales-report").addEventListener("click", printSalesReportSection);
+    }
+
+    if ($("btn-export-stock-csv")) {
+      $("btn-export-stock-csv").addEventListener("click", function () {
+        const csvRows = products.map((p) => {
+          const st = Math.max(0, toNumber(p.stock, 3));
+          const cP = Math.max(0, toNumber(p.costPrice, 2));
+          const sP = Math.max(0, toNumber(p.sellPrice, 2));
+          return [p.sku || "", p.name, st, cP, sP, st * cP, st * sP];
+        });
+        downloadCSV(
+          "townstore-stock-summary-" + todayISO() + ".csv",
+          ["SKU", "Product Name", "Stock", "Cost Price", "Sell Price", "Total Cost Value", "Total Sell Value"],
+          csvRows
+        );
+      });
+    }
+
+    if ($("btn-print-stock-report")) {
+      $("btn-print-stock-report").addEventListener("click", printStockSummarySection);
+    }
   }
 
   function addPurchase(opts) {
@@ -1818,6 +2220,7 @@
 
         updateKPIs();
         renderPnlMount();
+        renderSalesReportPanel();
       });
     });
 
@@ -1834,6 +2237,7 @@
           activeRange.to = dateInputs[1] ? dateInputs[1].value : activeRange.from;
           updateKPIs();
           renderPnlMount();
+          renderSalesReportPanel();
         });
       } else if (label.indexOf("print a4") !== -1) {
         btn.addEventListener("click", function () { buildPrintableReport("A4 Financial & P&L Statement"); });
@@ -1853,6 +2257,8 @@
         window.alert("সব পুরোনো সেল ও হিসাব মুছে ফেলা হয়েছে। এখন নতুন করে শুরু করতে পারেন।");
       });
     }
+
+    bindReportAndStockActions();
   }
 
   function renderAll() {
@@ -1861,6 +2267,8 @@
     renderExpenseMount();
     renderDueMount();
     renderPnlMount();
+    renderSalesReportPanel();
+    renderInventoryStockPanel();
   }
 
   window.TownStoreAccounts = {
