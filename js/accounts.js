@@ -1022,6 +1022,8 @@
     const fExpenses = expenses.filter((e) => inRange(e.date || "", bounds));
 
     let totalSales = 0;
+    let totalPaid = 0;
+    let totalDue = 0;
     let totalDiscount = 0;
     let totalDelivery = 0;
     let cogs = 0;
@@ -1030,22 +1032,31 @@
     const salesmanMap = new Map();
     const productMap = new Map();
 
-    fSales.forEach((s, idx) => {
+    fSales.forEach((s) => {
       const amt = Math.max(0, toNumber(s.total ?? s.amount ?? 0, 2));
+      const hasPaidField = s.paidAmount !== undefined || s.paid !== undefined;
+      const paidAmt = hasPaidField
+        ? Math.min(amt, Math.max(0, toNumber(s.paidAmount ?? s.paid ?? 0, 2)))
+        : amt;
+      const dueAmt = Math.max(0, Math.round(amt - paidAmt));
       const disc = Math.max(0, toNumber(s.discount ?? s.disc ?? 0, 2));
       const deliv = Math.max(0, toNumber(s.deliveryCharge ?? s.delivery ?? 0, 2));
 
       totalSales += amt;
+      totalPaid += paidAmt;
+      totalDue += dueAmt;
       totalDiscount += disc;
       totalDelivery += deliv;
 
       const pmLabel = normalizePaymentLabel(s.paymentMethod || s.method || "cash");
       if (!paymentMap.has(pmLabel)) {
-        paymentMap.set(pmLabel, { method: pmLabel, count: 0, amount: 0 });
+        paymentMap.set(pmLabel, { method: pmLabel, count: 0, collected: 0, due: 0, billed: 0 });
       }
       const pmEntry = paymentMap.get(pmLabel);
       pmEntry.count += 1;
-      pmEntry.amount = Math.round(pmEntry.amount + amt);
+      pmEntry.billed = Math.round(pmEntry.billed + amt);
+      pmEntry.collected = Math.round(pmEntry.collected + paidAmt);
+      pmEntry.due = Math.round(pmEntry.due + dueAmt);
 
       const smLabel = String(
         s.salesmanName ||
@@ -1109,11 +1120,13 @@
       bounds: bounds,
       billCount: fSales.length,
       totalSales: Math.round(totalSales),
+      totalPaid: Math.round(totalPaid),
+      totalDue: Math.round(totalDue),
       totalDiscount: Math.round(totalDiscount),
       totalDelivery: Math.round(totalDelivery),
       grossProfit: Math.round(grossProfit),
       netProfit: Math.round(netProfit),
-      payments: Array.from(paymentMap.values()).sort((a, b) => b.amount - a.amount),
+      payments: Array.from(paymentMap.values()).sort((a, b) => b.billed - a.billed),
       salesmen: Array.from(salesmanMap.values()).sort((a, b) => b.amount - a.amount),
       products: Array.from(productMap.values()).sort((a, b) => b.revenue - a.revenue)
     };
@@ -1170,7 +1183,15 @@
     const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
     const rep = computeDetailedSalesReport(bounds);
 
-    if ($("rep-total-sales")) $("rep-total-sales").textContent = formatMoney(rep.totalSales);
+    if ($("rep-total-sales")) {
+      $("rep-total-sales").innerHTML =
+        formatMoney(rep.totalSales) +
+        '<div class="muted-sub" style="font-size:12px;margin-top:2px;">আদায়: <b class="pos-val">' +
+        formatMoney(rep.totalPaid) +
+        '</b> • বাকি: <b class="neg-val">' +
+        formatMoney(rep.totalDue) +
+        "</b></div>";
+    }
     if ($("rep-total-discount")) $("rep-total-discount").textContent = formatMoney(rep.totalDiscount);
     if ($("rep-total-delivery")) $("rep-total-delivery").textContent = formatMoney(rep.totalDelivery);
     if ($("rep-gross-profit")) {
@@ -1184,13 +1205,19 @@
 
     if ($("rep-payment-tbody")) {
       $("rep-payment-tbody").innerHTML = rep.payments.length
-        ? rep.payments.map((pm) =>
-            "<tr>" +
-              "<td><b>" + escapeHtml(pm.method) + "</b></td>" +
-              "<td>" + pm.count + "</td>" +
-              "<td><b>" + formatMoney(pm.amount) + "</b></td>" +
-            "</tr>"
-          ).join("")
+        ? rep.payments.map((pm) => {
+            const detailLine =
+              pm.due > 0
+                ? '<div class="muted-sub">বিল: ' + formatMoney(pm.billed) + ' • বাকি: <span class="neg-val">' + formatMoney(pm.due) + "</span></div>"
+                : "";
+            return (
+              "<tr>" +
+                "<td><b>" + escapeHtml(pm.method) + "</b></td>" +
+                "<td>" + pm.count + "</td>" +
+                "<td><b>" + formatMoney(pm.collected) + "</b>" + detailLine + "</td>" +
+              "</tr>"
+            );
+          }).join("")
         : '<tr><td colspan="3" class="empty-cell">নির্বাচিত সময়ে বিক্রয় তথ্য নেই</td></tr>';
     }
 
@@ -1309,7 +1336,7 @@
     }
 
     const pmRows = rep.payments.map((pm) =>
-      "<tr><td>" + escapeHtml(pm.method) + "</td><td>" + pm.count + '</td><td style="text-align:right">' + formatMoney(pm.amount) + "</td></tr>"
+      "<tr><td>" + escapeHtml(pm.method) + "</td><td>" + pm.count + '</td><td style="text-align:right">' + formatMoney(pm.collected) + "</td></tr>"
     ).join("") || '<tr><td colspan="3" style="text-align:center">No payment data</td></tr>';
 
     const prRows = rep.products.map((pr) =>
@@ -1319,12 +1346,12 @@
     if ($("print-body")) {
       $("print-body").innerHTML =
         '<table class="print-table"><tbody>' +
-          '<tr><td><b>Total Sales</b></td><td style="text-align:right"><b>' + formatMoney(rep.totalSales) + '</b></td><td><b>Total Discount</b></td><td style="text-align:right">' + formatMoney(rep.totalDiscount) + "</td></tr>" +
-          '<tr><td><b>Delivery Charge</b></td><td style="text-align:right">' + formatMoney(rep.totalDelivery) + '</td><td><b>Est. Gross Profit</b></td><td style="text-align:right">' + formatMoney(rep.grossProfit) + "</td></tr>" +
-          '<tr><td><b>Est. Net Profit</b></td><td colspan="3" style="text-align:right"><b>' + formatMoney(rep.netProfit) + "</b></td></tr>" +
+          '<tr><td><b>Total Sales</b></td><td style="text-align:right"><b>' + formatMoney(rep.totalSales) + '</b></td><td><b>Paid / Due</b></td><td style="text-align:right">' + formatMoney(rep.totalPaid) + " / " + formatMoney(rep.totalDue) + "</td></tr>" +
+          '<tr><td><b>Total Discount</b></td><td style="text-align:right">' + formatMoney(rep.totalDiscount) + '</td><td><b>Delivery Charge</b></td><td style="text-align:right">' + formatMoney(rep.totalDelivery) + "</td></tr>" +
+          '<tr><td><b>Est. Gross Profit</b></td><td style="text-align:right">' + formatMoney(rep.grossProfit) + '</td><td><b>Est. Net Profit</b></td><td style="text-align:right"><b>' + formatMoney(rep.netProfit) + "</b></td></tr>" +
         "</tbody></table>" +
         '<h3 style="margin:14px 0 6px">Payment Method Breakdown</h3>' +
-        '<table class="print-table"><thead><tr><th>Method</th><th>Bills</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + pmRows + "</tbody></table>" +
+        '<table class="print-table"><thead><tr><th>Method</th><th>Bills</th><th style="text-align:right">Collected</th></tr></thead><tbody>' + pmRows + "</tbody></table>" +
         '<h3 style="margin:14px 0 6px">Product-wise Sales</h3>' +
         '<table class="print-table"><thead><tr><th>SKU</th><th>Product</th><th>Qty</th><th style="text-align:right">Revenue</th><th style="text-align:right">Est. Profit</th></tr></thead><tbody>' + prRows + "</tbody></table>";
     }
