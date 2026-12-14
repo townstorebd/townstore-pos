@@ -7,7 +7,7 @@
   const SESSION_KEY = "townstore_auth_session_v1";
 
   const USERS = {
-    admin1: { password: "Saiful@061984", name: "Saiful", role: "admin" },
+    Saiful: { password: "Saiful@061984", name: "Saiful", role: "admin" },
     admin2: { password: "ChangeAdmin2@123", name: "Admin 2", role: "admin" },
     sales1: { password: "ChangeSales1@123", name: "Salesman 1", role: "salesman" },
     sales2: { password: "ChangeSales2@123", name: "Salesman 2", role: "salesman" },
