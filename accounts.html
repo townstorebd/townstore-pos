@@ -26,7 +26,7 @@
     .chip-group, .date-range-group, .print-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .chip { padding: 6px 12px; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; }
     .chip[aria-pressed="true"] { background: #0f766e; color: #fff; border-color: #0f766e; }
-    .btn-sm { padding: 6px 12px; border: 1px solid #0f766e; background: #0f766e; color: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn-sm { padding: 6px 12px; border: 1px solid #0f766e; background: #0f766e; color: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; font-family: inherit; }
     .btn-sm.outline { background: #fff; color: #0f766e; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .kpi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
@@ -34,7 +34,8 @@
     .kpi-val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
     .accounts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
     .acc-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
-    .acc-card-head h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    .acc-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .acc-card-head h2 { margin: 0; font-size: 1.05rem; }
     .acc-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .acc-field { display: flex; flex-direction: column; gap: 4px; }
     .acc-field input, .acc-field select { padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; }
@@ -48,6 +49,62 @@
     .empty-cell { text-align: center !important; color: #64748b; }
     .print-sheet { display: none; }
     @media print { .no-print, .page-container { display: none !important; } .print-sheet { display: block !important; } }
+
+    .subview-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .subview-btn {
+      padding: 8px 14px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .subview-btn.active {
+      background: #0f766e;
+      color: #ffffff;
+      border-color: #0f766e;
+    }
+    .subview-panel.hidden { display: none; }
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .mini-stat {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .mini-stat .k { font-size: 0.8rem; color: #64748b; }
+    .mini-stat .v { font-size: 1.05rem; font-weight: 700; margin-top: 3px; }
+    .report-two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .badge-warn {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .badge-ok {
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
 
     .auth-overlay {
       position: fixed;
@@ -140,7 +197,7 @@
       <div class="brand-logo" aria-hidden="true">TS</div>
       <div>
         <div class="brand-name">TownStore Accounts</div>
-        <div class="brand-sub">Purchase, Expense, Due &amp; P&amp;L Statement</div>
+        <div class="brand-sub">Purchase, Expense, Due, Reports &amp; Stock</div>
       </div>
     </div>
 
@@ -187,54 +244,208 @@
       </div>
     </section>
 
-    <section class="kpi-grid" aria-label="Financial Summary KPIs">
-      <article class="kpi-card">
-        <div class="kpi-label">Total Purchase</div>
-        <div class="kpi-val">0.00 BDT</div>
-      </article>
-      <article class="kpi-card">
-        <div class="kpi-label">Total Sales</div>
-        <div class="kpi-val">0.00 BDT</div>
-      </article>
-      <article class="kpi-card">
-        <div class="kpi-label">Total Expense</div>
-        <div class="kpi-val">0.00 BDT</div>
-      </article>
-      <article class="kpi-card">
-        <div class="kpi-label">Net Profit / Loss</div>
-        <div class="kpi-val">0.00 BDT</div>
-      </article>
-    </section>
+    <!-- অভ্যন্তরীণ সেকশন সুইচার: অ্যাকাউন্টস | বিক্রয় ও বাকি রিপোর্ট | ইনভেন্টরি ও স্টক সামারি -->
+    <div class="subview-tabs no-print" role="tablist" aria-label="Accounts Sections">
+      <button type="button" class="subview-btn active" data-subview="panel-accounts">ক্রয়, খরচ ও বাকি (P&amp;L)</button>
+      <button type="button" class="subview-btn" data-subview="panel-sales-report">বিক্রয় ও বাকি রিপোর্ট</button>
+      <button type="button" class="subview-btn" data-subview="panel-inventory-stock">ইনভেন্টরি ও স্টক সামারি</button>
+    </div>
 
-    <section class="accounts-grid">
-      <article class="acc-card">
-        <div class="acc-card-head">
-          <h2>Purchase &amp; Bulk Packet Stock</h2>
-        </div>
-        <div id="purchase-mount"></div>
-      </article>
+    <!-- প্যানেল ১: ক্রয়, খরচ, বাকি ও P&L -->
+    <div id="panel-accounts" class="subview-panel">
+      <section class="kpi-grid" aria-label="Financial Summary KPIs">
+        <article class="kpi-card">
+          <div class="kpi-label">Total Purchase</div>
+          <div class="kpi-val">0.00 BDT</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Total Sales</div>
+          <div class="kpi-val">0.00 BDT</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Total Expense</div>
+          <div class="kpi-val">0.00 BDT</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Net Profit / Loss</div>
+          <div class="kpi-val">0.00 BDT</div>
+        </article>
+      </section>
 
-      <article class="acc-card">
-        <div class="acc-card-head">
-          <h2>Expenses</h2>
-        </div>
-        <div id="expense-mount"></div>
-      </article>
+      <section class="accounts-grid">
+        <article class="acc-card">
+          <div class="acc-card-head">
+            <h2>Purchase &amp; Bulk Packet Stock</h2>
+          </div>
+          <div id="purchase-mount"></div>
+        </article>
 
-      <article class="acc-card">
-        <div class="acc-card-head">
-          <h2>Dues &amp; Home Delivery</h2>
-        </div>
-        <div id="due-mount"></div>
-      </article>
+        <article class="acc-card">
+          <div class="acc-card-head">
+            <h2>Expenses</h2>
+          </div>
+          <div id="expense-mount"></div>
+        </article>
 
-      <article class="acc-card">
+        <article class="acc-card">
+          <div class="acc-card-head">
+            <h2>Dues &amp; Home Delivery</h2>
+          </div>
+          <div id="due-mount"></div>
+        </article>
+
+        <article class="acc-card">
+          <div class="acc-card-head">
+            <h2>Profit &amp; Loss Summary</h2>
+          </div>
+          <div id="pnl-mount"></div>
+        </article>
+      </section>
+    </div>
+
+    <!-- প্যানেল ২: বিক্রয় ও বাকি রিপোর্ট -->
+    <div id="panel-sales-report" class="subview-panel hidden">
+      <section class="acc-card">
         <div class="acc-card-head">
-          <h2>Profit &amp; Loss Summary</h2>
+          <h2>বিক্রয় ও বাকি রিপোর্ট (Sales, Profit &amp; Due Breakdown)</h2>
+          <div class="print-actions no-print">
+            <button type="button" class="btn-sm outline" id="btn-export-sales-csv">CSV ডাউনলোড</button>
+            <button type="button" class="btn-sm" id="btn-print-sales-report">রিপোর্ট প্রিন্ট</button>
+          </div>
         </div>
-        <div id="pnl-mount"></div>
-      </article>
-    </section>
+
+        <div class="summary-strip" id="sales-report-summary">
+          <div class="mini-stat"><div class="k">মোট বিক্রি</div><div class="v" id="rep-total-sales">৳ 0.00</div></div>
+          <div class="mini-stat"><div class="k">মোট ছাড় (Discount)</div><div class="v" id="rep-total-discount">৳ 0.00</div></div>
+          <div class="mini-stat"><div class="k">ডেলিভারি চার্জ</div><div class="v" id="rep-total-delivery">৳ 0.00</div></div>
+          <div class="mini-stat"><div class="k">আনুমানিক গ্রস প্রফিট</div><div class="v" id="rep-gross-profit">৳ 0.00</div></div>
+          <div class="mini-stat"><div class="k">আনুমানিক নেট প্রফিট</div><div class="v" id="rep-net-profit">৳ 0.00</div></div>
+        </div>
+
+        <div class="report-two-col">
+          <!-- পেমেন্ট মাধ্যম অনুযায়ী হিসাব -->
+          <div class="acc-card">
+            <div class="acc-card-head"><h2>পেমেন্ট মাধ্যম অনুযায়ী বিশ্লেষণ</h2></div>
+            <div class="acc-table-wrap">
+              <table class="acc-table">
+                <thead>
+                  <tr>
+                    <th>পেমেন্ট মাধ্যম</th>
+                    <th>বিল সংখ্যা</th>
+                    <th>মোট টাকা</th>
+                  </tr>
+                </thead>
+                <tbody id="rep-payment-tbody">
+                  <tr><td colspan="3" class="empty-cell">ডেটা লোড হচ্ছে...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- সেলসম্যানভিত্তিক বিক্রয় রিপোর্ট -->
+          <div class="acc-card">
+            <div class="acc-card-head"><h2>সেলসম্যানভিত্তিক বিক্রয় সারসংক্ষেপ</h2></div>
+            <div class="acc-table-wrap">
+              <table class="acc-table">
+                <thead>
+                  <tr>
+                    <th>সেলসম্যান / ইউজার</th>
+                    <th>মোট বিল</th>
+                    <th>মোট বিক্রি</th>
+                  </tr>
+                </thead>
+                <tbody id="rep-salesman-tbody">
+                  <tr><td colspan="3" class="empty-cell">ডেটা লোড হচ্ছে...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- পণ্যভিত্তিক বিক্রয় রিপোর্ট -->
+        <div class="acc-card" style="margin-top: 14px;">
+          <div class="acc-card-head"><h2>পণ্যভিত্তিক বিক্রয় তালিকা (Top Selling Products)</h2></div>
+          <div class="acc-table-wrap">
+            <table class="acc-table">
+              <thead>
+                <tr>
+                  <th>SKU / বারকোড</th>
+                  <th>পণ্যের নাম</th>
+                  <th>বিক্রিত পরিমাণ</th>
+                  <th>বিক্রয় আয়</th>
+                  <th>আনুমানিক লাভ</th>
+                </tr>
+              </thead>
+              <tbody id="rep-product-tbody">
+                <tr><td colspan="5" class="empty-cell">ডেটা লোড হচ্ছে...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- প্যানেল ৩: ইনভেন্টরি ও স্টক সামারি -->
+    <div id="panel-inventory-stock" class="subview-panel hidden">
+      <section class="acc-card">
+        <div class="acc-card-head">
+          <h2>ইনভেন্টরি ও স্টক সামারি (Stock Alert, Valuation &amp; Movement)</h2>
+          <div class="print-actions no-print">
+            <button type="button" class="btn-sm outline" id="btn-export-stock-csv">স্টক CSV ডাউনলোড</button>
+            <button type="button" class="btn-sm" id="btn-print-stock-report">স্টক রিপোর্ট প্রিন্ট</button>
+          </div>
+        </div>
+
+        <div class="summary-strip">
+          <div class="mini-stat"><div class="k">মোট পণ্য প্রকার</div><div class="v" id="stk-total-items">0</div></div>
+          <div class="mini-stat"><div class="k">লো / জিরো স্টক অ্যালার্ট</div><div class="v" id="stk-alert-count">0</div></div>
+          <div class="mini-stat"><div class="k">স্টক ভ্যালু (ক্রয়মূল্য)</div><div class="v" id="stk-cost-value">৳ 0.00</div></div>
+          <div class="mini-stat"><div class="k">স্টক ভ্যালু (বিক্রয়মূল্য)</div><div class="v" id="stk-sell-value">৳ 0.00</div></div>
+        </div>
+
+        <div class="report-two-col">
+          <!-- স্টক অ্যালার্ট ও লো-স্টক তালিকা -->
+          <div class="acc-card">
+            <div class="acc-card-head"><h2>স্টক অ্যালার্ট ও লো-স্টক তালিকা (&le; 5)</h2></div>
+            <div class="acc-table-wrap">
+              <table class="acc-table">
+                <thead>
+                  <tr>
+                    <th>SKU</th>
+                    <th>পণ্যের নাম</th>
+                    <th>বর্তমান স্টক</th>
+                    <th>অবস্থা</th>
+                  </tr>
+                </thead>
+                <tbody id="stk-alert-tbody">
+                  <tr><td colspan="4" class="empty-cell">ডেটা লোড হচ্ছে...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- স্টক মুভমেন্ট হিস্ট্রি -->
+          <div class="acc-card">
+            <div class="acc-card-head"><h2>স্টক মুভমেন্ট হিস্ট্রি (Purchase / POS Sale / Adjust)</h2></div>
+            <div class="acc-table-wrap">
+              <table class="acc-table">
+                <thead>
+                  <tr>
+                    <th>সময় / তারিখ</th>
+                    <th>ধরন</th>
+                    <th>বিবরণ / পণ্য</th>
+                    <th>পরিবর্তন</th>
+                  </tr>
+                </thead>
+                <tbody id="stk-movement-tbody">
+                  <tr><td colspan="4" class="empty-cell">ডেটা লোড হচ্ছে...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <div id="print-sheet" class="print-sheet" aria-hidden="true">
@@ -244,6 +455,24 @@
     </div>
     <div id="print-body"></div>
   </div>
+
+  <!-- ট্যাব সুইচার স্ক্রিপ্ট -->
+  <script>
+    (function () {
+      document.addEventListener("DOMContentLoaded", () => {
+        const tabs = document.querySelectorAll(".subview-btn");
+        const panels = document.querySelectorAll(".subview-panel");
+
+        tabs.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const targetId = btn.getAttribute("data-subview");
+            tabs.forEach((b) => b.classList.toggle("active", b === btn));
+            panels.forEach((p) => p.classList.toggle("hidden", p.id !== targetId));
+          });
+        });
+      });
+    })();
+  </script>
 
   <!-- ইউজার ও রোল লগইন কন্ট্রোল (২ জন Admin, ৩ জন Salesman) -->
   <script>
