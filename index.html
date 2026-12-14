@@ -555,39 +555,10 @@
   <script src="js/app.js"></script>
 
   <!-- ইউজার ও রোল লগইন কন্ট্রোল (২ জন Admin, ৩ জন Salesman) -->
+  <script src="js/auth-config.js"></script>
   <script>
     (function () {
-      const SESSION_KEY = "townstore_auth_session_v1";
-
-      // প্রয়োজন অনুযায়ী পাসওয়ার্ডগুলো বদলে নেবেন
-      const USERS = {
-        admin1: { password: "ChangeAdmin1@123", name: "Admin 1", role: "admin" },
-        admin2: { password: "ChangeAdmin2@123", name: "Admin 2", role: "admin" },
-        sales1: { password: "ChangeSales1@123", name: "Salesman 1", role: "salesman" },
-        sales2: { password: "ChangeSales2@123", name: "Salesman 2", role: "salesman" },
-        sales3: { password: "ChangeSales3@123", name: "Salesman 3", role: "salesman" }
-      };
-
-      function getSession() {
-        try {
-          return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
-        } catch (_) {
-          return null;
-        }
-      }
-
-      function setSession(userObj) {
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId: userObj.userId,
-          name: userObj.name,
-          role: userObj.role,
-          loggedInAt: Date.now()
-        }));
-      }
-
-      function clearSession() {
-        sessionStorage.removeItem(SESSION_KEY);
-      }
+      const Auth = window.TownStoreAuth;
 
       function applyRoleUI(session) {
         const overlay = document.getElementById("auth-overlay");
@@ -602,13 +573,11 @@
           return;
         }
 
-        // Salesman হলে index.html-এ না রেখে সরাসরি POS সেলে পাঠাবে
         if (session.role === "salesman") {
           window.location.replace("pos.html");
           return;
         }
 
-        // Admin হলে পুরো index.html দেখানো হবে
         overlay?.classList.add("hidden");
         if (mainContent) mainContent.style.display = "";
         if (sessionBar) sessionBar.style.display = "flex";
@@ -618,8 +587,7 @@
       }
 
       document.addEventListener("DOMContentLoaded", () => {
-        const current = getSession();
-        applyRoleUI(current);
+        applyRoleUI(Auth.getSession());
 
         const loginForm = document.getElementById("ts-login-form");
         const errorEl = document.getElementById("auth-error-msg");
@@ -628,20 +596,20 @@
           e.preventDefault();
           const uid = (document.getElementById("login-user-id")?.value || "").trim();
           const pass = document.getElementById("login-password")?.value || "";
-          const matched = USERS[uid];
+          const matched = Auth.authenticate(uid, pass);
 
-          if (!matched || matched.password !== pass) {
+          if (!matched) {
             if (errorEl) errorEl.textContent = "ভুল User ID অথবা Password দিয়েছেন।";
             return;
           }
 
           if (errorEl) errorEl.textContent = "";
-          setSession({ userId: uid, name: matched.name, role: matched.role });
-          applyRoleUI(getSession());
+          Auth.setSession(matched);
+          applyRoleUI(Auth.getSession());
         });
 
         document.getElementById("ts-logout-btn")?.addEventListener("click", () => {
-          clearSession();
+          Auth.clearSession();
           window.location.reload();
         });
       });
