@@ -1977,7 +1977,7 @@
     renderMount("expense-mount",
       '<form id="exp-form" class="acc-form-grid">' +
         '<div class="acc-field"><label for="exp-date">তারিখ</label><input id="exp-date" type="date" value="' + todayISO() + '" required /></div>' +
-        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>' +
+        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>" +
         '<div class="acc-field"><label for="exp-amt">টাকা (৳)</label><input id="exp-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
         '<div class="acc-field"><label for="exp-pm">মাধ্যম</label><select id="exp-pm"><option value="ক্যাশ">ক্যাশ</option><option value="বিকাশ">বিকাশ</option><option value="নগদ অ্যাপ">নগদ অ্যাপ</option><option value="ব্যাংক">ব্যাংক</option></select></div>' +
         '<div class="acc-field acc-span-2"><label for="exp-note">বিবরণ</label><input id="exp-note" type="text" placeholder="ঐচ্ছিক নোট" /></div>' +
@@ -2058,7 +2058,7 @@
         '<div class="acc-field"><label for="due-name">নাম</label><input id="due-name" type="text" placeholder="কাস্টমার বা সাপ্লায়ারের নাম" required /></div>' +
         '<div class="acc-field"><label for="due-phone">ফোন</label><input id="due-phone" type="text" inputmode="tel" placeholder="01XXXXXXXXX" /></div>' +
         '<div class="acc-field"><label for="due-amt">বাকি / ডেলিভারি টাকা (৳)</label><input id="due-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
-        '<div class="acc-field"><label for="due-pm">পেমেন্ট মাধ্যম</label><select id="due-pm">' + pmOptions + "</select></div>' +
+        '<div class="acc-field"><label for="due-pm">পেমেন্ট মাধ্যম</label><select id="due-pm">' + pmOptions + "</select></div>" +
         '<div class="acc-field acc-span-2"><label for="due-note">নোট / ঠিকানা</label><input id="due-note" type="text" placeholder="যেমন: হোম ডেলিভারি, পেমেন্ট ডেলিভারির সময় জানা যাবে" /></div>' +
         '<div class="acc-field acc-span-full">' +
           '<div id="live-customer-due-banner" class="muted-sub" style="margin-bottom:6px;font-weight:600;"></div>' +
