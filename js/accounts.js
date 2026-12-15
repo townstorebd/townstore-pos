@@ -1,5 +1,5 @@
 /**
- * TownStore Accounts Module — Clean Ledger, Reports & Inventory Edition
+ * TownStore Accounts Module — Clean Ledger, Split Payment, Reports & Inventory Edition
  */
 (function () {
   "use strict";
@@ -30,8 +30,11 @@
     "ক্যাশ",
     "বিকাশ",
     "নগদ অ্যাপ",
+    "কার্ড",
     "ব্যাংক"
   ];
+
+  const SETTLE_METHODS = ["ক্যাশ", "বিকাশ", "নগদ অ্যাপ", "কার্ড", "ব্যাংক"];
 
   const LOW_STOCK_THRESHOLD = 5;
 
@@ -134,6 +137,42 @@
     s = s.replace(/5O0gm/gi, "500gm");
 
     return s.replace(/\s+/g, " ").trim();
+  }
+
+  function normalizePaymentLabel(rawMethod) {
+    const m = String(rawMethod || "").trim();
+    const low = m.toLowerCase();
+    if (!m) return "ক্যাশ";
+    if (low === "cash" || m.includes("ক্যাশ")) return "ক্যাশ";
+    if (low === "bkash" || m.includes("বিকাশ")) return "বিকাশ";
+    if (low === "nagad" || m.includes("নগদ")) return "নগদ অ্যাপ";
+    if (low === "card" || m.includes("কার্ড")) return "কার্ড";
+    if (low === "bank" || m.includes("ব্যাংক")) return "ব্যাংক";
+    if (low === "due" || m.includes("বাকি")) return "বাকি (Due)";
+    if (low === "pending_delivery" || m.includes("পেন্ডিং") || m.includes("ডেলিভারি")) {
+      return "হোম ডেলিভারি / পেন্ডিং";
+    }
+    return m;
+  }
+
+  function normalizeSplitsArray(rawSplits) {
+    if (!Array.isArray(rawSplits)) return [];
+    const merged = new Map();
+    rawSplits.forEach((sp) => {
+      if (!sp || typeof sp !== "object") return;
+      const amt = Math.round(toNumber(sp.amount ?? sp.amt ?? 0, 2));
+      if (amt <= 0) return;
+      const label = normalizePaymentLabel(sp.method || sp.paymentMethod || "ক্যাশ");
+      merged.set(label, Math.round((merged.get(label) || 0) + amt));
+    });
+    return Array.from(merged.entries()).map(([method, amount]) => ({ method, amount }));
+  }
+
+  function formatSplitsSummary(splits) {
+    const norm = normalizeSplitsArray(splits);
+    if (!norm.length) return "";
+    if (norm.length === 1) return norm[0].method;
+    return norm.map((sp) => sp.method + " " + formatMoney(sp.amount)).join(" + ");
   }
 
   function toBaseUnits(amount, unit) {
@@ -286,15 +325,50 @@
     return changed;
   }
 
-  function updateLinkedPosSale(saleId, paidDelta, method, isFullSettled) {
+  function getSaleEffectiveSplits(s) {
+    const totalAmt = Math.max(0, toNumber(s.total ?? s.amount ?? 0, 2));
+    const hasPaidField = s.paidAmount !== undefined || s.paid !== undefined;
+    const paidAmt = hasPaidField
+      ? Math.min(totalAmt, Math.max(0, toNumber(s.paidAmount ?? s.paid ?? 0, 2)))
+      : totalAmt;
+
+    const existingSplits = normalizeSplitsArray(s.paymentSplits || s.splits);
+    if (existingSplits.length) {
+      return existingSplits;
+    }
+    if (paidAmt <= 0) return [];
+    return [{ method: normalizePaymentLabel(s.paymentMethod || s.method || "cash"), amount: Math.round(paidAmt) }];
+  }
+
+  function updateLinkedPosSale(saleId, paidDelta, splitsOrMethod, isFullSettled) {
     if (!saleId || !Array.isArray(sales)) return;
     const s = sales.find((item) => String(item.id || item.invoiceId || item.receiptNo || "") === String(saleId));
     if (!s) return;
 
-    s.paymentMethod = method;
-    const prevPaid = Math.max(0, toNumber(s.paidAmount || s.paid || 0, 2));
-    const totalAmt = Math.max(0, toNumber(s.total || s.amount || 0, 2));
-    const nextPaid = Math.min(totalAmt || (prevPaid + paidDelta), Math.round(prevPaid + paidDelta));
+    const incomingSplits = Array.isArray(splitsOrMethod)
+      ? normalizeSplitsArray(splitsOrMethod)
+      : normalizeSplitsArray([{ method: splitsOrMethod || "ক্যাশ", amount: paidDelta }]);
+
+    const currentSplits = getSaleEffectiveSplits(s);
+    const mergedMap = new Map();
+    currentSplits.forEach((sp) => mergedMap.set(sp.method, sp.amount));
+    incomingSplits.forEach((sp) => {
+      mergedMap.set(sp.method, Math.round((mergedMap.get(sp.method) || 0) + sp.amount));
+    });
+
+    const nextSplits = Array.from(mergedMap.entries()).map(([method, amount]) => ({ method, amount }));
+    s.paymentSplits = nextSplits;
+    s.paymentMethod = nextSplits.length > 1
+      ? formatSplitsSummary(nextSplits)
+      : (nextSplits[0] ? nextSplits[0].method : String(splitsOrMethod || "ক্যাশ"));
+
+    const prevPaid = Math.max(0, toNumber(s.paidAmount ?? s.paid ?? 0, 2));
+    const totalAmt = Math.max(0, toNumber(s.total ?? s.amount ?? 0, 2));
+    const actualDelta = incomingSplits.length
+      ? incomingSplits.reduce((sum, sp) => sum + sp.amount, 0)
+      : paidDelta;
+    const nextPaid = Math.min(totalAmt || (prevPaid + actualDelta), Math.round(prevPaid + actualDelta));
+
     s.paidAmount = nextPaid;
     s.paid = nextPaid;
     s.dueAmount = Math.max(0, Math.round((totalAmt || nextPaid) - nextPaid));
@@ -749,9 +823,12 @@
           const pDate = String((pay && pay.date) || "").slice(0, 10);
           if (pDate && pDate >= fromDate && pDate <= toDate) {
             const pAmt = Math.max(0, toNumber(pay.amount, 2));
+            const splitText = Array.isArray(pay.splits) && pay.splits.length > 1
+              ? formatSplitsSummary(pay.splits)
+              : (pay.method || "ক্যাশ");
             ledgerRows.push({
               date: pDate,
-              type: "পেমেন্ট (" + (pay.method || "ক্যাশ") + ")",
+              type: "পেমেন্ট (" + splitText + ")",
               details: (linkedId ? "বিল #" + linkedId + " " : "") + "বকেয়া পরিশোধ",
               billAmt: 0,
               paidAmt: pAmt,
@@ -1001,22 +1078,6 @@
     };
   }
 
-  function normalizePaymentLabel(rawMethod) {
-    const m = String(rawMethod || "").trim();
-    const low = m.toLowerCase();
-    if (!m) return "ক্যাশ";
-    if (low === "cash" || m.includes("ক্যাশ")) return "ক্যাশ";
-    if (low === "bkash" || m.includes("বিকাশ")) return "বিকাশ";
-    if (low === "nagad" || m.includes("নগদ")) return "নগদ অ্যাপ";
-    if (low === "card" || m.includes("কার্ড")) return "কার্ড";
-    if (low === "bank" || m.includes("ব্যাংক")) return "ব্যাংক";
-    if (low === "due" || m.includes("বাকি")) return "বাকি (Due)";
-    if (low === "pending_delivery" || m.includes("পেন্ডিং") || m.includes("ডেলিভারি")) {
-      return "হোম ডেলিভারি / পেন্ডিং";
-    }
-    return m;
-  }
-
   function computeDetailedSalesReport(bounds) {
     const fSales = sales.filter((s) => inRange(s.date || s.createdAt || "", bounds));
     const fExpenses = expenses.filter((e) => inRange(e.date || "", bounds));
@@ -1031,6 +1092,17 @@
     const paymentMap = new Map();
     const salesmanMap = new Map();
     const productMap = new Map();
+
+    function addPaymentMethodBucket(methodLabel, collectedDelta, dueDelta, billedDelta, incrementBill) {
+      if (!paymentMap.has(methodLabel)) {
+        paymentMap.set(methodLabel, { method: methodLabel, count: 0, collected: 0, due: 0, billed: 0 });
+      }
+      const pmEntry = paymentMap.get(methodLabel);
+      if (incrementBill) pmEntry.count += 1;
+      pmEntry.billed = Math.round(pmEntry.billed + billedDelta);
+      pmEntry.collected = Math.round(pmEntry.collected + collectedDelta);
+      pmEntry.due = Math.round(pmEntry.due + dueDelta);
+    }
 
     fSales.forEach((s) => {
       const amt = Math.max(0, toNumber(s.total ?? s.amount ?? 0, 2));
@@ -1048,15 +1120,22 @@
       totalDiscount += disc;
       totalDelivery += deliv;
 
-      const pmLabel = normalizePaymentLabel(s.paymentMethod || s.method || "cash");
-      if (!paymentMap.has(pmLabel)) {
-        paymentMap.set(pmLabel, { method: pmLabel, count: 0, collected: 0, due: 0, billed: 0 });
+      const effectiveSplits = getSaleEffectiveSplits(s);
+      if (effectiveSplits.length > 0) {
+        effectiveSplits.forEach((sp, idx) => {
+          const isFirst = idx === 0;
+          addPaymentMethodBucket(
+            sp.method,
+            sp.amount,
+            isFirst ? dueAmt : 0,
+            sp.amount + (isFirst ? dueAmt : 0),
+            true
+          );
+        });
+      } else {
+        const fallbackLabel = normalizePaymentLabel(s.paymentMethod || s.method || (dueAmt > 0 ? "বাকি (Due)" : "ক্যাশ"));
+        addPaymentMethodBucket(fallbackLabel, paidAmt, dueAmt, amt, true);
       }
-      const pmEntry = paymentMap.get(pmLabel);
-      pmEntry.count += 1;
-      pmEntry.billed = Math.round(pmEntry.billed + amt);
-      pmEntry.collected = Math.round(pmEntry.collected + paidAmt);
-      pmEntry.due = Math.round(pmEntry.due + dueAmt);
 
       const smLabel = String(
         s.salesmanName ||
@@ -1126,7 +1205,7 @@
       totalDelivery: Math.round(totalDelivery),
       grossProfit: Math.round(grossProfit),
       netProfit: Math.round(netProfit),
-      payments: Array.from(paymentMap.values()).sort((a, b) => b.billed - a.billed),
+      payments: Array.from(paymentMap.values()).sort((a, b) => b.collected - a.collected || b.billed - a.billed),
       salesmen: Array.from(salesmanMap.values()).sort((a, b) => b.amount - a.amount),
       products: Array.from(productMap.values()).sort((a, b) => b.revenue - a.revenue)
     };
@@ -1543,29 +1622,52 @@
     return { ok: true, entry: entry };
   }
 
-  function settleDue(dueId, payAmount, paymentMethod) {
+  function allocateSplitsToCut(splitsQueue, cutAmount) {
+    let needed = Math.round(cutAmount);
+    const allocated = [];
+    for (let i = 0; i < splitsQueue.length && needed > 0; i++) {
+      const bucket = splitsQueue[i];
+      if (bucket.amount <= 0) continue;
+      const take = Math.min(bucket.amount, needed);
+      bucket.amount = Math.max(0, Math.round(bucket.amount - take));
+      needed = Math.max(0, Math.round(needed - take));
+      allocated.push({ method: bucket.method, amount: take });
+    }
+    return allocated;
+  }
+
+  function settleDue(dueId, splitsOrAmount, fallbackMethod) {
     const item = dues.find((d) => d.id === dueId);
     if (!item) return { ok: false, message: "বাকির হিসাব পাওয়া যায়নি।" };
 
-    const pay = Math.min(item.balance, Math.max(0, toNumber(payAmount, 2)));
+    const rawSplits = Array.isArray(splitsOrAmount)
+      ? normalizeSplitsArray(splitsOrAmount)
+      : normalizeSplitsArray([{ method: fallbackMethod || "ক্যাশ", amount: splitsOrAmount }]);
+
+    const requestedTotal = rawSplits.reduce((s, sp) => s + sp.amount, 0);
+    const pay = Math.min(item.balance, Math.max(0, requestedTotal));
     if (pay <= 0) return { ok: false, message: "পরিশোধের পরিমাণ ০-এর বেশি হতে হবে।" };
 
-    const method = String(paymentMethod || "ক্যাশ").trim();
+    const splitsQueue = rawSplits.map((sp) => ({ method: sp.method, amount: sp.amount }));
+    const appliedSplits = allocateSplitsToCut(splitsQueue, pay);
+    const summaryLabel = formatSplitsSummary(appliedSplits);
+
     item.paid = Math.round((item.paid || 0) + pay);
     item.balance = Math.max(0, Math.round(item.amount - item.paid));
     item.status = item.balance <= 0 ? "paid" : "partial";
-    item.paymentMethod = method;
+    item.paymentMethod = summaryLabel;
     item.settledAt = todayISO();
 
     if (!Array.isArray(item.payments)) item.payments = [];
     item.payments.push({
       date: todayISO(),
       amount: pay,
-      method: method
+      method: summaryLabel,
+      splits: appliedSplits
     });
 
     if (item.saleId) {
-      updateLinkedPosSale(item.saleId, pay, method, item.balance <= 0);
+      updateLinkedPosSale(item.saleId, pay, appliedSplits, item.balance <= 0);
     }
 
     if (item.partyType === "customer" && item.direction === "receivable") {
@@ -1576,23 +1678,29 @@
     }
 
     saveAccountsState();
-    return { ok: true, item: item, paidNow: pay, method: method };
+    return { ok: true, item: item, paidNow: pay, method: summaryLabel, splits: appliedSplits };
   }
 
-  function settleCustomerTotalDue(partyKey, payAmount, paymentMethod) {
-    const method = String(paymentMethod || "ক্যাশ").trim();
+  function settleCustomerTotalDue(partyKey, splitsOrAmount, fallbackMethod) {
+    const rawSplits = Array.isArray(splitsOrAmount)
+      ? normalizeSplitsArray(splitsOrAmount)
+      : normalizeSplitsArray([{ method: fallbackMethod || "ক্যাশ", amount: splitsOrAmount }]);
+
     const targetDues = dues
       .filter((d) => d.direction !== "payable" && toNumber(d.balance, 2) > 0 && getPartyKey(d.partyName, d.partyPhone) === partyKey)
       .slice()
       .reverse();
 
     const totalAvail = targetDues.reduce((s, d) => s + Math.max(0, toNumber(d.balance, 2)), 0);
-    let remainingPay = Math.min(totalAvail, Math.max(0, toNumber(payAmount, 2)));
+    const requestedTotal = rawSplits.reduce((s, sp) => s + sp.amount, 0);
+    let remainingPay = Math.min(totalAvail, Math.max(0, requestedTotal));
     if (remainingPay <= 0 || targetDues.length === 0) {
       return { ok: false, message: "পরিশোধের সঠিক টাকা লিখুন।" };
     }
 
     const actuallyPaid = remainingPay;
+    const splitsQueue = rawSplits.map((sp) => ({ method: sp.method, amount: sp.amount }));
+    const overallAppliedSplits = [];
     let customerName = "";
     let customerPhone = "";
 
@@ -1604,21 +1712,26 @@
       const cut = Math.min(curBal, remainingPay);
       remainingPay = Math.max(0, Math.round(remainingPay - cut));
 
+      const cutSplits = allocateSplitsToCut(splitsQueue, cut);
+      cutSplits.forEach((cs) => overallAppliedSplits.push(cs));
+      const cutSummary = formatSplitsSummary(cutSplits);
+
       d.paid = Math.round((d.paid || 0) + cut);
       d.balance = Math.max(0, Math.round(d.amount - d.paid));
       d.status = d.balance <= 0 ? "paid" : "partial";
-      d.paymentMethod = method;
+      d.paymentMethod = cutSummary;
       d.settledAt = todayISO();
 
       if (!Array.isArray(d.payments)) d.payments = [];
       d.payments.push({
         date: todayISO(),
         amount: cut,
-        method: method
+        method: cutSummary,
+        splits: cutSplits
       });
 
       if (d.saleId) {
-        updateLinkedPosSale(d.saleId, cut, method, d.balance <= 0);
+        updateLinkedPosSale(d.saleId, cut, cutSplits, d.balance <= 0);
       }
     });
 
@@ -1627,12 +1740,14 @@
       customers[custKey].due = Math.max(0, Math.round((customers[custKey].due || 0) - actuallyPaid));
     }
 
+    const mergedOverall = normalizeSplitsArray(overallAppliedSplits);
     saveAccountsState();
     return {
       ok: true,
       paidNow: actuallyPaid,
       remainingDue: Math.max(0, Math.round(totalAvail - actuallyPaid)),
-      method: method
+      method: formatSplitsSummary(mergedOverall),
+      splits: mergedOverall
     };
   }
 
@@ -1862,7 +1977,7 @@
     renderMount("expense-mount",
       '<form id="exp-form" class="acc-form-grid">' +
         '<div class="acc-field"><label for="exp-date">তারিখ</label><input id="exp-date" type="date" value="' + todayISO() + '" required /></div>' +
-        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>" +
+        '<div class="acc-field"><label for="exp-cat">খরচের খাত</label><select id="exp-cat">' + catOptions + "</select></div>' +
         '<div class="acc-field"><label for="exp-amt">টাকা (৳)</label><input id="exp-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
         '<div class="acc-field"><label for="exp-pm">মাধ্যম</label><select id="exp-pm"><option value="ক্যাশ">ক্যাশ</option><option value="বিকাশ">বিকাশ</option><option value="নগদ অ্যাপ">নগদ অ্যাপ</option><option value="ব্যাংক">ব্যাংক</option></select></div>' +
         '<div class="acc-field acc-span-2"><label for="exp-note">বিবরণ</label><input id="exp-note" type="text" placeholder="ঐচ্ছিক নোট" /></div>' +
@@ -1900,8 +2015,12 @@
       .map((m) => '<option value="' + escapeHtml(m) + '">' + escapeHtml(m) + "</option>")
       .join("");
 
-    const settleMethods = ["ক্যাশ", "বিকাশ", "নগদ অ্যাপ", "ব্যাংক"]
+    const settleMethods1 = SETTLE_METHODS
       .map((m) => '<option value="' + escapeHtml(m) + '">' + escapeHtml(m) + "</option>")
+      .join("");
+
+    const settleMethods2 = SETTLE_METHODS
+      .map((m, idx) => '<option value="' + escapeHtml(m) + '"' + (idx === 1 ? " selected" : "") + '>' + escapeHtml(m) + "</option>")
       .join("");
 
     const groupedCustomers = getGroupedReceivableCustomers();
@@ -1939,7 +2058,7 @@
         '<div class="acc-field"><label for="due-name">নাম</label><input id="due-name" type="text" placeholder="কাস্টমার বা সাপ্লায়ারের নাম" required /></div>' +
         '<div class="acc-field"><label for="due-phone">ফোন</label><input id="due-phone" type="text" inputmode="tel" placeholder="01XXXXXXXXX" /></div>' +
         '<div class="acc-field"><label for="due-amt">বাকি / ডেলিভারি টাকা (৳)</label><input id="due-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
-        '<div class="acc-field"><label for="due-pm">পেমেন্ট মাধ্যম</label><select id="due-pm">' + pmOptions + "</select></div>" +
+        '<div class="acc-field"><label for="due-pm">পেমেন্ট মাধ্যম</label><select id="due-pm">' + pmOptions + "</select></div>' +
         '<div class="acc-field acc-span-2"><label for="due-note">নোট / ঠিকানা</label><input id="due-note" type="text" placeholder="যেমন: হোম ডেলিভারি, পেমেন্ট ডেলিভারির সময় জানা যাবে" /></div>' +
         '<div class="acc-field acc-span-full">' +
           '<div id="live-customer-due-banner" class="muted-sub" style="margin-bottom:6px;font-weight:600;"></div>' +
@@ -1956,8 +2075,14 @@
         "</div>" +
         '<div id="settle-modal-info" class="muted-sub" style="margin-bottom:8px;"></div>' +
         '<div class="acc-form-grid">' +
-          '<div class="acc-field"><label for="settle-pay-amt">পরিশোধের টাকা (৳)</label><input id="settle-pay-amt" type="text" inputmode="decimal" /></div>' +
-          '<div class="acc-field"><label for="settle-pay-method">পেমেন্ট মাধ্যম</label><select id="settle-pay-method">' + settleMethods + "</select></div>" +
+          '<div class="acc-field"><label for="settle-pay-amt">১ম মাধ্যমে টাকা (৳)</label><input id="settle-pay-amt" type="text" inputmode="decimal" /></div>' +
+          '<div class="acc-field"><label for="settle-pay-method">১ম পেমেন্ট মাধ্যম</label><select id="settle-pay-method">' + settleMethods1 + "</select></div>" +
+          '<div class="acc-field acc-span-full" id="split-toggle-row">' +
+            '<button type="button" class="btn-sm outline" id="btn-toggle-split">+ ২য় মাধ্যমে পেমেন্ট যোগ করুন (ক্যাশ + বিকাশ/নগদ)</button>' +
+          "</div>" +
+          '<div class="acc-field" id="split-row-amt" style="display:none;"><label for="settle-pay-amt-2">২য় মাধ্যমে টাকা (৳)</label><input id="settle-pay-amt-2" type="text" inputmode="decimal" placeholder="0" /></div>' +
+          '<div class="acc-field" id="split-row-method" style="display:none;"><label for="settle-pay-method-2">২য় পেমেন্ট মাধ্যম</label><select id="settle-pay-method-2">' + settleMethods2 + "</select></div>" +
+          '<div class="acc-field acc-span-full" id="settle-split-live-summary" style="font-size:12px;font-weight:600;"></div>' +
           '<div class="acc-field acc-span-full" style="display:flex;gap:8px;flex-wrap:wrap;">' +
             '<button type="button" class="btn-sm" id="btn-settle-full">সব একবারে পরিশোধ</button>' +
             '<button type="button" class="btn-sm outline" id="btn-settle-confirm">পরিশোধ সেভ করুন</button>' +
@@ -1983,6 +2108,7 @@
     }
 
     let activeSettleContext = null;
+    let isSplitOpen = false;
 
     const refreshLiveDueBanner = function () {
       const banner = $("live-customer-due-banner");
@@ -2040,6 +2166,66 @@
       });
     }
 
+    const updateSplitSummary = function () {
+      const sumEl = $("settle-split-live-summary");
+      if (!sumEl || !activeSettleContext) return;
+      const a1 = Math.max(0, Math.round(toNumber($("settle-pay-amt") ? $("settle-pay-amt").value : 0, 2)));
+      const m1 = $("settle-pay-method") ? $("settle-pay-method").value : "ক্যাশ";
+      const a2 = isSplitOpen ? Math.max(0, Math.round(toNumber($("settle-pay-amt-2") ? $("settle-pay-amt-2").value : 0, 2))) : 0;
+      const m2 = $("settle-pay-method-2") ? $("settle-pay-method-2").value : "বিকাশ";
+      const totalEntered = a1 + a2;
+      const rem = Math.max(0, activeSettleContext.maxBalance - totalEntered);
+
+      if (totalEntered > activeSettleContext.maxBalance) {
+        sumEl.innerHTML = '<span class="neg-val">সতর্কতা: মোট পরিশোধ (' + formatMoney(totalEntered) + ") বকেয়ার (" + formatMoney(activeSettleContext.maxBalance) + ") চেয়ে বেশি হয়েছে!</span>";
+      } else if (isSplitOpen && a2 > 0) {
+        sumEl.innerHTML =
+          '<span class="pos-val">মোট জমা: ' + formatMoney(totalEntered) +
+          " (" + escapeHtml(m1) + " " + formatMoney(a1) + " + " + escapeHtml(m2) + " " + formatMoney(a2) + ")</span>" +
+          " • অবশিষ্ট বাকি: <b>" + formatMoney(rem) + "</b>";
+      } else {
+        sumEl.innerHTML =
+          'মোট জমা: <span class="pos-val">' + formatMoney(totalEntered) + "</span> • অবশিষ্ট বাকি: <b>" + formatMoney(rem) + "</b>";
+      }
+    };
+
+    const setSplitVisibility = function (open) {
+      isSplitOpen = !!open;
+      if ($("split-row-amt")) $("split-row-amt").style.display = isSplitOpen ? "" : "none";
+      if ($("split-row-method")) $("split-row-method").style.display = isSplitOpen ? "" : "none";
+      if ($("btn-toggle-split")) {
+        $("btn-toggle-split").textContent = isSplitOpen
+          ? "− ২য় পেমেন্ট মাধ্যম বাদ দিন"
+          : "+ ২য় মাধ্যমে পেমেন্ট যোগ করুন (ক্যাশ + বিকাশ/নগদ)";
+      }
+      if (!isSplitOpen && $("settle-pay-amt-2")) {
+        $("settle-pay-amt-2").value = "";
+      }
+      updateSplitSummary();
+    };
+
+    if ($("btn-toggle-split")) {
+      $("btn-toggle-split").addEventListener("click", function () {
+        setSplitVisibility(!isSplitOpen);
+        if (isSplitOpen && activeSettleContext) {
+          const a1 = Math.max(0, Math.round(toNumber($("settle-pay-amt") ? $("settle-pay-amt").value : 0, 2)));
+          const rem = Math.max(0, activeSettleContext.maxBalance - a1);
+          if ($("settle-pay-amt-2") && rem > 0) {
+            $("settle-pay-amt-2").value = String(rem);
+          }
+          updateSplitSummary();
+        }
+      });
+    }
+
+    ["settle-pay-amt", "settle-pay-method", "settle-pay-amt-2", "settle-pay-method-2"].forEach(function (id) {
+      const el = $(id);
+      if (el) {
+        el.addEventListener("input", updateSplitSummary);
+        el.addEventListener("change", updateSplitSummary);
+      }
+    });
+
     const openSettleBox = function (ctx) {
       activeSettleContext = ctx;
       const panel = $("due-settle-panel");
@@ -2049,12 +2235,13 @@
         $("settle-modal-title").textContent = "পরিশোধ: " + ctx.partyName + (ctx.partyPhone ? " (" + ctx.partyPhone + ")" : "");
       }
       if ($("settle-modal-info")) {
-        $("settle-modal-info").textContent = "মোট বকেয়া: " + formatMoney(ctx.maxBalance) + " — পুরো টাকা বা আংশিক টাকা লিখে পেমেন্ট মাধ্যম বেছে নিন।";
+        $("settle-modal-info").textContent = "মোট বকেয়া: " + formatMoney(ctx.maxBalance) + " — এক মাধ্যমে বা দুটি মাধ্যমে ভাগ করে পরিশোধ করতে পারবেন।";
       }
       if ($("settle-pay-amt")) {
         $("settle-pay-amt").value = String(ctx.maxBalance);
         $("settle-pay-amt").focus();
       }
+      setSplitVisibility(false);
     };
 
     if ($("btn-close-settle-panel")) {
@@ -2067,18 +2254,37 @@
     if ($("btn-settle-full")) {
       $("btn-settle-full").addEventListener("click", function () {
         if (!activeSettleContext) return;
-        if ($("settle-pay-amt")) $("settle-pay-amt").value = String(activeSettleContext.maxBalance);
+        if (isSplitOpen) {
+          const a1 = Math.max(0, Math.round(toNumber($("settle-pay-amt") ? $("settle-pay-amt").value : 0, 2)));
+          if (a1 < activeSettleContext.maxBalance && $("settle-pay-amt-2")) {
+            $("settle-pay-amt-2").value = String(activeSettleContext.maxBalance - a1);
+          } else if ($("settle-pay-amt")) {
+            $("settle-pay-amt").value = String(activeSettleContext.maxBalance);
+            if ($("settle-pay-amt-2")) $("settle-pay-amt-2").value = "0";
+          }
+        } else if ($("settle-pay-amt")) {
+          $("settle-pay-amt").value = String(activeSettleContext.maxBalance);
+        }
+        updateSplitSummary();
       });
     }
 
     if ($("btn-settle-confirm")) {
       $("btn-settle-confirm").addEventListener("click", function () {
         if (!activeSettleContext) return;
-        const rawAmt = $("settle-pay-amt") ? $("settle-pay-amt").value : 0;
-        const payAmt = toNumber(rawAmt, 2);
-        const method = $("settle-pay-method") ? $("settle-pay-method").value : "ক্যাশ";
+        const a1 = Math.max(0, Math.round(toNumber($("settle-pay-amt") ? $("settle-pay-amt").value : 0, 2)));
+        const m1 = $("settle-pay-method") ? $("settle-pay-method").value : "ক্যাশ";
+        const a2 = isSplitOpen ? Math.max(0, Math.round(toNumber($("settle-pay-amt-2") ? $("settle-pay-amt-2").value : 0, 2))) : 0;
+        const m2 = $("settle-pay-method-2") ? $("settle-pay-method-2").value : "বিকাশ";
 
-        if (payAmt <= 0 || payAmt > activeSettleContext.maxBalance) {
+        const rawList = [];
+        if (a1 > 0) rawList.push({ method: m1, amount: a1 });
+        if (a2 > 0) rawList.push({ method: m2, amount: a2 });
+
+        const splits = normalizeSplitsArray(rawList);
+        const totalPay = splits.reduce((s, sp) => s + sp.amount, 0);
+
+        if (totalPay <= 0 || totalPay > activeSettleContext.maxBalance) {
           if ($("due-msg")) {
             $("due-msg").textContent = "১ থেকে " + activeSettleContext.maxBalance + " ৳ এর মধ্যে সঠিক টাকা লিখুন।";
             $("due-msg").style.color = "var(--rd)";
@@ -2088,8 +2294,8 @@
 
         const res =
           activeSettleContext.mode === "customer_total"
-            ? settleCustomerTotalDue(activeSettleContext.partyKey, payAmt, method)
-            : settleDue(activeSettleContext.dueId, payAmt, method);
+            ? settleCustomerTotalDue(activeSettleContext.partyKey, splits)
+            : settleDue(activeSettleContext.dueId, splits);
 
         if (!res.ok) {
           if ($("due-msg")) { $("due-msg").textContent = res.message; $("due-msg").style.color = "var(--rd)"; }
@@ -2105,7 +2311,7 @@
           $("due-msg").textContent =
             formatMoney(res.paidNow) +
             " (" +
-            method +
+            res.method +
             ") পরিশোধ হয়েছে। অবশিষ্ট বাকি: " +
             formatMoney(res.remainingDue !== undefined ? res.remainingDue : (res.item ? res.item.balance : 0));
           $("due-msg").style.color = "var(--gr)";
