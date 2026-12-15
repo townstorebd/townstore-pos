@@ -1818,6 +1818,93 @@
   }
 
   function renderPurchaseAndBulkMount() {
+    const SUPPLIERS_KEY = "ts_suppliers_v1";
+
+    const DEFAULT_SUPPLIERS = [
+      { name: "Self Supplier", address: "Townstore", phone: "0000" },
+      { name: "Insaf", address: "Satkhira", phone: "01830403780, 01332765847" },
+      { name: "Shotomul Agro", address: "Natore", phone: "01780964779" },
+      { name: "Shobshotej", address: "Sirajganj", phone: "01713728959" },
+      { name: "Grihostho", address: "Jhenaidah", phone: "01999544831" },
+      { name: "Forest Spoon", address: "Satkhira", phone: "01959781871" },
+      { name: "Kaya", address: "Modhubag, Hatirjheel, Dhaka", phone: "01999245959" },
+      { name: "Tuni Bazar", address: "Cox's Bazar, Chattagram", phone: "01730611012" },
+      { name: "Nandonik Bazar", address: "Rajshahi", phone: "01782784161" },
+      { name: "Ma'idah", address: "Chittagong", phone: "01787433899" },
+      { name: "Zero food", address: "Sathia, Pabna", phone: "01923733799" },
+      { name: "barakah honey", address: "Khulna", phone: "01973681867" },
+      { name: "Vitalix", address: "Kaliganj, Jhenaidah", phone: "01850830669" },
+      { name: "Banaspati Agro", address: "Ghatail, Tangail", phone: "01670768072" },
+      { name: "Bokul Roy", address: "Ranishankail, Thakurgaon", phone: "01797798494" },
+      { name: "Chapai aam bagan", address: "Kansat, Chapainawabganj", phone: "01722976662" },
+      { name: "Akhlaq", address: "Mirpur", phone: "01724999485" },
+      { name: "Green Oil Mill", address: "Pollibiddut Moar, Joypurhat", phone: "01778238722" },
+      { name: "Jahurul", address: "Sirajganj", phone: "01721716893" },
+      { name: "Agrofarmbd", address: "Natore", phone: "01325036901" },
+      { name: "DNCC Market", address: "Gulshan 1", phone: "01332266666" },
+      { name: "Sorol Honey", address: "Chapai Nawabganj", phone: "01303157757" },
+      { name: "Rosobali", address: "Bagha, Rajshahi", phone: "01725111150" },
+      { name: "Bongio", address: "Rajshahi", phone: "01712986521" },
+      { name: "Borhan", address: "Khulna", phone: "01791134784" },
+      { name: "Mr. Sohag (Zamzam Traders)", address: "Zamzam Traders", phone: "01703212902" },
+      { name: "Samaun Reza Dalim (Sinan Health)", address: "Sinan Health", phone: "01780154915" },
+      { name: "Taqaaza", address: "Khulna", phone: "01982894061" },
+      { name: "Abdullah Agro", address: "Moulovibazar, Sylhet", phone: "01626195993" },
+      { name: "Moktar", address: "Shariatpur", phone: "01405926604" },
+      { name: "Projotno", address: "Dhonbari, Tangail", phone: "01712621071" },
+      { name: "Wholesale Pi", address: "Bogura", phone: "01685184665" },
+      { name: "Zamzam", address: "Khilgaon", phone: "01703212902" },
+      { name: "Chashbash", address: "Manikganj", phone: "01679229391" },
+      { name: "Freshie Farm", address: "Banasree", phone: "01810470000" },
+      { name: "Village Box", address: "Mohadebpur, Naogaon", phone: "01737599284" },
+      { name: "Fresh Farmers", address: "Bogura", phone: "01738382746" },
+      { name: "Tizarah", address: "South Badda", phone: "01319401256" },
+      { name: "Eco ponno", address: "", phone: "01999245959" },
+      { name: "Nur Islam", address: "Badalgachhi, Naogaon", phone: "01733500244" },
+      { name: "Vola Mrrittshilpo", address: "Chankharpul, Dhaka", phone: "01712608354" },
+      { name: "Mustakim Enterprise", address: "Chawkbazar", phone: "01711689629" },
+      { name: "Kherua", address: "Sherua, Sherpur, Bogra", phone: "01611067172" }
+    ];
+
+    const savedSuppliers = readJSON(SUPPLIERS_KEY, []);
+    const supplierMap = new Map();
+
+    function upsertSupplier(name, address, phone) {
+      const cleanName = String(name || "").trim();
+      if (!cleanName) return;
+      const key = cleanName.toLowerCase();
+      const prev = supplierMap.get(key) || { name: cleanName, address: "", phone: "" };
+      supplierMap.set(key, {
+        name: cleanName,
+        address: String(address || "").trim() || prev.address || "",
+        phone: String(phone || "").trim() || prev.phone || ""
+      });
+    }
+
+    DEFAULT_SUPPLIERS.forEach((s) => upsertSupplier(s.name, s.address, s.phone));
+    if (Array.isArray(savedSuppliers)) {
+      savedSuppliers.forEach((s) => {
+        if (typeof s === "string") upsertSupplier(s, "", "");
+        else if (s && typeof s === "object") upsertSupplier(s.name, s.address, s.phone);
+      });
+    }
+    purchases.forEach((p) => {
+      upsertSupplier(p.supplierName, p.supplierAddress || "", p.supplierPhone || "");
+    });
+    dues.forEach((d) => {
+      if (d.partyType === "supplier") {
+        upsertSupplier(d.partyName, d.partyAddress || "", d.partyPhone || "");
+      }
+    });
+
+    const supplierList = Array.from(supplierMap.values());
+    const supplierOptions = supplierList
+      .map((s) => {
+        const meta = [s.address, s.phone].filter(Boolean).join(" • ");
+        return '<option value="' + escapeHtml(s.name) + '">' + escapeHtml(meta) + "</option>";
+      })
+      .join("");
+
     const sortedProds = products.slice().sort((a, b) =>
       a.name.localeCompare(b.name, ["bn", "en"], { sensitivity: "base", numeric: true })
     );
@@ -1826,15 +1913,16 @@
       .map((p) => '<option value="' + escapeHtml(p.name) + " (স্টক: " + formatQty(p.stock) + ')">' + escapeHtml(p.sku) + "</option>")
       .join("");
 
-    const purRows = purchases.slice(0, 8).map((p) =>
-      "<tr>" +
+    const purRows = purchases.slice(0, 8).map((p) => {
+      const supMeta = [p.supplierName, p.supplierAddress, p.supplierPhone].filter(Boolean).join(" • ");
+      return "<tr>" +
         "<td>" + escapeHtml(p.date) + "</td>" +
-        "<td><b>" + escapeHtml(p.productName) + '</b><div class="muted-sub">' + escapeHtml(p.supplierName) + "</div></td>" +
+        "<td><b>" + escapeHtml(p.productName) + '</b><div class="muted-sub">' + escapeHtml(supMeta) + "</div></td>" +
         "<td>" + formatQty(p.qty) + "</td>" +
         "<td>" + formatMoney(p.totalCost) + "</td>" +
         '<td class="' + (p.dueAmount > 0 ? "neg-val" : "pos-val") + '">' + (p.dueAmount > 0 ? "বাকি " + formatMoney(p.dueAmount) : "পেইড") + "</td>" +
-      "</tr>"
-    ).join("") || '<tr><td colspan="5" class="empty-cell">কোনো ক্রয় এন্ট্রি নেই</td></tr>';
+      "</tr>";
+    }).join("") || '<tr><td colspan="5" class="empty-cell">কোনো ক্রয় এন্ট্রি নেই</td></tr>';
 
     const bulkRows = Object.keys(bulkStockMap).map((pid) => {
       const info = bulkStockMap[pid];
@@ -1847,12 +1935,15 @@
 
     renderMount("purchase-mount",
       '<datalist id="acc-product-list">' + datalistOptions + "</datalist>" +
+      '<datalist id="acc-supplier-list">' + supplierOptions + "</datalist>" +
       '<form id="pur-form" class="acc-form-grid">' +
         '<div class="acc-field"><label for="pur-date">তারিখ</label><input id="pur-date" type="date" value="' + todayISO() + '" required /></div>' +
         '<div class="acc-field"><label for="pur-prod-search">পণ্য (নাম বা অক্ষর লিখুন)</label><input id="pur-prod-search" list="acc-product-list" type="text" autocomplete="off" placeholder="পণ্যের নাম লিখুন..." required /></div>' +
         '<div class="acc-field"><label for="pur-qty">পরিমাণ</label><input id="pur-qty" type="text" inputmode="decimal" placeholder="10 বা 1.5" required /></div>' +
         '<div class="acc-field"><label for="pur-cost">ক্রয়দাম (৳)</label><input id="pur-cost" type="text" inputmode="decimal" placeholder="0" required /></div>' +
-        '<div class="acc-field"><label for="pur-sup">সাপ্লায়ার</label><input id="pur-sup" type="text" placeholder="ঐচ্ছিক" /></div>' +
+        '<div class="acc-field"><label for="pur-sup">সাপ্লায়ার (ড্রপডাউন বা নতুন নাম)</label><input id="pur-sup" list="acc-supplier-list" type="text" autocomplete="off" placeholder="সাপ্লায়ার বাছুন বা লিখুন..." /></div>' +
+        '<div class="acc-field"><label for="pur-sup-addr">সাপ্লায়ারের ঠিকানা</label><input id="pur-sup-addr" type="text" placeholder="ঠিকানা..." /></div>' +
+        '<div class="acc-field"><label for="pur-sup-phone">সাপ্লায়ারের ফোন নম্বর</label><input id="pur-sup-phone" type="text" inputmode="tel" placeholder="01XXXXXXXXX" /></div>' +
         '<div class="acc-field"><label for="pur-paid">পরিশোধ (৳)</label><input id="pur-paid" type="text" inputmode="decimal" placeholder="বাকি থাকলে কম দিন" /></div>' +
         '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">ক্রয় যুক্ত করুন</button><span id="pur-msg" class="inline-msg"></span></div>' +
       "</form>" +
@@ -1870,6 +1961,24 @@
       '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>পণ্য</th><th>তৈরি প্যাকেট</th><th>অবশিষ্ট</th></tr></thead><tbody>' + bulkRows + "</tbody></table></div>"
     );
 
+    const supInput = $("pur-sup");
+    const supAddrInput = $("pur-sup-addr");
+    const supPhoneInput = $("pur-sup-phone");
+
+    if (supInput) {
+      const syncSupplierFields = function () {
+        const q = String(supInput.value || "").trim().toLowerCase();
+        if (!q) return;
+        const matched = supplierList.find((s) => s.name.toLowerCase() === q);
+        if (matched) {
+          if (supAddrInput && matched.address) supAddrInput.value = matched.address;
+          if (supPhoneInput && matched.phone) supPhoneInput.value = matched.phone;
+        }
+      };
+      supInput.addEventListener("input", syncSupplierFields);
+      supInput.addEventListener("change", syncSupplierFields);
+    }
+
     const purForm = $("pur-form");
     if (purForm) {
       purForm.addEventListener("submit", function (e) {
@@ -1885,18 +1994,36 @@
         const paidRaw = $("pur-paid") ? $("pur-paid").value : "";
         const paid = paidRaw === "" ? total : toNumber(paidRaw, 2);
 
+        const supName = supInput ? supInput.value.trim() : "";
+        const supAddr = supAddrInput ? supAddrInput.value.trim() : "";
+        const supPhone = supPhoneInput ? supPhoneInput.value.trim() : "";
+
+        if (supName) {
+          upsertSupplier(supName, supAddr, supPhone);
+          writeJSON(SUPPLIERS_KEY, Array.from(supplierMap.values()));
+        }
+
         const res = addPurchase({
           date: $("pur-date") ? $("pur-date").value : todayISO(),
           productId: prod.id,
           qty: qty,
           unitCost: unitCost,
-          supplierName: $("pur-sup") ? $("pur-sup").value : "",
+          supplierName: supName,
+          supplierAddress: supAddr,
+          supplierPhone: supPhone,
           paidAmount: paid
         });
         if (!res.ok) {
           if ($("pur-msg")) { $("pur-msg").textContent = res.message; $("pur-msg").style.color = "var(--rd)"; }
           return;
         }
+
+        if (purchases[0]) {
+          purchases[0].supplierAddress = supAddr;
+          purchases[0].supplierPhone = supPhone;
+          writeJSON(KEYS.purchases, purchases);
+        }
+
         renderAll();
         if ($("pur-msg")) {
           $("pur-msg").textContent = "সংরক্ষিত: " + res.entry.productName + " (+" + formatQty(res.entry.qty) + ")";
