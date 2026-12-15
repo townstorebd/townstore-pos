@@ -98,6 +98,52 @@
       cursor: pointer;
       white-space: nowrap;
     }
+    .split-pay-box {
+      margin-top: 8px;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+    .split-pay-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .split-pay-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .split-toggle-btn {
+      padding: 4px 9px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid #0f766e;
+      background: #ffffff;
+      color: #0f766e;
+      cursor: pointer;
+    }
+    .split-pay-body {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .split-pay-body label {
+      margin-top: 0;
+      font-size: 0.78rem;
+    }
+    .split-pay-summary {
+      grid-column: 1 / -1;
+      font-size: 0.8rem;
+      color: #334155;
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -234,6 +280,30 @@
         <option value="due">বাকি (Credit / Due)</option>
         <option value="pending_delivery">হোম ডেলিভারি (পরে জানা যাবে / Pending)</option>
       </select>
+
+      <!-- ২য় পেমেন্ট মাধ্যম (Split Payment) বক্স -->
+      <div id="split-pay-box" class="split-pay-box">
+        <div class="split-pay-head">
+          <span class="split-pay-title">২য় পেমেন্ট মাধ্যম (Split)</span>
+          <button type="button" id="split-pay-toggle" class="split-toggle-btn">+ ২য় মাধ্যম যোগ করুন</button>
+        </div>
+        <div id="split-pay-body" class="split-pay-body" style="display: none;">
+          <div>
+            <label for="split-pm-2">২য় মাধ্যম</label>
+            <select id="split-pm-2">
+              <option value="bkash">বিকাশ</option>
+              <option value="nagad">নগদ অ্যাপ</option>
+              <option value="card">কার্ড</option>
+              <option value="cash">ক্যাশ</option>
+            </select>
+          </div>
+          <div>
+            <label for="split-amt-2">২য় মাধ্যমে টাকা (৳)</label>
+            <input id="split-amt-2" type="number" min="0" inputmode="numeric" placeholder="0">
+          </div>
+          <div id="split-pay-summary" class="split-pay-summary"></div>
+        </div>
+      </div>
 
       <label for="snote">নোট / পেমেন্ট বিবরণ (ঐচ্ছিক)</label>
       <input id="snote" type="text" placeholder="যেমন: ক্যাশ ২০০ + বিকাশ ২০০ বা বাকি ১০০">
