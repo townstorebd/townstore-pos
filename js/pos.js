@@ -176,7 +176,11 @@
     recv: "",
     snote: "",
     n: getNextInvoiceSeq(),
-    manualHomeDelivery: false
+    manualHomeDelivery: false,
+    splitEnabled: false,
+    splitMethod2: "bkash",
+    splitAmt2: "",
+    manualSplitAmt2: false
   };
 
   const $ = (id) => document.getElementById(id);
@@ -256,17 +260,68 @@
     return Math.round(num(S.dc));
   }
 
+  function getSplitDetails(netTotal) {
+    const total = Math.max(0, Math.round(Number(netTotal || 0)));
+    const m1 = getPayMode();
+    const m2 = $("split-pm-2")?.value || S.splitMethod2 || "bkash";
+
+    if (!S.splitEnabled || isDueMode()) {
+      const amt1 = isDueMode()
+        ? 0
+        : (S.paid === "" ? total : Math.round(num(S.paid)));
+      const splits = amt1 > 0 ? [{ method: m1, amount: amt1 }] : [];
+      const summary = splits.length
+        ? `${PM[m1] || m1} ${tk(amt1)}`
+        : (PM[m1] || m1);
+      return {
+        enabled: false,
+        m1,
+        m2,
+        amt1,
+        amt2: 0,
+        totalPaid: amt1,
+        splits,
+        summary
+      };
+    }
+
+    const amt2 = Math.max(0, Math.round(num(S.splitAmt2)));
+    const amt1 = S.paid === ""
+      ? Math.max(0, total - amt2)
+      : Math.max(0, Math.round(num(S.paid)));
+
+    const splits = [];
+    if (amt1 > 0) splits.push({ method: m1, amount: amt1 });
+    if (amt2 > 0) splits.push({ method: m2, amount: amt2 });
+
+    const totalPaid = amt1 + amt2;
+    const summary = splits.length > 1
+      ? `${PM[m1] || m1} ${tk(amt1)} + ${PM[m2] || m2} ${tk(amt2)}`
+      : (splits.length === 1 ? `${PM[splits[0].method] || splits[0].method} ${tk(splits[0].amount)}` : `${PM[m1] || m1}`);
+
+    return {
+      enabled: true,
+      m1,
+      m2,
+      amt1,
+      amt2,
+      totalPaid,
+      splits,
+      summary
+    };
+  }
+
   function isDueOrPartialPayment() {
     const c = calc();
     return isDueMode() || c.due > 0;
   }
 
   function isHomeDelivery() {
-    return (isHomeDeliverySelected() && !isCashPayment()) || isPendingDeliveryMode();
+    return (isHomeDeliverySelected() && !isCashPayment() && !S.splitEnabled) || isPendingDeliveryMode();
   }
 
   function requiresCustomerDetails() {
-    if (isCashPayment() && !isDueOrPartialPayment()) return false;
+    if (isCashPayment() && !S.splitEnabled && !isDueOrPartialPayment()) return false;
     return isHomeDeliverySelected() || isDueOrPartialPayment();
   }
 
@@ -280,17 +335,26 @@
     const dueSelected = isDueMode();
     const pendingSelected = isPendingDeliveryMode();
 
-    const paid = dueSelected
-      ? 0
-      : (pendingSelected
+    let paid = 0;
+    let splitInfo = null;
+
+    if (dueSelected) {
+      paid = 0;
+    } else if (S.splitEnabled) {
+      splitInfo = getSplitDetails(T);
+      paid = splitInfo.totalPaid;
+    } else {
+      paid = pendingSelected
         ? Math.min(num(S.paid), T)
-        : (S.paid === "" ? T : Math.min(num(S.paid), T)));
+        : (S.paid === "" ? T : Math.min(num(S.paid), T));
+    }
+
     const rec = dueSelected
       ? 0
       : (S.recv === "" ? paid : num(S.recv));
 
     return {
-      sub, d, dc, T, paid, rec,
+      sub, d, dc, T, paid, rec, splitInfo,
       chg: dueSelected ? 0 : Math.max(0, rec - paid),
       due: dueSelected ? T : Math.max(0, T - paid),
       short: dueSelected ? 0 : Math.max(0, paid - rec)
@@ -315,6 +379,12 @@
       opt.disabled = false;
     });
 
+    if (pmEl.value === "due" && S.splitEnabled) {
+      S.splitEnabled = false;
+      S.splitAmt2 = "";
+      S.manualSplitAmt2 = false;
+    }
+
     const lockPaidInputs = pmEl.value === "due";
     if ($("pd")) {
       $("pd").disabled = lockPaidInputs;
@@ -335,6 +405,64 @@
         S.recv = "";
         $("rv").value = "";
       }
+    }
+  }
+
+  function syncSplitUI(c) {
+    const boxEl = $("split-pay-box");
+    const bodyEl = $("split-pay-body");
+    const toggleBtn = $("split-pay-toggle");
+    const pm2El = $("split-pm-2");
+    const amt2El = $("split-amt-2");
+    const sumEl = $("split-pay-summary");
+    const pdEl = $("pd");
+    const rvEl = $("rv");
+
+    if (!boxEl || !bodyEl || !toggleBtn) return;
+
+    const dueSelected = isDueMode();
+    boxEl.style.display = dueSelected ? "none" : "";
+
+    if (!S.splitEnabled || dueSelected) {
+      bodyEl.style.display = "none";
+      toggleBtn.textContent = "+ ২য় মাধ্যম যোগ করুন";
+      if (sumEl) sumEl.textContent = "";
+      return;
+    }
+
+    bodyEl.style.display = "grid";
+    toggleBtn.textContent = "− ২য় মাধ্যম বাদ দিন";
+
+    if (pm2El && pm2El.value !== S.splitMethod2) {
+      pm2El.value = S.splitMethod2;
+    }
+
+    const total = Math.max(0, Math.round(Number(c.T || 0)));
+    if (!S.manualSplitAmt2 && S.splitAmt2 === "") {
+      const autoHalf = Math.floor(total / 2);
+      S.splitAmt2 = String(autoHalf);
+    }
+
+    const amt2 = Math.max(0, Math.round(num(S.splitAmt2)));
+    const amt1 = Math.max(0, total - amt2);
+
+    if (amt2El && document.activeElement !== amt2El) {
+      amt2El.value = S.splitAmt2;
+    }
+
+    if (pdEl && document.activeElement !== pdEl) {
+      S.paid = String(amt1);
+      pdEl.value = String(amt1);
+    }
+
+    if (rvEl && document.activeElement !== rvEl && (S.recv === "" || num(S.recv) < amt1 + amt2)) {
+      rvEl.value = String(amt1 + amt2);
+    }
+
+    const m1Name = PM[getPayMode()] || "১ম মাধ্যম";
+    const m2Name = PM[S.splitMethod2] || "২য় মাধ্যম";
+    if (sumEl) {
+      sumEl.textContent = `${m1Name}: ${tk(amt1)} + ${m2Name}: ${tk(amt2)} = মোট পরিশোধ ${tk(amt1 + amt2)}`;
     }
   }
 
@@ -495,6 +623,8 @@
   function tots() {
     syncDuePaymentLock();
     const c = calc();
+    syncSplitUI(c);
+
     const cust = getCustomerInfo();
     const dueSelected = isDueMode();
     const homeDeliv = isHomeDelivery();
@@ -560,6 +690,8 @@
     if ($("cad")) $("cad").value = "";
     if ($("dnote")) $("dnote").value = "";
     if ($("snote")) $("snote").value = "";
+    if ($("split-amt-2")) $("split-amt-2").value = "";
+    if ($("split-pm-2")) $("split-pm-2").value = "bkash";
     if ($("dtype")) $("dtype").value = "counter";
     if ($("pm")) {
       $("pm").disabled = false;
@@ -631,6 +763,15 @@
     const todayStr = new Date().toISOString().slice(0, 10);
     const payMode = getPayMode();
 
+    const splitDetails = getSplitDetails(totalAmt);
+    const paymentSplits = dueSelected ? [] : splitDetails.splits;
+    const paymentMethodLabel = dueSelected
+      ? (PM[payMode] || payMode)
+      : (S.splitEnabled && paymentSplits.length > 1 ? splitDetails.summary : (PM[payMode] || payMode));
+    const receiptPayLabel = (!dueSelected && S.splitEnabled && paymentSplits.length > 1)
+      ? splitDetails.summary
+      : (PM[payMode] || "ক্যাশ");
+
     if (cust.phone || cust.rawName) {
       const key = cust.phone || cust.rawName;
       const prev = CU[key] || { k: 0, s: 0, due: 0 };
@@ -668,7 +809,7 @@
           direction: "receivable",
           deliveryType: showDeliveryBox ? "home_delivery" : "counter",
           deliveryCharge: deliveryCharge,
-          paymentMethod: PM[payMode] || payMode,
+          paymentMethod: paymentMethodLabel,
           amount: totalAmt,
           paid: paidAmt,
           balance: logBalance,
@@ -714,7 +855,8 @@
         due: dueAmt,
         dueAmount: payMode === "pending_delivery" ? totalAmt : dueAmt,
         method: payMode,
-        paymentMethod: PM[payMode] || payMode,
+        paymentMethod: paymentMethodLabel,
+        paymentSplits: paymentSplits,
         paymentStatus: payMode === "pending_delivery" ? "pending_delivery" : (dueAmt > 0 ? "partial" : "paid")
       });
       localStorage.setItem("ts_sales_v1", JSON.stringify(safeSales));
@@ -764,7 +906,7 @@
         (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
         (deliveryCharge > 0 ? `<div class="l"><span>ডেলিভারি চার্জ</span><span>+ ${tk(deliveryCharge)}</span></div>` : "") +
         `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>` +
-        `<div class="l"><span>পরিশোধ · ${esc(PM[payMode] || "ক্যাশ")}</span><span>${tk(paidAmt)}</span></div>` +
+        `<div class="l"><span>পরিশোধ · ${esc(receiptPayLabel)}</span><span>${tk(paidAmt)}</span></div>` +
         (c.chg ? `<div class="l"><span>ফেরত</span><span>${tk(c.chg)}</span></div>` : "") +
         (dueAmt ? `<div class="l"><b>বাকি</b><b>${tk(dueAmt)}</b></div>` : "") +
         `<hr><div class="l" style="justify-content:center">আবার আসবেন</div>
@@ -791,6 +933,10 @@
     S.m = "cash";
     S.ct = "retail";
     S.manualHomeDelivery = false;
+    S.splitEnabled = false;
+    S.splitMethod2 = "bkash";
+    S.splitAmt2 = "";
+    S.manualSplitAmt2 = false;
     S.n++;
     resetUI();
     $("ov")?.classList.add("hide");
@@ -901,8 +1047,20 @@
 
   if ($("rv")) $("rv").oninput = function () { S.recv = this.value; tots(); };
   if ($("pd")) $("pd").oninput = function () { S.paid = this.value; tots(); };
-  if ($("dv")) $("dv").oninput = function () { S.dv = this.value; tots(); };
-  if ($("dcharge")) $("dcharge").oninput = function () { S.dc = this.value; tots(); };
+  if ($("dv")) {
+    $("dv").oninput = function () {
+      S.dv = this.value;
+      if (S.splitEnabled && !S.manualSplitAmt2) S.splitAmt2 = "";
+      tots();
+    };
+  }
+  if ($("dcharge")) {
+    $("dcharge").oninput = function () {
+      S.dc = this.value;
+      if (S.splitEnabled && !S.manualSplitAmt2) S.splitAmt2 = "";
+      tots();
+    };
+  }
   if ($("cu")) $("cu").oninput = tots;
   if ($("cph")) {
     $("cph").oninput = function () {
@@ -921,6 +1079,39 @@
   if ($("cad")) $("cad").oninput = tots;
   if ($("dnote")) $("dnote").oninput = tots;
   if ($("snote")) $("snote").oninput = function () { S.snote = this.value; };
+
+  if ($("split-pay-toggle")) {
+    $("split-pay-toggle").onclick = function () {
+      if (isDueMode()) return;
+      S.splitEnabled = !S.splitEnabled;
+      S.manualSplitAmt2 = false;
+      S.paid = "";
+      if (S.splitEnabled) {
+        const c = calc();
+        S.splitAmt2 = String(Math.floor(c.T / 2));
+      } else {
+        S.splitAmt2 = "";
+      }
+      tots();
+    };
+  }
+
+  if ($("split-pm-2")) {
+    $("split-pm-2").onchange = function () {
+      S.splitMethod2 = this.value;
+      tots();
+    };
+  }
+
+  if ($("split-amt-2")) {
+    $("split-amt-2").oninput = function () {
+      S.manualSplitAmt2 = true;
+      S.splitAmt2 = this.value;
+      S.paid = "";
+      tots();
+    };
+  }
+
   if ($("dtype")) {
     $("dtype").onchange = function () {
       S.manualHomeDelivery = this.value === "home_delivery";
@@ -944,6 +1135,9 @@
       if (nextVal === "due") {
         S.paid = "0";
         S.recv = "0";
+        S.splitEnabled = false;
+        S.splitAmt2 = "";
+        S.manualSplitAmt2 = false;
         if ($("pd")) $("pd").value = "0";
         if ($("rv")) $("rv").value = "0";
       } else if (nextVal === "pending_delivery") {
@@ -962,13 +1156,16 @@
   document.querySelectorAll("#ctg .chip,#dmg .chip").forEach((b) => {
     b.onclick = () => {
       if (b.parentNode.id === "ctg") S.ct = b.dataset.v;
-      else S.dm = b.dataset.v;
+      else {
+        S.dm = b.dataset.v;
+        if (S.splitEnabled && !S.manualSplitAmt2) S.splitAmt2 = "";
+      }
       tots();
       sc?.focus();
     };
   });
 
-  [$("rv"), $("pd"), $("dv"), $("dcharge"), $("cu"), $("cph"), $("cad"), $("dnote"), $("snote")].forEach((el) => {
+  [$("rv"), $("pd"), $("dv"), $("dcharge"), $("split-amt-2"), $("cu"), $("cph"), $("cad"), $("dnote"), $("snote")].forEach((el) => {
     if (!el) return;
     el.onkeydown = (ev) => {
       if (ev.key === "Enter") { ev.preventDefault(); sc?.focus(); }
