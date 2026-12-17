@@ -2754,18 +2754,48 @@
     return entry;
   }
 
-  function ensureContainer() {
+    function ensureContainer() {
     if (document.getElementById("ts-lowstock-po-section")) return;
     const anchor =
       document.querySelector(".acc-tabs") ||
       document.querySelector("main") ||
       document.body;
 
+    if (!document.getElementById("ts-lowstock-blink-style")) {
+      const styleEl = document.createElement("style");
+      styleEl.id = "ts-lowstock-blink-style";
+      styleEl.textContent = `
+        @keyframes tsPulseBlink {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.35; transform: scale(0.85); }
+        }
+        .ts-blink-dot {
+          display: inline-block;
+          width: 10px;
+          height: 10px;
+          border-radius: 50%;
+          background: #dc2626;
+          animation: tsPulseBlink 1.15s infinite;
+          flex-shrink: 0;
+        }
+        .ts-lowstock-dropdown-panel {
+          margin-top: 10px;
+          padding: 12px;
+          background: #ffffff;
+          border: 1px solid #fecaca;
+          border-radius: 8px;
+          max-height: 270px;
+          overflow-y: auto;
+        }
+      `;
+      document.head.appendChild(styleEl);
+    }
+
     const wrap = document.createElement("div");
     wrap.id = "ts-lowstock-po-section";
     wrap.style.margin = "14px 0 22px";
     wrap.innerHTML =
-      '<div id="ts-low-stock-alert" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:12px 14px;border-radius:10px;margin-bottom:14px;"></div>' +
+      '<div id="ts-low-stock-alert" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px 14px;border-radius:10px;margin-bottom:14px;"></div>' +
       '<div id="ts-po-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;box-shadow:0 2px 8px rgba(15,23,42,0.04);">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
           '<h3 style="margin:0;font-size:1.05rem;">Purchase Order (PO) তৈরি ও তালিকা</h3>' +
@@ -2795,57 +2825,22 @@
     anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
   }
 
-  window.createPOFromLowStock = function (productId) {
-    ensureContainer();
-    const prodSel = document.getElementById("ts-po-prod");
-    const qtyInp = document.getElementById("ts-po-qty");
-    if (prodSel && productId) {
-      prodSel.value = String(productId);
-      const allProds = getAllProductsSafe();
-      const p = allProds.find((x) => String(x.id) === String(productId));
-      const costInp = document.getElementById("ts-po-cost");
-      if (p && costInp && !costInp.value) {
-        costInp.value = String(Number(p.costPrice || 0) || "");
-      }
-    }
-    if (qtyInp && !qtyInp.value) qtyInp.value = "10";
-    document.getElementById("ts-po-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  let lowStockPanelOpen = false;
+
+  window.toggleLowStockPanel = function () {
+    lowStockPanelOpen = !lowStockPanelOpen;
+    const panel = document.getElementById("ts-lowstock-panel");
+    const btn = document.getElementById("ts-lowstock-toggle-btn");
+    if (panel) panel.style.display = lowStockPanelOpen ? "block" : "none";
+    if (btn) btn.textContent = lowStockPanelOpen ? "লুকান ▲" : "তালিকা দেখুন ▼";
   };
 
-  window.convertPOToPurchase = function (poId) {
-    const pos = readList(PO_KEY);
-    const idx = pos.findIndex((item) => item.id === poId);
-    if (idx === -1) return;
-    const po = pos[idx];
-    if (po.status === "received") return;
-
-    if (typeof addPurchase === "function") {
-      const res = addPurchase({
-        date: new Date().toISOString().slice(0, 10),
-        productId: po.productId,
-        qty: po.qty,
-        unitCost: po.unitCost,
-        supplierName: po.supplierName,
-        supplierAddress: po.supplierAddress || "",
-        supplierPhone: po.supplierPhone || "",
-        paidAmount: 0
-      });
-      if (res && res.ok === false) {
-        alert(res.message || "ক্রয়ে রূপান্তর করা যায়নি।");
-        return;
-      }
-    }
-
-    pos[idx].status = "received";
-    writeList(PO_KEY, pos);
-    if (typeof renderAll === "function") renderAll();
-    else renderLowStockAndPO();
-  };
-
-  window.deletePO = function (poId) {
-    const pos = readList(PO_KEY).filter((item) => item.id !== poId);
-    writeList(PO_KEY, pos);
-    renderLowStockAndPO();
+  window.filterLowStockChips = function (queryText) {
+    const q = String(queryText || "").trim().toLowerCase();
+    document.querySelectorAll("[data-lowstock-chip]").forEach((el) => {
+      const name = (el.getAttribute("data-lowstock-chip") || "").toLowerCase();
+      el.style.display = !q || name.includes(q) ? "inline-block" : "none";
+    });
   };
 
   function renderLowStockAndPO() {
@@ -2857,15 +2852,42 @@
     if (alertBox) {
       if (lowItems.length) {
         alertBox.style.display = "block";
-        const pills = lowItems
+        const dropdownOptions = lowItems
           .map((p) => {
             const st = Number(p.stock ?? 0);
-            const label = `${p.name} (স্টক: ${st})`;
-            return `<button type="button" onclick="window.createPOFromLowStock('${String(p.id).replace(/'/g, "\\'")}')" style="margin:4px 6px 0 0;padding:5px 10px;border-radius:999px;border:1px solid #dc2626;background:#fff;color:#b91c1c;font-size:12px;font-weight:600;cursor:pointer;">+ PO বানান: ${label}</button>`;
+            return `<option value="${String(p.id)}">${p.name} (স্টক: ${st})</option>`;
           })
           .join("");
-        alertBox.innerHTML = `<b>লো-স্টক সতর্কতা (${LOW_STOCK_LIMIT}টির কম স্টক — ${lowItems.length}টি পণ্য):</b><div style="margin-top:6px;">${pills}</div>`;
+
+        const chipsHtml = lowItems
+          .map((p) => {
+            const st = Number(p.stock ?? 0);
+            const safeId = String(p.id).replace(/'/g, "\\'");
+            const safeName = String(p.name || "").replace(/"/g, "&quot;");
+            return `<button type="button" data-lowstock-chip="${safeName}" onclick="window.createPOFromLowStock('${safeId}')" style="margin:3px 5px 0 0;padding:4px 9px;border-radius:999px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:600;cursor:pointer;">+ PO: ${p.name} (${st})</button>`;
+          })
+          .join("");
+
+        alertBox.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<span class="ts-blink-dot" title="লো-স্টক নোটিফিকেশন"></span>' +
+              `<span><b>লো-স্টক নোটিফিকেশন (${LOW_STOCK_LIMIT}টির কম):</b> ${lowItems.length}টি পণ্য</span>` +
+              '<select id="ts-lowstock-quick-select" onchange="if(this.value){window.createPOFromLowStock(this.value);}" style="padding:5px 8px;border:1px solid #f87171;border-radius:6px;background:#fff;color:#7f1d1d;font-size:12px;max-width:250px;">' +
+                '<option value="">দ্রুত PO নিতে পণ্য বাছুন...</option>' +
+                dropdownOptions +
+              "</select>" +
+            "</div>" +
+            '<button type="button" id="ts-lowstock-toggle-btn" onclick="window.toggleLowStockPanel()" style="padding:5px 10px;border-radius:6px;border:1px solid #dc2626;background:#ffffff;color:#b91c1c;font-size:12px;font-weight:700;cursor:pointer;">' +
+              (lowStockPanelOpen ? "লুকান ▲" : "তালিকা দেখুন ▼") +
+            "</button>" +
+          "</div>" +
+          `<div id="ts-lowstock-panel" class="ts-lowstock-dropdown-panel" style="display:${lowStockPanelOpen ? "block" : "none"};">` +
+            '<input type="text" oninput="window.filterLowStockChips(this.value)" placeholder="লো-স্টক পণ্য খুঁজুন..." style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;box-sizing:border-box;font-size:12.5px;" />' +
+            `<div>${chipsHtml}</div>` +
+          "</div>";
       } else {
+        lowStockPanelOpen = false;
         alertBox.style.display = "none";
         alertBox.innerHTML = "";
       }
@@ -2926,6 +2948,7 @@
       }
     }
   }
+
 
   document.addEventListener("DOMContentLoaded", function () {
     renderLowStockAndPO();
