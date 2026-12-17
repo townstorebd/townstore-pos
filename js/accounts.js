@@ -2845,8 +2845,7 @@
     return Array.from(map.values()).sort((a, b) =>
       String(a.name || "").localeCompare(String(b.name || ""), ["bn", "en"], { sensitivity: "base" })
     );
-
-
+  }
 
   function saveSupplierSafe(name, address, phone) {
     const cleanName = String(name || "").trim();
