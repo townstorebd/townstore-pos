@@ -2753,6 +2753,18 @@
     writeList(SUP_KEY, Array.from(map.values()));
     return entry;
   }
+  function isInventorySummaryTabActive() {
+    const activeTabBtn = document.querySelector(".acc-tab-btn.active, [data-acc-tab].active, .tab-btn.active");
+    const btnText = (activeTabBtn?.textContent || "").trim();
+    if (btnText.includes("ইনভেন্টরি ও স্টক সামারি")) return true;
+
+    const invHeading = Array.from(document.querySelectorAll("h1, h2, h3, h4, div")).find((el) =>
+      (el.textContent || "").includes("ইনভেন্টরি ও স্টক সামারি (Stock Alert")
+    );
+    if (invHeading && invHeading.offsetParent !== null) return true;
+
+    return false;
+  }
 
     function ensureContainer() {
     if (document.getElementById("ts-lowstock-po-section")) return;
@@ -2844,7 +2856,17 @@
   };
 
   function renderLowStockAndPO() {
+        const sectionEl = document.getElementById("ts-lowstock-po-section");
+    const showHere = isInventorySummaryTabActive();
+    if (!showHere) {
+      if (sectionEl) sectionEl.style.display = "none";
+      return;
+    }
+    if (sectionEl) sectionEl.style.display = "block";
+
     ensureContainer();
+    const currentSection = document.getElementById("ts-lowstock-po-section");
+if (currentSection) currentSection.style.display = "block";
     const allProds = getAllProductsSafe();
     const lowItems = allProds.filter((p) => Number(p.stock ?? 0) < LOW_STOCK_LIMIT);
     const alertBox = document.getElementById("ts-low-stock-alert");
