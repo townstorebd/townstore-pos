@@ -2764,12 +2764,12 @@
     }));
   }
 
-  function getSuppliersSafe() {
+    function getSuppliersSafe() {
     const map = new Map();
 
     function addSup(name, address, phone) {
       const cleanName = String(name || "").trim();
-      if (!cleanName) return;
+      if (!cleanName || cleanName === "সাপ্লায়ার নির্বাচন করুন" || cleanName === "সাপ্লায়ার বাছুন বা লিখুন...") return;
       const key = cleanName.toLowerCase();
       const existing = map.get(key) || { name: cleanName, address: "", phone: "" };
       map.set(key, {
@@ -2779,12 +2779,42 @@
       });
     }
 
-    readList(SUP_KEY).forEach((s) => {
-      if (!s) return;
-      if (typeof s === "string") addSup(s, "", "");
-      else addSup(s.name || s.supplierName, s.address || s.supplierAddress, s.phone || s.supplierPhone);
+    // ১. পরিচিত কিগুলো থেকে পড়া
+    [SUP_KEY, "townstore_suppliers_v1", "ts_suppliers", "suppliers_v1", "suppliers"].forEach((k) => {
+      readList(k).forEach((s) => {
+        if (!s) return;
+        if (typeof s === "string") addSup(s, "", "");
+        else if (typeof s === "object") {
+          addSup(
+            s.name || s.supplierName || s.title || s.label,
+            s.address || s.supplierAddress || "",
+            s.phone || s.supplierPhone || s.mobile || ""
+          );
+        }
+      });
     });
 
+    // ২. localStorage-এর যেকোনো কি-তে supplier/sup নামে অ্যারে থাকলে সেখান থেকে পড়া
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i) || "";
+        if (!/sup/i.test(key) || key === PO_KEY) continue;
+        const parsed = readList(key);
+        parsed.forEach((s) => {
+          if (!s) return;
+          if (typeof s === "string") addSup(s, "", "");
+          else if (typeof s === "object") {
+            addSup(
+              s.name || s.supplierName || s.title || s.label,
+              s.address || s.supplierAddress || "",
+              s.phone || s.supplierPhone || s.mobile || ""
+            );
+          }
+        });
+      }
+    } catch (_) {}
+
+    // ৩. ক্রয় ও বকেয়া রেকর্ড থেকে সাপ্লায়ার নাম সংগ্রহ
     readList("ts_purchases_v1").forEach((p) => {
       if (!p) return;
       addSup(p.supplierName || p.supplier, p.supplierAddress, p.supplierPhone);
@@ -2797,12 +2827,24 @@
       }
     });
 
+    // ৪. পেজের বিদ্যমান datalist বা select অপশন থেকে সাপ্লায়ার নাম সংগ্রহ
+    document.querySelectorAll("datalist option, select option").forEach((opt) => {
+      if (opt.closest("#ts-lowstock-po-section")) return;
+      const parentId = (opt.parentElement?.id || "").toLowerCase();
+      const parentListAttr = (opt.parentElement?.getAttribute("list") || "").toLowerCase();
+      const isSupElement = /sup/.test(parentId) || /sup/.test(parentListAttr);
+      if (isSupElement) {
+        addSup(opt.value || opt.textContent, "", "");
+      }
+    });
+
     if (!map.size) {
       addSup("সাধারণ সাপ্লায়ার", "", "");
     }
 
     return Array.from(map.values());
   }
+
 
   function saveSupplierSafe(name, address, phone) {
     const cleanName = String(name || "").trim();
