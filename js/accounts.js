@@ -3042,7 +3042,7 @@
   <div class="header">
     <div>
       <div class="brand">TownStore — Purchase Order (PO)</div>
-      <div style="font-size:12.5px;color:#475569;margin-top:4px;">House 11, Road 12, DIT Project, Dhaka 1212 • 01720003870, 01611581819</div>
+      <div style="font-size:12.5px;color:#475569;margin-top:4px;">House 11, Road 12, DIT Project, Dhaka 1212 • 01611581819, 01720003870</div>
 
     </div>
     <div class="meta">
@@ -3063,7 +3063,7 @@
       <div class="box-title">ক্রেতা / ডেলিভারি তথ্য (Ship To)</div>
       <div><b>প্রতিষ্ঠান:</b> TownStore</div>
       <div><b>ঠিকানা:</b> House 11, Road 12, DIT Project, Dhaka 1212</div>
-      <div><b>যোগাযোগ:</b> 01720003870, 01611581819</div>
+      <div><b>যোগাযোগ:</b> 01611581819, 01720003870</div>
     </div>
   </div>
 
