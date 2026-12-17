@@ -16,14 +16,24 @@
   };
 
   const EXPENSE_CATEGORIES = [
-    "দোকান ভাড়া",
-    "বিদ্যুৎ ও ইন্টারনেট বিল",
-    "কর্মচারী বেতন",
-    "পরিবহন ও ডেলিভারি",
-    "প্যাকেজিং ও ব্যাগ",
-    "রক্ষণাবেক্ষণ ও মেরামত",
-    "অন্যান্য খরচ"
-  ];
+  "দোকান ভাড়া (Outlet Rent)",
+  "ওয়্যারহাউজ ভাড়া (Warehouse Rent)",
+  "বিদ্যুৎ ও ইন্টারনেট বিল (Utility Bills)",
+  "কর্মচারী বেতন (Salary)",
+  "পরিবহন ও ডেলিভারি (Carrying Cost)",
+  "কুরিয়ার চার্জ (Courier Charge)",
+  "আপ্যায়ন খরচ (Entertainment)",
+  "লেবার বিল (Labour Bill)",
+  "রক্ষণাবেক্ষণ (Maintenance)",
+  "মেরামত ও সংস্কার (Repairing and Refurbish)",
+  "চিকিৎসা খরচ (Medical Expense)",
+  "অফিস খরচ (Office Expense)",
+  "অফিস খাবার / মিল (Office Meal)",
+  "প্যাকেজিং ও ব্যাগ",
+  "বিবিধ খরচ (Miscellaneous Expenditure)",
+  "অন্যান্য খরচ"
+];
+
 
   const PAYMENT_METHODS = [
     "হোম ডেলিভারি (পরে জানা যাবে / পেন্ডিং)",
