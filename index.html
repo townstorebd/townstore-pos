@@ -97,6 +97,15 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .cat-select-control {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #ffffff;
+      box-sizing: border-box;
+    }
   </style>
 </head>
 <body>
@@ -141,27 +150,9 @@
     <!-- সেকশন ১: পণ্য ও বারকোড স্টিকার মডিউল -->
     <section id="products-tab" class="tab-content active">
 
-      <!-- ক্যাটাগরি ও সাব-ক্যাটাগরি সাজেশন লিস্ট -->
-      <datalist id="category-suggestions">
-        <option value="মুদি ও খাদ্যপণ্য"></option>
-        <option value="তেল ও ঘি"></option>
-        <option value="বই ও স্টেশনারি"></option>
-        <option value="প্রসাধনী ও স্কিনকেয়ার"></option>
-        <option value="মসলা ও শুকনো খাবার"></option>
-        <option value="পানীয় ও দুগ্ধজাত"></option>
-        <option value="কায়া / অর্গানিক"></option>
-      </datalist>
-
-      <datalist id="subcategory-suggestions">
-        <option value="চাল ও ডাল"></option>
-        <option value="সরিষার তেল"></option>
-        <option value="ঘি ও মাখন"></option>
-        <option value="ইসলামিক বই"></option>
-        <option value="গল্প ও উপন্যাস"></option>
-        <option value="সাবান ও শ্যাম্পু"></option>
-        <option value="মধু ও বীজ"></option>
-        <option value="চা ও কফি"></option>
-      </datalist>
+      <!-- ক্যাটাগরি ও সাব-ক্যাটাগরি সাজেশন লিস্ট (ডায়নামিক সিঙ্কের সাথে সমন্বিত) -->
+      <datalist id="category-suggestions"></datalist>
+      <datalist id="subcategory-suggestions"></datalist>
 
       <div class="grid-two-col">
         <!-- বাম পাশ: নতুন পণ্য যোগ / এডিট ফর্ম -->
@@ -182,18 +173,17 @@
                   type="text"
                   id="product-category"
                   list="category-suggestions"
-                  placeholder="যেমন: তেল ও ঘি"
+                  autocomplete="off"
+                  placeholder="ক্যাটাগরি বাছুন বা নতুন নাম লিখুন"
                 />
               </div>
 
               <div class="form-group">
                 <label for="product-subcategory">সাব-ক্যাটাগরি</label>
-                <input
-                  type="text"
-                  id="product-subcategory"
-                  list="subcategory-suggestions"
-                  placeholder="যেমন: সরিষার তেল"
-                />
+                <select id="product-subcategory" class="cat-select-control">
+                  <option value="">সাব-ক্যাটাগরি নির্বাচন করুন</option>
+                  <option value="__add_sub__">+ নতুন সাব-ক্যাটাগরি যোগ করুন</option>
+                </select>
               </div>
             </div>
 
@@ -553,6 +543,233 @@
 
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>
+
+  <!-- মূল ক্যাটাগরি অনুযায়ী সাব-ক্যাটাগরি ফিল্টার ও নতুন ক্যাটাগরি/সাব-ক্যাটাগরি যোগ করার কন্ট্রোল -->
+  <script>
+    (function () {
+      const CAT_MAP_KEY = "ts_category_submap_v1";
+
+      const DEFAULT_CATEGORY_SUBMAP = {
+        "মস্তিষ্কের বিকাশমূলক পণ্য": [
+          "জিগস পাজেল",
+          "জ্যামিতি স্কেল",
+          "মেমোরি গেমস",
+          "ব্রেন ও লজিক গেমস",
+          "আর্ট ও ক্রাফট"
+        ],
+        "মুদি ও খাদ্যপণ্য": [
+          "চাল ও ডাল",
+          "আখের গুড়",
+          "খেজুরের গুড়",
+          "খেজুরের রস",
+          "তালের গুড়",
+          "ঐতিহ্যবাহী খাবার"
+        ],
+        "তেল ও ঘি": [
+          "সরিষার তেল",
+          "কালোজিরার তেল",
+          "তিলের তেল",
+          "নারকেল তেল",
+          "ঘি ও মাখন"
+        ],
+        "বই ও স্টেশনারি": [
+          "ইসলামিক বই",
+          "কুরআন এবং সুন্নাহ",
+          "ইসলামি ইতিহাস",
+          "গল্প ও উপন্যাস"
+        ],
+        "প্রসাধনী ও স্কিনকেয়ার": [
+          "সাবান ও শ্যাম্পু",
+          "স্কিনকেয়ার"
+        ],
+        "মসলা ও শুকনো খাবার": [
+          "মধু ও বীজ",
+          "চা ও কফি",
+          "আচার"
+        ],
+        "পানীয় ও দুগ্ধজাত": [
+          "দুধ",
+          "দই"
+        ],
+        "কায়া / অর্গানিক": [
+          "অর্গানিক পণ্য"
+        ]
+      };
+
+      function getMergedCategoryMap() {
+        let customMap = {};
+        try {
+          customMap = JSON.parse(localStorage.getItem(CAT_MAP_KEY) || "{}");
+        } catch (_) {
+          customMap = {};
+        }
+
+        const merged = {};
+        Object.keys(DEFAULT_CATEGORY_SUBMAP).forEach((cat) => {
+          merged[cat] = Array.from(new Set(DEFAULT_CATEGORY_SUBMAP[cat]));
+        });
+
+        if (customMap && typeof customMap === "object") {
+          Object.keys(customMap).forEach((cat) => {
+            const cleanCat = String(cat || "").trim();
+            if (!cleanCat) return;
+            if (!merged[cleanCat]) merged[cleanCat] = [];
+            const subs = Array.isArray(customMap[cleanCat]) ? customMap[cleanCat] : [];
+            subs.forEach((sc) => {
+              const cleanSub = String(sc || "").trim();
+              if (cleanSub && !merged[cleanCat].includes(cleanSub)) {
+                merged[cleanCat].push(cleanSub);
+              }
+            });
+          });
+        }
+
+        // সেভ করা পণ্য থেকেও ক্যাটাগরি ও সাব-ক্যাটাগরি যুক্ত করা
+        const keysToCheck = ["townstore_pos_products_v1", "townstore_products_v1"];
+        keysToCheck.forEach((k) => {
+          try {
+            const list = JSON.parse(localStorage.getItem(k) || "[]");
+            if (Array.isArray(list)) {
+              list.forEach((p) => {
+                const c = String(p?.category || "").trim();
+                const sc = String(p?.subcategory || p?.subCategory || "").trim();
+                if (c) {
+                  if (!merged[c]) merged[c] = [];
+                  if (sc && !merged[c].includes(sc)) merged[c].push(sc);
+                }
+              });
+            }
+          } catch (_) {}
+        });
+
+        return merged;
+      }
+
+      function saveCategoryMap(mapObj) {
+        try {
+          localStorage.setItem(CAT_MAP_KEY, JSON.stringify(mapObj));
+        } catch (_) {}
+      }
+
+      function registerCategoryAndSub(catName, subName) {
+        const c = String(catName || "").trim();
+        const sc = String(subName || "").trim();
+        if (!c && !sc) return;
+
+        const mapObj = getMergedCategoryMap();
+        const targetCat = c || "সাধারণ";
+        if (!mapObj[targetCat]) mapObj[targetCat] = [];
+        if (sc && !mapObj[targetCat].includes(sc)) {
+          mapObj[targetCat].push(sc);
+        }
+        saveCategoryMap(mapObj);
+        refreshDatalists();
+      }
+
+      function refreshDatalists() {
+        const mapObj = getMergedCategoryMap();
+        const catDl = document.getElementById("category-suggestions");
+        const subDl = document.getElementById("subcategory-suggestions");
+
+        if (catDl) {
+          catDl.innerHTML = Object.keys(mapObj)
+            .sort((a, b) => a.localeCompare(b, ["bn", "en"]))
+            .map((c) => `<option value="${c.replace(/"/g, "&quot;")}"></option>`)
+            .join("");
+        }
+
+        if (subDl) {
+          const allSubs = new Set();
+          Object.values(mapObj).forEach((arr) => arr.forEach((s) => allSubs.add(s)));
+          subDl.innerHTML = Array.from(allSubs)
+            .sort((a, b) => a.localeCompare(b, ["bn", "en"]))
+            .map((s) => `<option value="${s.replace(/"/g, "&quot;")}"></option>`)
+            .join("");
+        }
+      }
+
+      function renderSubcategoryOptions(catName, selectedValue = "") {
+        const subSelect = document.getElementById("product-subcategory");
+        if (!subSelect) return;
+
+        const mapObj = getMergedCategoryMap();
+        const cleanCat = String(catName || "").trim();
+        const subs = cleanCat && mapObj[cleanCat] ? mapObj[cleanCat] : [];
+
+        let optionsHtml = '<option value="">সাব-ক্যাটাগরি নির্বাচন করুন</option>';
+        subs.forEach((sub) => {
+          const isSel = sub === selectedValue ? " selected" : "";
+          optionsHtml += `<option value="${sub.replace(/"/g, "&quot;")}"${isSel}>${sub}</option>`;
+        });
+
+        if (selectedValue && !subs.includes(selectedValue)) {
+          optionsHtml += `<option value="${selectedValue.replace(/"/g, "&quot;")}" selected>${selectedValue}</option>`;
+        }
+
+        optionsHtml += '<option value="__add_sub__">+ নতুন সাব-ক্যাটাগরি যোগ করুন</option>';
+        subSelect.innerHTML = optionsHtml;
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        const catInput = document.getElementById("product-category");
+        const subSelect = document.getElementById("product-subcategory");
+        const prodForm = document.getElementById("product-form");
+
+        refreshDatalists();
+        renderSubcategoryOptions(catInput?.value || "", "");
+
+        function handleCatChange() {
+          const val = String(catInput?.value || "").trim();
+          renderSubcategoryOptions(val, "");
+        }
+
+        catInput?.addEventListener("input", handleCatChange);
+        catInput?.addEventListener("change", handleCatChange);
+
+        subSelect?.addEventListener("change", function () {
+          if (subSelect.value !== "__add_sub__") return;
+
+          const currentCat = String(catInput?.value || "").trim();
+          const targetCat = currentCat || (prompt("কোন মূল ক্যাটাগরির আন্ডারে নতুন সাব-ক্যাটাগরি যোগ করতে চান?") || "").trim();
+          if (!targetCat) {
+            subSelect.value = "";
+            return;
+          }
+
+          const newSub = (prompt(`"${targetCat}" এর আন্ডারে নতুন সাব-ক্যাটাগরির নাম লিখুন:`) || "").trim();
+          if (!newSub) {
+            subSelect.value = "";
+            return;
+          }
+
+          if (catInput && !catInput.value.trim()) {
+            catInput.value = targetCat;
+          }
+          registerCategoryAndSub(targetCat, newSub);
+          renderSubcategoryOptions(catInput?.value.trim() || targetCat, newSub);
+        });
+
+        prodForm?.addEventListener("submit", function () {
+          const cVal = String(catInput?.value || "").trim();
+          const scVal = subSelect && subSelect.value !== "__add_sub__" ? String(subSelect.value || "").trim() : "";
+          if (cVal || scVal) {
+            registerCategoryAndSub(cVal, scVal);
+          }
+        });
+
+        // এডিট বাটনে ক্লিক করলে বিদ্যমান ক্যাটাগরি ও সাব-ক্যাটাগরি ড্রপডাউনে সিঙ্ক করা
+        document.getElementById("product-list-body")?.addEventListener("click", function (e) {
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          setTimeout(() => {
+            const cVal = String(catInput?.value || "").trim();
+            const currentSub = subSelect && subSelect.value !== "__add_sub__" ? subSelect.value : "";
+            renderSubcategoryOptions(cVal, currentSub);
+          }, 40);
+        });
+      });
+    })();
+  </script>
 
   <!-- ইউজার ও রোল লগইন কন্ট্রোল (২ জন Admin, ৩ জন Salesman) -->
   <script src="js/auth-config.js"></script>
