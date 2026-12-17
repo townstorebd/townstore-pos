@@ -2909,28 +2909,101 @@
     const po = pos[idx];
     if (po.status === "received") return;
 
-    if (typeof addPurchase === "function") {
-      const res = addPurchase({
-        date: new Date().toISOString().slice(0, 10),
+    const poDate = po.date || new Date().toISOString().slice(0, 10);
+    const qtyNum = Number(po.qty || 0);
+    const unitCostNum = Number(po.unitCost || 0);
+    const totalNum = Number(po.totalCost ?? Math.round(qtyNum * unitCostNum)) || 0;
+
+    let addedViaAppFn = false;
+    const fnAddPurchase =
+      typeof addPurchase === "function"
+        ? addPurchase
+        : typeof window.addPurchase === "function"
+          ? window.addPurchase
+          : null;
+
+    if (fnAddPurchase) {
+      try {
+        const res = fnAddPurchase({
+          date: poDate,
+          productId: po.productId,
+          productName: po.productName,
+          qty: qtyNum,
+          unitCost: unitCostNum,
+          totalCost: totalNum,
+          supplierName: po.supplierName || "সাধারণ সাপ্লায়ার",
+          supplierAddress: po.supplierAddress || "",
+          supplierPhone: po.supplierPhone || "",
+          paidAmount: 0
+        });
+        if (res && res.ok === false) {
+          alert(res.message || "ক্রয়ে রূপান্তর করা যায়নি।");
+          return;
+        }
+        addedViaAppFn = true;
+      } catch (_) {
+        addedViaAppFn = false;
+      }
+    }
+
+    if (!addedViaAppFn) {
+      // সরাসরি ts_purchases_v1-এ ক্রয় যুক্ত করা
+      const purchases = readList("ts_purchases_v1");
+      purchases.unshift({
+        id: "PUR-" + Date.now(),
+        date: poDate,
         productId: po.productId,
-        qty: po.qty,
-        unitCost: po.unitCost,
-        supplierName: po.supplierName,
+        productName: po.productName,
+        qty: qtyNum,
+        unitCost: unitCostNum,
+        totalCost: totalNum,
+        supplierName: po.supplierName || "সাধারণ সাপ্লায়ার",
         supplierAddress: po.supplierAddress || "",
         supplierPhone: po.supplierPhone || "",
-        paidAmount: 0
+        paidAmount: 0,
+        status: "due"
       });
-      if (res && res.ok === false) {
-        alert(res.message || "ক্রয়ে রূপান্তর করা যায়নি।");
-        return;
+      writeList("ts_purchases_v1", purchases);
+
+      // প্রোডাক্টের স্টক বাড়ানো
+      const appProds = readList("townstore_pos_products_v1");
+      if (appProds.length) {
+        const pIdx = appProds.findIndex(
+          (x) => String(x.id) === String(po.productId) || String(x.name) === String(po.productName)
+        );
+        if (pIdx !== -1) {
+          appProds[pIdx].stock = (Number(appProds[pIdx].stock ?? 0) || 0) + qtyNum;
+          if (unitCostNum > 0) appProds[pIdx].costPrice = unitCostNum;
+          writeList("townstore_pos_products_v1", appProds);
+        }
+      }
+
+      const legacyProds = readList("ts_products_v1");
+      if (legacyProds.length) {
+        const lIdx = legacyProds.findIndex(
+          (x, i) => String(x.i || i + 1) === String(po.productId) || String(x.n) === String(po.productName)
+        );
+        if (lIdx !== -1) {
+          legacyProds[lIdx].st = (Number(legacyProds[lIdx].st ?? legacyProds[lIdx].stock ?? 0) || 0) + qtyNum;
+          if (unitCostNum > 0) legacyProds[lIdx].costPrice = unitCostNum;
+          writeList("ts_products_v1", legacyProds);
+        }
       }
     }
 
     pos[idx].status = "received";
     writeList(PO_KEY, pos);
-    if (typeof renderAll === "function") renderAll();
-    else renderLowStockAndPO();
+
+    if (typeof loadAllState === "function") {
+      try { loadAllState(); } catch (_) {}
+    }
+    if (typeof renderAll === "function") {
+      renderAll();
+    } else {
+      renderLowStockAndPO();
+    }
   };
+
 
   window.deletePO = function (poId) {
     const pos = readList(PO_KEY).filter((item) => item.id !== poId);
