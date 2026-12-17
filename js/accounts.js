@@ -2691,6 +2691,8 @@
   const LOW_STOCK_LIMIT = 5;
   const PO_KEY = "ts_pos_v1";
   const SUP_KEY = "ts_suppliers_v1";
+  let lowStockPanelOpen = false;
+  let boundEvents = false;
 
   function readList(key) {
     try {
@@ -2726,16 +2728,36 @@
 
   function getSuppliersSafe() {
     const map = new Map();
+
     readList(SUP_KEY).forEach((s) => {
-      if (!s || !s.name) return;
-      const name = String(s.name).trim();
-      if (!name) return;
-      map.set(name.toLowerCase(), {
-        name,
-        address: String(s.address || "").trim(),
-        phone: String(s.phone || "").trim()
+      if (!s) return;
+      if (typeof s === "string") {
+        const clean = s.trim();
+        if (clean) map.set(clean.toLowerCase(), { name: clean, address: "", phone: "" });
+        return;
+      }
+      const cleanName = String(s.name || s.supplierName || "").trim();
+      if (!cleanName) return;
+      map.set(cleanName.toLowerCase(), {
+        name: cleanName,
+        address: String(s.address || s.supplierAddress || "").trim(),
+        phone: String(s.phone || s.supplierPhone || "").trim()
       });
     });
+
+    // পুরোনো ক্রয় বা বাকি থেকেও সাপ্লায়ার নাম তুলে আনা
+    readList("ts_purchases_v1").forEach((p) => {
+      const cleanName = String(p?.supplierName || p?.supplier || "").trim();
+      if (!cleanName) return;
+      if (!map.has(cleanName.toLowerCase())) {
+        map.set(cleanName.toLowerCase(), {
+          name: cleanName,
+          address: String(p?.supplierAddress || "").trim(),
+          phone: String(p?.supplierPhone || "").trim()
+        });
+      }
+    });
+
     return Array.from(map.values());
   }
 
@@ -2753,6 +2775,7 @@
     writeList(SUP_KEY, Array.from(map.values()));
     return entry;
   }
+
   function isInventorySummaryTabActive() {
     const activeTabBtn = document.querySelector(".acc-tab-btn.active, [data-acc-tab].active, .tab-btn.active");
     const btnText = (activeTabBtn?.textContent || "").trim();
@@ -2766,7 +2789,7 @@
     return false;
   }
 
-    function ensureContainer() {
+  function ensureContainer() {
     if (document.getElementById("ts-lowstock-po-section")) return;
     const anchor =
       document.querySelector(".acc-tabs") ||
@@ -2819,7 +2842,7 @@
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">অর্ডার পরিমাণ</label><input id="ts-po-qty" type="number" min="0.01" step="any" placeholder="10" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" /></div>' +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">আনুমানিক ক্রয়দাম (৳)</label><input id="ts-po-cost" type="number" min="0" step="any" placeholder="0" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" /></div>' +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">নোট (ঐচ্ছিক)</label><input id="ts-po-note" type="text" placeholder="ডেলিভারি সময় বা শর্ত" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" /></div>' +
-          '<div><button type="submit" style="width:100%;padding:9px 12px;border:none;border-radius:8px;background:#0f766e;color:#fff;font-weight:600;cursor:pointer;">PO তৈরি করুন</button></div>' +
+          '<div><button type="submit" id="ts-po-submit-btn" style="width:100%;padding:9px 12px;border:none;border-radius:8px;background:#0f766e;color:#fff;font-weight:600;cursor:pointer;">PO তৈরি করুন</button></div>' +
           '<div id="ts-new-sup-box" style="display:none;grid-column:1/-1;background:#f8fafc;border:1px dashed #94a3b8;padding:12px;border-radius:8px;">' +
             '<div style="font-size:12.5px;font-weight:700;margin-bottom:8px;color:#0f172a;">নতুন সাপ্লায়ারের তথ্য (PO-এর সাথেই সেভ হবে)</div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">' +
@@ -2837,8 +2860,6 @@
     anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
   }
 
-  let lowStockPanelOpen = false;
-
   window.toggleLowStockPanel = function () {
     lowStockPanelOpen = !lowStockPanelOpen;
     const panel = document.getElementById("ts-lowstock-panel");
@@ -2855,8 +2876,71 @@
     });
   };
 
+  window.createPOFromLowStock = function (productId) {
+    ensureContainer();
+    const sectionEl = document.getElementById("ts-lowstock-po-section");
+    if (sectionEl) sectionEl.style.display = "block";
+
+    renderLowStockAndPO();
+    const prodSel = document.getElementById("ts-po-prod");
+    const qtyInp = document.getElementById("ts-po-qty");
+    const costInp = document.getElementById("ts-po-cost");
+    const msgEl = document.getElementById("ts-po-msg");
+
+    const allProds = getAllProductsSafe();
+    const p = allProds.find((x) => String(x.id) === String(productId));
+
+    if (prodSel && p) {
+      prodSel.value = String(p.id);
+      if (costInp) costInp.value = String(Number(p.costPrice || 0) || 0);
+    }
+    if (qtyInp && !qtyInp.value) qtyInp.value = "10";
+    if (msgEl && p) {
+      msgEl.textContent = `PO ফর্মে "${p.name}" সিলেক্ট করা হয়েছে। সাপ্লায়ার ও পরিমাণ দিয়ে "PO তৈরি করুন" চাপুন।`;
+      msgEl.style.color = "#0f766e";
+    }
+    document.getElementById("ts-po-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  window.convertPOToPurchase = function (poId) {
+    const pos = readList(PO_KEY);
+    const idx = pos.findIndex((item) => item.id === poId);
+    if (idx === -1) return;
+    const po = pos[idx];
+    if (po.status === "received") return;
+
+    if (typeof addPurchase === "function") {
+      const res = addPurchase({
+        date: new Date().toISOString().slice(0, 10),
+        productId: po.productId,
+        qty: po.qty,
+        unitCost: po.unitCost,
+        supplierName: po.supplierName,
+        supplierAddress: po.supplierAddress || "",
+        supplierPhone: po.supplierPhone || "",
+        paidAmount: 0
+      });
+      if (res && res.ok === false) {
+        alert(res.message || "ক্রয়ে রূপান্তর করা যায়নি।");
+        return;
+      }
+    }
+
+    pos[idx].status = "received";
+    writeList(PO_KEY, pos);
+    if (typeof renderAll === "function") renderAll();
+    else renderLowStockAndPO();
+  };
+
+  window.deletePO = function (poId) {
+    const pos = readList(PO_KEY).filter((item) => item.id !== poId);
+    writeList(PO_KEY, pos);
+    renderLowStockAndPO();
+  };
+
   function renderLowStockAndPO() {
-        const sectionEl = document.getElementById("ts-lowstock-po-section");
+    ensureContainer();
+    const sectionEl = document.getElementById("ts-lowstock-po-section");
     const showHere = isInventorySummaryTabActive();
     if (!showHere) {
       if (sectionEl) sectionEl.style.display = "none";
@@ -2864,9 +2948,6 @@
     }
     if (sectionEl) sectionEl.style.display = "block";
 
-    ensureContainer();
-    const currentSection = document.getElementById("ts-lowstock-po-section");
-if (currentSection) currentSection.style.display = "block";
     const allProds = getAllProductsSafe();
     const lowItems = allProds.filter((p) => Number(p.stock ?? 0) < LOW_STOCK_LIMIT);
     const alertBox = document.getElementById("ts-low-stock-alert");
@@ -2895,7 +2976,7 @@ if (currentSection) currentSection.style.display = "block";
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
               '<span class="ts-blink-dot" title="লো-স্টক নোটিফিকেশন"></span>' +
               `<span><b>লো-স্টক নোটিফিকেশন (${LOW_STOCK_LIMIT}টির কম):</b> ${lowItems.length}টি পণ্য</span>` +
-              '<select id="ts-lowstock-quick-select" onchange="if(this.value){window.createPOFromLowStock(this.value);}" style="padding:5px 8px;border:1px solid #f87171;border-radius:6px;background:#fff;color:#7f1d1d;font-size:12px;max-width:250px;">' +
+              '<select id="ts-lowstock-quick-select" onchange="if(this.value){window.createPOFromLowStock(this.value);this.value=\'\';}" style="padding:5px 8px;border:1px solid #f87171;border-radius:6px;background:#fff;color:#7f1d1d;font-size:12px;max-width:250px;">' +
                 '<option value="">দ্রুত PO নিতে পণ্য বাছুন...</option>' +
                 dropdownOptions +
               "</select>" +
@@ -2971,107 +3052,127 @@ if (currentSection) currentSection.style.display = "block";
     }
   }
 
+  function bindAllPOEvents() {
+    if (boundEvents) return;
+    boundEvents = true;
 
-  document.addEventListener("DOMContentLoaded", function () {
-        document.addEventListener("click", function (e) {
+    document.addEventListener("click", function (e) {
+      const toggleBtn = e.target.closest("#ts-toggle-new-sup");
+      if (toggleBtn) {
+        ensureContainer();
+        const box = document.getElementById("ts-new-sup-box");
+        if (box) {
+          const isHidden = box.style.display === "none" || !box.style.display;
+          box.style.display = isHidden ? "block" : "none";
+          if (isHidden) document.getElementById("ts-new-sup-name")?.focus();
+        }
+        return;
+      }
+
+      const saveSupBtn = e.target.closest("#ts-save-new-sup-btn");
+      if (saveSupBtn) {
+        const nameVal = document.getElementById("ts-new-sup-name")?.value || "";
+        const addrVal = document.getElementById("ts-new-sup-addr")?.value || "";
+        const phoneVal = document.getElementById("ts-new-sup-phone")?.value || "";
+        const msgEl = document.getElementById("ts-po-msg");
+
+        if (!nameVal.trim()) {
+          if (msgEl) {
+            msgEl.textContent = "নতুন সাপ্লায়ারের নাম লিখুন।";
+            msgEl.style.color = "#b91c1c";
+          }
+          return;
+        }
+
+        const saved = saveSupplierSafe(nameVal, addrVal, phoneVal);
+        renderLowStockAndPO();
+        const supSel = document.getElementById("ts-po-sup");
+        if (supSel && saved) supSel.value = saved.name;
+        if (document.getElementById("ts-new-sup-name")) document.getElementById("ts-new-sup-name").value = "";
+        if (document.getElementById("ts-new-sup-addr")) document.getElementById("ts-new-sup-addr").value = "";
+        if (document.getElementById("ts-new-sup-phone")) document.getElementById("ts-new-sup-phone").value = "";
+        if (msgEl) {
+          msgEl.textContent = `সাপ্লায়ার "${saved.name}" সেভ হয়েছে এবং সিলেক্ট করা হয়েছে।`;
+          msgEl.style.color = "#15803d";
+        }
+        return;
+      }
+
       if (e.target.closest("button, [role='tab'], .acc-tab-btn, .tab-btn")) {
-        setTimeout(renderLowStockAndPO, 30);
+        setTimeout(renderLowStockAndPO, 40);
       }
     });
 
+    document.addEventListener("submit", function (e) {
+      if (e.target && e.target.id === "ts-po-form") {
+        e.preventDefault();
+        const msgEl = document.getElementById("ts-po-msg");
+        const prodId = document.getElementById("ts-po-prod")?.value || "";
+        const supName = (document.getElementById("ts-po-sup")?.value || "").trim();
+        const qty = parseFloat(document.getElementById("ts-po-qty")?.value || "0");
+        const unitCost = parseFloat(document.getElementById("ts-po-cost")?.value || "0");
+        const note = (document.getElementById("ts-po-note")?.value || "").trim();
+
+        const prod = getAllProductsSafe().find((x) => String(x.id) === String(prodId));
+        if (!prod || !Number.isFinite(qty) || qty <= 0) {
+          if (msgEl) {
+            msgEl.textContent = "সঠিক পণ্য ও পরিমাণ দিন।";
+            msgEl.style.color = "#b91c1c";
+          }
+          return;
+        }
+
+        const supObj = getSuppliersSafe().find((s) => s.name.toLowerCase() === supName.toLowerCase()) || {
+          name: supName || "সাধারণ সাপ্লায়ার",
+          address: "",
+          phone: ""
+        };
+
+        const pos = readList(PO_KEY);
+        pos.unshift({
+          id: "PO-" + Date.now(),
+          date: new Date().toISOString().slice(0, 10),
+          productId: prod.id,
+          productName: prod.name,
+          supplierName: supObj.name,
+          supplierAddress: supObj.address,
+          supplierPhone: supObj.phone,
+          qty,
+          unitCost: Number.isFinite(unitCost) && unitCost >= 0 ? unitCost : 0,
+          totalCost: Math.round(qty * (Number.isFinite(unitCost) ? unitCost : 0)),
+          note,
+          status: "pending"
+        });
+        writeList(PO_KEY, pos);
+
+        document.getElementById("ts-po-qty").value = "";
+        document.getElementById("ts-po-cost").value = "";
+        document.getElementById("ts-po-note").value = "";
+        if (msgEl) {
+          msgEl.textContent = `PO তৈরি হয়েছে ও সেভ হয়েছে: ${prod.name} (${qty})`;
+          msgEl.style.color = "#15803d";
+        }
+        renderLowStockAndPO();
+      }
+    });
+  }
+
+  function initLowStockAndPO() {
+    bindAllPOEvents();
     renderLowStockAndPO();
-
-    document.getElementById("ts-toggle-new-sup")?.addEventListener("click", function () {
-      const box = document.getElementById("ts-new-sup-box");
-      if (!box) return;
-      box.style.display = box.style.display === "none" ? "block" : "none";
-      document.getElementById("ts-new-sup-name")?.focus();
-    });
-
-    document.getElementById("ts-save-new-sup-btn")?.addEventListener("click", function () {
-      const nameVal = document.getElementById("ts-new-sup-name")?.value || "";
-      const addrVal = document.getElementById("ts-new-sup-addr")?.value || "";
-      const phoneVal = document.getElementById("ts-new-sup-phone")?.value || "";
-      const msgEl = document.getElementById("ts-po-msg");
-
-      if (!nameVal.trim()) {
-        if (msgEl) {
-          msgEl.textContent = "নতুন সাপ্লায়ারের নাম লিখুন।";
-          msgEl.style.color = "#b91c1c";
-        }
-        return;
-      }
-
-      const saved = saveSupplierSafe(nameVal, addrVal, phoneVal);
-      renderLowStockAndPO();
-      const supSel = document.getElementById("ts-po-sup");
-      if (supSel && saved) supSel.value = saved.name;
-      if (document.getElementById("ts-new-sup-name")) document.getElementById("ts-new-sup-name").value = "";
-      if (document.getElementById("ts-new-sup-addr")) document.getElementById("ts-new-sup-addr").value = "";
-      if (document.getElementById("ts-new-sup-phone")) document.getElementById("ts-new-sup-phone").value = "";
-      if (msgEl) {
-        msgEl.textContent = `সাপ্লায়ার "${saved.name}" সেভ হয়েছে এবং সিলেক্ট করা হয়েছে।`;
-        msgEl.style.color = "#15803d";
-      }
-    });
-
-    document.getElementById("ts-po-form")?.addEventListener("submit", function (e) {
-      e.preventDefault();
-      const msgEl = document.getElementById("ts-po-msg");
-      const prodId = document.getElementById("ts-po-prod")?.value || "";
-      const supName = (document.getElementById("ts-po-sup")?.value || "").trim();
-      const qty = parseFloat(document.getElementById("ts-po-qty")?.value || "0");
-      const unitCost = parseFloat(document.getElementById("ts-po-cost")?.value || "0");
-      const note = (document.getElementById("ts-po-note")?.value || "").trim();
-
-      const prod = getAllProductsSafe().find((x) => String(x.id) === String(prodId));
-      if (!prod || !Number.isFinite(qty) || qty <= 0) {
-        if (msgEl) {
-          msgEl.textContent = "সঠিক পণ্য ও পরিমাণ দিন।";
-          msgEl.style.color = "#b91c1c";
-        }
-        return;
-      }
-
-      const supObj = getSuppliersSafe().find((s) => s.name.toLowerCase() === supName.toLowerCase()) || {
-        name: supName || "সাধারণ সাপ্লায়ার",
-        address: "",
-        phone: ""
-      };
-
-      const pos = readList(PO_KEY);
-      pos.unshift({
-        id: "PO-" + Date.now(),
-        date: new Date().toISOString().slice(0, 10),
-        productId: prod.id,
-        productName: prod.name,
-        supplierName: supObj.name,
-        supplierAddress: supObj.address,
-        supplierPhone: supObj.phone,
-        qty,
-        unitCost: Number.isFinite(unitCost) && unitCost >= 0 ? unitCost : 0,
-        totalCost: Math.round(qty * (Number.isFinite(unitCost) ? unitCost : 0)),
-        note,
-        status: "pending"
-      });
-      writeList(PO_KEY, pos);
-
-      document.getElementById("ts-po-qty").value = "";
-      document.getElementById("ts-po-cost").value = "";
-      document.getElementById("ts-po-note").value = "";
-      if (msgEl) {
-        msgEl.textContent = `PO তৈরি হয়েছে: ${prod.name} (${qty})`;
-        msgEl.style.color = "#15803d";
-      }
-      renderLowStockAndPO();
-    });
-
-    if (typeof renderAll === "function") {
+    if (typeof renderAll === "function" && !renderAll.__tsPoWrapped) {
       const origRenderAll = renderAll;
       renderAll = function () {
         origRenderAll();
         renderLowStockAndPO();
       };
+      renderAll.__tsPoWrapped = true;
     }
-  });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initLowStockAndPO);
+  } else {
+    initLowStockAndPO();
+  }
 })();
