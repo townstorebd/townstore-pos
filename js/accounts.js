@@ -2710,6 +2710,7 @@
   const LOW_STOCK_LIMIT = 5;
   const PO_KEY = "ts_pos_v1";
   const SUP_KEY = "ts_suppliers_v1";
+  const UNIT_OPTIONS = ["পিস (pcs)", "কেজি (kg)", "লিটার (L)", "গ্রাম (gm)", "মিলি (ml)", "বক্স/প্যাকেট"];
   let lowStockPanelOpen = false;
   let boundEvents = false;
 
@@ -2726,6 +2727,24 @@
     try {
       localStorage.setItem(key, JSON.stringify(val));
     } catch (_) {}
+  }
+
+  function escHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function detectDefaultUnit(productName, sizeText) {
+    const hay = `${productName || ""} ${sizeText || ""}`.toLowerCase();
+    if (/\b(kg|কেজি)\b/.test(hay)) return "কেজি (kg)";
+    if (/\b(gm|গ্রাম|g)\b/.test(hay)) return "গ্রাম (gm)";
+    if (/\b(ml|মিলি)\b/.test(hay)) return "মিলি (ml)";
+    if (/\b(l|ltr|liter|লিটার)\b/.test(hay)) return "লিটার (L)";
+    if (/\b(box|pack|pkt|বক্স|প্যাকেট)\b/.test(hay)) return "বক্স/প্যাকেট";
+    return "পিস (pcs)";
   }
 
   function getAllProductsSafe() {
@@ -2748,34 +2767,39 @@
   function getSuppliersSafe() {
     const map = new Map();
 
+    function addSup(name, address, phone) {
+      const cleanName = String(name || "").trim();
+      if (!cleanName) return;
+      const key = cleanName.toLowerCase();
+      const existing = map.get(key) || { name: cleanName, address: "", phone: "" };
+      map.set(key, {
+        name: existing.name || cleanName,
+        address: existing.address || String(address || "").trim(),
+        phone: existing.phone || String(phone || "").trim()
+      });
+    }
+
     readList(SUP_KEY).forEach((s) => {
       if (!s) return;
-      if (typeof s === "string") {
-        const clean = s.trim();
-        if (clean) map.set(clean.toLowerCase(), { name: clean, address: "", phone: "" });
-        return;
-      }
-      const cleanName = String(s.name || s.supplierName || "").trim();
-      if (!cleanName) return;
-      map.set(cleanName.toLowerCase(), {
-        name: cleanName,
-        address: String(s.address || s.supplierAddress || "").trim(),
-        phone: String(s.phone || s.supplierPhone || "").trim()
-      });
+      if (typeof s === "string") addSup(s, "", "");
+      else addSup(s.name || s.supplierName, s.address || s.supplierAddress, s.phone || s.supplierPhone);
     });
 
-    // পুরোনো ক্রয় বা বাকি থেকেও সাপ্লায়ার নাম তুলে আনা
     readList("ts_purchases_v1").forEach((p) => {
-      const cleanName = String(p?.supplierName || p?.supplier || "").trim();
-      if (!cleanName) return;
-      if (!map.has(cleanName.toLowerCase())) {
-        map.set(cleanName.toLowerCase(), {
-          name: cleanName,
-          address: String(p?.supplierAddress || "").trim(),
-          phone: String(p?.supplierPhone || "").trim()
-        });
+      if (!p) return;
+      addSup(p.supplierName || p.supplier, p.supplierAddress, p.supplierPhone);
+    });
+
+    readList("ts_dues_v1").forEach((d) => {
+      if (!d) return;
+      if (d.partyType === "supplier" || d.direction === "payable") {
+        addSup(d.partyName || d.supplierName, d.partyAddress, d.partyPhone);
       }
     });
+
+    if (!map.size) {
+      addSup("সাধারণ সাপ্লায়ার", "", "");
+    }
 
     return Array.from(map.values());
   }
@@ -2845,6 +2869,8 @@
       document.head.appendChild(styleEl);
     }
 
+    const unitOptsHtml = UNIT_OPTIONS.map((u) => `<option value="${escHtml(u)}">${escHtml(u)}</option>`).join("");
+
     const wrap = document.createElement("div");
     wrap.id = "ts-lowstock-po-section";
     wrap.style.margin = "14px 0 22px";
@@ -2855,11 +2881,12 @@
           '<h3 style="margin:0;font-size:1.05rem;">Purchase Order (PO) তৈরি ও তালিকা</h3>' +
           '<button type="button" id="ts-toggle-new-sup" style="padding:6px 10px;border-radius:6px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;font-weight:600;cursor:pointer;">+ নতুন সাপ্লায়ার যোগ করুন</button>' +
         "</div>" +
-        '<form id="ts-po-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;">' +
+        '<form id="ts-po-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;">' +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">পণ্য (স্টক ≤ ৫ হাইলাইটেড)</label><select id="ts-po-prod" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"></select></div>' +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">সাপ্লায়ার</label><select id="ts-po-sup" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"></select></div>' +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">অর্ডার পরিমাণ</label><input id="ts-po-qty" type="number" min="0.01" step="any" placeholder="10" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" /></div>' +
-          '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">আনুমানিক ক্রয়দাম (৳)</label><input id="ts-po-cost" type="number" min="0" step="any" placeholder="0" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" /></div>' +
+          `<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">একক</label><select id="ts-po-unit" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">${unitOptsHtml}</select></div>` +
+          '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">একক ক্রয়দাম (৳)</label><input id="ts-po-cost" type="number" min="0" step="any" placeholder="0" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" /></div>' +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">নোট (ঐচ্ছিক)</label><input id="ts-po-note" type="text" placeholder="ডেলিভারি সময় বা শর্ত" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" /></div>' +
           '<div><button type="submit" id="ts-po-submit-btn" style="width:100%;padding:9px 12px;border:none;border-radius:8px;background:#0f766e;color:#fff;font-weight:600;cursor:pointer;">PO তৈরি করুন</button></div>' +
           '<div id="ts-new-sup-box" style="display:none;grid-column:1/-1;background:#f8fafc;border:1px dashed #94a3b8;padding:12px;border-radius:8px;">' +
@@ -2873,7 +2900,7 @@
           "</div>" +
         "</form>" +
         '<div id="ts-po-msg" style="margin-top:8px;font-size:13px;font-weight:600;"></div>' +
-        '<div style="overflow-x:auto;margin-top:12px;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">তারিখ</th><th style="padding:8px;">পণ্য</th><th style="padding:8px;">সাপ্লায়ার</th><th style="padding:8px;">পরিমাণ</th><th style="padding:8px;">মোট</th><th style="padding:8px;">স্ট্যাটাস</th><th style="padding:8px;">অ্যাকশন</th></tr></thead><tbody id="ts-po-tbody"></tbody></table></div>' +
+        '<div style="overflow-x:auto;margin-top:12px;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">PO নং ও তারিখ</th><th style="padding:8px;">পণ্য ও নোট</th><th style="padding:8px;">সাপ্লায়ার তথ্য</th><th style="padding:8px;">পরিমাণ ও একক</th><th style="padding:8px;">মোট</th><th style="padding:8px;">স্ট্যাটাস</th><th style="padding:8px;text-align:right;">অ্যাকশন / প্রিন্ট</th></tr></thead><tbody id="ts-po-tbody"></tbody></table></div>' +
       "</div>";
 
     anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
@@ -2903,6 +2930,7 @@
     renderLowStockAndPO();
     const prodSel = document.getElementById("ts-po-prod");
     const qtyInp = document.getElementById("ts-po-qty");
+    const unitSel = document.getElementById("ts-po-unit");
     const costInp = document.getElementById("ts-po-cost");
     const msgEl = document.getElementById("ts-po-msg");
 
@@ -2911,6 +2939,7 @@
 
     if (prodSel && p) {
       prodSel.value = String(p.id);
+      if (unitSel) unitSel.value = detectDefaultUnit(p.name, p.size);
       if (costInp) costInp.value = String(Number(p.costPrice || 0) || 0);
     }
     if (qtyInp && !qtyInp.value) qtyInp.value = "10";
@@ -2921,7 +2950,105 @@
     document.getElementById("ts-po-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-   window.convertPOToPurchase = function (poId) {
+  window.printPOOrder = function (poId) {
+    const pos = readList(PO_KEY);
+    const po = pos.find((item) => item.id === poId);
+    if (!po) return;
+
+    const unitLabel = po.unit || "পিস (pcs)";
+    const totalVal = Number(po.totalCost ?? Math.round(Number(po.qty || 0) * Number(po.unitCost || 0))) || 0;
+    const unitCostVal = Number(po.unitCost || 0);
+
+    const win = window.open("", "_blank", "width=820,height=680");
+    if (!win) {
+      alert("পপ-আপ ব্লক করা থাকতে পারে। অনুগ্রহ করে পপ-আপ অনুমতি দিন।");
+      return;
+    }
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <title>Purchase Order - ${escHtml(po.id)}</title>
+  <style>
+    body { font-family: Arial, "Noto Sans Bengali", sans-serif; color: #0f172a; margin: 28px; }
+    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #0f766e; padding-bottom: 14px; margin-bottom: 20px; }
+    .brand { font-size: 22px; font-weight: 700; color: #0f766e; }
+    .meta { text-align: right; font-size: 13px; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; background: #f8fafc; font-size: 13px; line-height: 1.65; }
+    .box-title { font-weight: 700; color: #0f766e; margin-bottom: 6px; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13.5px; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; }
+    th { background: #f1f5f9; }
+    .right { text-align: right; }
+    .note { margin-top: 16px; padding: 10px 12px; border-left: 4px solid #0f766e; background: #f0fdfa; font-size: 13px; }
+    .print-btn { margin-top: 22px; padding: 10px 18px; background: #0f766e; color: #fff; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; }
+    @media print { .no-print { display: none; } body { margin: 12px; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="brand">TownStore — Purchase Order (PO)</div>
+      <div style="font-size:12.5px;color:#475569;margin-top:4px;">House 11, Road 12, DIT Project, Dhaka 1212 • 01720003870</div>
+    </div>
+    <div class="meta">
+      <div><b>PO নম্বর:</b> ${escHtml(po.id)}</div>
+      <div><b>তারিখ:</b> ${escHtml(po.date)}</div>
+      <div><b>স্ট্যাটাস:</b> ${po.status === "received" ? "ক্রয়ে যুক্ত" : "পেন্ডিং PO"}</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <div class="box-title">সাপ্লায়ারের তথ্য (To)</div>
+      <div><b>নাম:</b> ${escHtml(po.supplierName || "সাধারণ সাপ্লায়ার")}</div>
+      <div><b>ফোন:</b> ${escHtml(po.supplierPhone || "—")}</div>
+      <div><b>ঠিকানা:</b> ${escHtml(po.supplierAddress || "—")}</div>
+    </div>
+    <div class="box">
+      <div class="box-title">ক্রেতা / ডেলিভারি তথ্য (Ship To)</div>
+      <div><b>প্রতিষ্ঠান:</b> TownStore</div>
+      <div><b>ঠিকানা:</b> House 11, Road 12, DIT Project, Dhaka 1212</div>
+      <div><b>যোগাযোগ:</b> 01720003870</div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>পণ্য</th>
+        <th>পরিমাণ</th>
+        <th>একক</th>
+        <th class="right">একক দর (৳)</th>
+        <th class="right">মোট (৳)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>${escHtml(po.productName)}</b></td>
+        <td>${escHtml(po.qty)}</td>
+        <td>${escHtml(unitLabel)}</td>
+        <td class="right">৳ ${unitCostVal.toLocaleString("en-US")}</td>
+        <td class="right"><b>৳ ${totalVal.toLocaleString("en-US")}</b></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <b>নোট / শর্তাবলি:</b> ${escHtml(po.note || "নির্ধারিত পরিমাণ ও গুণগত মান অনুযায়ী পণ্য সরবরাহের অনুরোধ করা হলো।")}
+  </div>
+
+  <div class="no-print">
+    <button type="button" class="print-btn" onclick="window.print()">প্রিন্ট / Save as PDF</button>
+  </div>
+</body>
+</html>`);
+    win.document.close();
+  };
+
+  window.convertPOToPurchase = function (poId) {
     const pos = readList(PO_KEY);
     const idx = pos.findIndex((item) => item.id === poId);
     if (idx === -1) return;
@@ -2929,7 +3056,11 @@
     if (po.status === "received") return;
 
     if (typeof window.__tsConvertPO === "function") {
-      const res = window.__tsConvertPO(po);
+      const unitPrefix = po.unit ? `[${po.unit}] ` : "";
+      const res = window.__tsConvertPO({
+        ...po,
+        note: unitPrefix + (po.note ? po.note : "PO থেকে ক্রয়")
+      });
       if (res && res.ok === false) {
         alert(res.message || "ক্রয়ে রূপান্তর করা যায়নি।");
         return;
@@ -2951,8 +3082,6 @@
       renderLowStockAndPO();
     }
   };
-
-
 
   window.deletePO = function (poId) {
     const pos = readList(PO_KEY).filter((item) => item.id !== poId);
@@ -2980,7 +3109,7 @@
         const dropdownOptions = lowItems
           .map((p) => {
             const st = Number(p.stock ?? 0);
-            return `<option value="${String(p.id)}">${p.name} (স্টক: ${st})</option>`;
+            return `<option value="${escHtml(String(p.id))}">${escHtml(p.name)} (স্টক: ${st})</option>`;
           })
           .join("");
 
@@ -2988,8 +3117,7 @@
           .map((p) => {
             const st = Number(p.stock ?? 0);
             const safeId = String(p.id).replace(/'/g, "\\'");
-            const safeName = String(p.name || "").replace(/"/g, "&quot;");
-            return `<button type="button" data-lowstock-chip="${safeName}" onclick="window.createPOFromLowStock('${safeId}')" style="margin:3px 5px 0 0;padding:4px 9px;border-radius:999px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:600;cursor:pointer;">+ PO: ${p.name} (${st})</button>`;
+            return `<button type="button" data-lowstock-chip="${escHtml(p.name || "")}" onclick="window.createPOFromLowStock('${safeId}')" style="margin:3px 5px 0 0;padding:4px 9px;border-radius:999px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:600;cursor:pointer;">+ PO: ${escHtml(p.name)} (${st})</button>`;
           })
           .join("");
 
@@ -3025,7 +3153,7 @@
         .map((p) => {
           const st = Number(p.stock ?? 0);
           const tag = st < LOW_STOCK_LIMIT ? ` [LOW: ${st}]` : ` (স্টক: ${st})`;
-          return `<option value="${String(p.id)}">${p.name}${tag}</option>`;
+          return `<option value="${escHtml(String(p.id))}">${escHtml(p.name)}${escHtml(tag)}</option>`;
         })
         .join("");
       if (prevProd) prodSel.value = prevProd;
@@ -3039,8 +3167,8 @@
         '<option value="">সাপ্লায়ার নির্বাচন করুন</option>' +
         sups
           .map((s) => {
-            const info = [s.address, s.phone].filter(Boolean).join(" • ");
-            return `<option value="${s.name.replace(/"/g, "&quot;")}">${s.name}${info ? " (" + info + ")" : ""}</option>`;
+            const info = [s.phone, s.address].filter(Boolean).join(" • ");
+            return `<option value="${escHtml(s.name)}">${escHtml(s.name)}${info ? " (" + escHtml(info) + ")" : ""}</option>`;
           })
           .join("");
       if (prevSup) supSel.value = prevSup;
@@ -3055,17 +3183,21 @@
         tbody.innerHTML = pos
           .map((po) => {
             const isRec = po.status === "received";
-            const supLine = [po.supplierName, po.supplierAddress, po.supplierPhone].filter(Boolean).join(" • ");
+            const unitLabel = po.unit || "পিস (pcs)";
+            const totalVal = Number(po.totalCost ?? Math.round(Number(po.qty || 0) * Number(po.unitCost || 0))) || 0;
+            const supMeta = [po.supplierPhone, po.supplierAddress].filter(Boolean).join(" • ");
+            const safePoId = String(po.id).replace(/'/g, "\\'");
             return `<tr style="border-bottom:1px solid #e2e8f0;">
-              <td style="padding:8px;">${po.date}</td>
-              <td style="padding:8px;"><b>${po.productName}</b></td>
-              <td style="padding:8px;">${supLine || "—"}</td>
-              <td style="padding:8px;">${po.qty}</td>
-              <td style="padding:8px;">৳ ${Number(po.totalCost || 0).toLocaleString("en-US")}</td>
+              <td style="padding:8px;"><div><b>${escHtml(po.id)}</b></div><div style="font-size:11.5px;color:#64748b;">${escHtml(po.date)}</div></td>
+              <td style="padding:8px;"><div><b>${escHtml(po.productName)}</b></div>${po.note ? `<div style="font-size:11.5px;color:#475569;">নোট: ${escHtml(po.note)}</div>` : ""}</td>
+              <td style="padding:8px;"><div><b>${escHtml(po.supplierName || "সাধারণ সাপ্লায়ার")}</b></div>${supMeta ? `<div style="font-size:11.5px;color:#64748b;">${escHtml(supMeta)}</div>` : ""}</td>
+              <td style="padding:8px;"><b>${escHtml(po.qty)}</b> <span style="font-size:12px;color:#334155;">${escHtml(unitLabel)}</span></td>
+              <td style="padding:8px;"><b>৳ ${totalVal.toLocaleString("en-US")}</b><div style="font-size:11px;color:#64748b;">দর: ৳ ${Number(po.unitCost || 0).toLocaleString("en-US")}</div></td>
               <td style="padding:8px;"><span style="padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:${isRec ? "#dcfce7" : "#fef3c7"};color:${isRec ? "#166534" : "#92400e"};">${isRec ? "ক্রয়ে যুক্ত" : "পেন্ডিং PO"}</span></td>
-              <td style="padding:8px;white-space:nowrap;">
-                ${!isRec ? `<button type="button" onclick="window.convertPOToPurchase('${po.id}')" style="padding:4px 8px;border:none;border-radius:6px;background:#15803d;color:#fff;font-size:12px;cursor:pointer;margin-right:4px;">ক্রয়ে নিন</button>` : ""}
-                <button type="button" onclick="window.deletePO('${po.id}')" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#b91c1c;font-size:12px;cursor:pointer;">মুছুন</button>
+              <td style="padding:8px;text-align:right;white-space:nowrap;">
+                <button type="button" onclick="window.printPOOrder('${safePoId}')" style="padding:4px 8px;border:1px solid #0284c7;border-radius:6px;background:#f0f9ff;color:#0369a1;font-size:12px;font-weight:600;cursor:pointer;margin-right:4px;">প্রিন্ট / PDF</button>
+                ${!isRec ? `<button type="button" onclick="window.convertPOToPurchase('${safePoId}')" style="padding:4px 8px;border:none;border-radius:6px;background:#15803d;color:#fff;font-size:12px;cursor:pointer;margin-right:4px;">ক্রয়ে নিন</button>` : ""}
+                <button type="button" onclick="window.deletePO('${safePoId}')" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#b91c1c;font-size:12px;cursor:pointer;">মুছুন</button>
               </td>
             </tr>`;
           })
@@ -3077,6 +3209,18 @@
   function bindAllPOEvents() {
     if (boundEvents) return;
     boundEvents = true;
+
+    document.addEventListener("change", function (e) {
+      if (e.target && e.target.id === "ts-po-prod") {
+        const p = getAllProductsSafe().find((x) => String(x.id) === String(e.target.value));
+        const unitSel = document.getElementById("ts-po-unit");
+        const costInp = document.getElementById("ts-po-cost");
+        if (p && unitSel) unitSel.value = detectDefaultUnit(p.name, p.size);
+        if (p && costInp && (!costInp.value || Number(costInp.value) === 0)) {
+          costInp.value = String(Number(p.costPrice || 0) || 0);
+        }
+      }
+    });
 
     document.addEventListener("click", function (e) {
       const toggleBtn = e.target.closest("#ts-toggle-new-sup");
@@ -3132,6 +3276,7 @@
         const prodId = document.getElementById("ts-po-prod")?.value || "";
         const supName = (document.getElementById("ts-po-sup")?.value || "").trim();
         const qty = parseFloat(document.getElementById("ts-po-qty")?.value || "0");
+        const unit = (document.getElementById("ts-po-unit")?.value || "পিস (pcs)").trim();
         const unitCost = parseFloat(document.getElementById("ts-po-cost")?.value || "0");
         const note = (document.getElementById("ts-po-note")?.value || "").trim();
 
@@ -3150,6 +3295,7 @@
           phone: ""
         };
 
+        const cleanUnitCost = Number.isFinite(unitCost) && unitCost >= 0 ? unitCost : 0;
         const pos = readList(PO_KEY);
         pos.unshift({
           id: "PO-" + Date.now(),
@@ -3160,8 +3306,9 @@
           supplierAddress: supObj.address,
           supplierPhone: supObj.phone,
           qty,
-          unitCost: Number.isFinite(unitCost) && unitCost >= 0 ? unitCost : 0,
-          totalCost: Math.round(qty * (Number.isFinite(unitCost) ? unitCost : 0)),
+          unit,
+          unitCost: cleanUnitCost,
+          totalCost: Math.round(qty * cleanUnitCost),
           note,
           status: "pending"
         });
@@ -3171,7 +3318,7 @@
         document.getElementById("ts-po-cost").value = "";
         document.getElementById("ts-po-note").value = "";
         if (msgEl) {
-          msgEl.textContent = `PO তৈরি হয়েছে ও সেভ হয়েছে: ${prod.name} (${qty})`;
+          msgEl.textContent = `PO তৈরি হয়েছে: ${prod.name} (${qty} ${unit}) — ${supObj.name}`;
           msgEl.style.color = "#15803d";
         }
         renderLowStockAndPO();
