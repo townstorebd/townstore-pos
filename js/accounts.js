@@ -1566,6 +1566,25 @@
     saveAccountsState();
     return { ok: true, entry: entry };
   }
+  window.__tsConvertPO = function (po) {
+    if (typeof addPurchase !== "function") {
+      return { ok: false, message: "addPurchase পাওয়া যায়নি।" };
+    }
+    const res = addPurchase({
+      date: po.date || (typeof todayISO === "function" ? todayISO() : new Date().toISOString().slice(0, 10)),
+      productId: po.productId,
+      qty: po.qty,
+      unitCost: po.unitCost,
+      supplierName: po.supplierName || "সাধারণ সাপ্লায়ার",
+      supplierPhone: po.supplierPhone || "",
+      paidAmount: 0,
+      note: po.note ? "PO: " + po.note : "PO থেকে ক্রয়"
+    });
+    if (res && res.ok !== false && typeof saveAccountsState === "function") {
+      saveAccountsState();
+    }
+    return res;
+  };
 
   function addExpense(opts) {
     const amt = toNumber(opts.amount, 2);
