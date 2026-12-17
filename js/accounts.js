@@ -2686,6 +2686,7 @@
       renderAll();
     }
   });
+  })(); 
 (function attachLowStockAndPO() {
   const LOW_STOCK_LIMIT = 5;
   const PO_KEY = "ts_pos_v1";
