@@ -2842,7 +2842,7 @@
       addSup("সাধারণ সাপ্লায়ার", "", "");
     }
 
-        return Array.from(map.values()).sort((a, b) =>
+    return Array.from(map.values()).sort((a, b) =>
       String(a.name || "").localeCompare(String(b.name || ""), ["bn", "en"], { sensitivity: "base" })
     );
 
