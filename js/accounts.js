@@ -2764,7 +2764,7 @@
     }));
   }
 
-    function getSuppliersSafe() {
+  function getSuppliersSafe() {
     const map = new Map();
 
     function addSup(name, address, phone) {
@@ -2908,6 +2908,9 @@
           max-height: 270px;
           overflow-y: auto;
         }
+        .ts-sup-opt:hover {
+          background: #f0fdfa;
+        }
       `;
       document.head.appendChild(styleEl);
     }
@@ -2926,7 +2929,12 @@
         "</div>" +
         '<form id="ts-po-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;">' +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">পণ্য (স্টক ≤ ৫ হাইলাইটেড)</label><select id="ts-po-prod" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"></select></div>' +
-          '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">সাপ্লায়ার</label><select id="ts-po-sup" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"></select></div>' +
+          '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">সাপ্লায়ার</label>' +
+            '<div style="position:relative;">' +
+              '<input id="ts-po-sup" type="text" autocomplete="off" placeholder="সাপ্লায়ার খুঁজুন বা ক্লিক করুন..." style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;box-sizing:border-box;" />' +
+              '<div id="ts-po-sup-menu" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:9999;background:#fff;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px;max-height:220px;overflow-y:auto;box-shadow:0 8px 20px rgba(15,23,42,0.12);"></div>' +
+            '</div>' +
+          '</div>' +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">অর্ডার পরিমাণ</label><input id="ts-po-qty" type="number" min="0.01" step="any" placeholder="10" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" /></div>' +
           `<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">একক</label><select id="ts-po-unit" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">${unitOptsHtml}</select></div>` +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">একক ক্রয়দাম (৳)</label><input id="ts-po-cost" type="number" min="0" step="any" placeholder="0" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" /></div>' +
@@ -3132,6 +3140,38 @@
     renderLowStockAndPO();
   };
 
+  function renderSupMenu(filterText) {
+    const menu = document.getElementById("ts-po-sup-menu");
+    const supInp = document.getElementById("ts-po-sup");
+    if (!menu || !supInp) return;
+
+    const q = String(filterText || "").trim().toLowerCase();
+    const sups = getSuppliersSafe().filter((s) => {
+      if (!q) return true;
+      return (
+        String(s.name || "").toLowerCase().includes(q) ||
+        String(s.phone || "").toLowerCase().includes(q) ||
+        String(s.address || "").toLowerCase().includes(q)
+      );
+    });
+
+    if (!sups.length) {
+      menu.innerHTML = '<div style="padding:8px 10px;font-size:12.5px;color:#64748b;">কোনো সাপ্লায়ার মেলেনি</div>';
+      return;
+    }
+
+    menu.innerHTML = sups
+      .map((s) => {
+        const info = [s.phone, s.address].filter(Boolean).join(" • ");
+        return `<div class="ts-sup-opt" data-sup-name="${escHtml(s.name)}" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid #f1f5f9;font-size:13px;">` +
+          `<div><b>${escHtml(s.name)}</b></div>` +
+          (info ? `<div style="font-size:11.5px;color:#64748b;">${escHtml(info)}</div>` : "") +
+        `</div>`;
+      })
+      .join("");
+  }
+  window.__tsRenderSupMenu = renderSupMenu;
+
   function renderLowStockAndPO() {
     ensureContainer();
     const sectionEl = document.getElementById("ts-lowstock-po-section");
@@ -3202,20 +3242,7 @@
       if (prevProd) prodSel.value = prevProd;
     }
 
-    const supSel = document.getElementById("ts-po-sup");
-    if (supSel) {
-      const prevSup = supSel.value;
-      const sups = getSuppliersSafe();
-      supSel.innerHTML =
-        '<option value="">সাপ্লায়ার নির্বাচন করুন</option>' +
-        sups
-          .map((s) => {
-            const info = [s.phone, s.address].filter(Boolean).join(" • ");
-            return `<option value="${escHtml(s.name)}">${escHtml(s.name)}${info ? " (" + escHtml(info) + ")" : ""}</option>`;
-          })
-          .join("");
-      if (prevSup) supSel.value = prevSup;
-    }
+    renderSupMenu(document.getElementById("ts-po-sup")?.value || "");
 
     const tbody = document.getElementById("ts-po-tbody");
     const pos = readList(PO_KEY);
@@ -3253,6 +3280,31 @@
     if (boundEvents) return;
     boundEvents = true;
 
+    document.addEventListener("focusin", function (e) {
+      if (e.target && e.target.id === "ts-po-sup") {
+        window.__tsRenderSupMenu?.("");
+        const menu = document.getElementById("ts-po-sup-menu");
+        if (menu) menu.style.display = "block";
+      }
+    });
+
+    document.addEventListener("input", function (e) {
+      if (e.target && e.target.id === "ts-po-sup") {
+        window.__tsRenderSupMenu?.(e.target.value);
+        const menu = document.getElementById("ts-po-sup-menu");
+        if (menu) menu.style.display = "block";
+      }
+    });
+
+    document.addEventListener("wheel", function (e) {
+      const menu = e.target.closest("#ts-po-sup-menu");
+      if (menu) {
+        e.preventDefault();
+        const step = Math.sign(e.deltaY) * 36;
+        menu.scrollTop += step;
+      }
+    }, { passive: false });
+
     document.addEventListener("change", function (e) {
       if (e.target && e.target.id === "ts-po-prod") {
         const p = getAllProductsSafe().find((x) => String(x.id) === String(e.target.value));
@@ -3266,6 +3318,21 @@
     });
 
     document.addEventListener("click", function (e) {
+      const optEl = e.target.closest(".ts-sup-opt");
+      if (optEl) {
+        const chosenName = optEl.getAttribute("data-sup-name") || "";
+        const supInp = document.getElementById("ts-po-sup");
+        const menu = document.getElementById("ts-po-sup-menu");
+        if (supInp) supInp.value = chosenName;
+        if (menu) menu.style.display = "none";
+        return;
+      }
+
+      if (!e.target.closest("#ts-po-sup") && !e.target.closest("#ts-po-sup-menu")) {
+        const menu = document.getElementById("ts-po-sup-menu");
+        if (menu) menu.style.display = "none";
+      }
+
       const toggleBtn = e.target.closest("#ts-toggle-new-sup");
       if (toggleBtn) {
         ensureContainer();
@@ -3295,8 +3362,8 @@
 
         const saved = saveSupplierSafe(nameVal, addrVal, phoneVal);
         renderLowStockAndPO();
-        const supSel = document.getElementById("ts-po-sup");
-        if (supSel && saved) supSel.value = saved.name;
+        const supInp = document.getElementById("ts-po-sup");
+        if (supInp && saved) supInp.value = saved.name;
         if (document.getElementById("ts-new-sup-name")) document.getElementById("ts-new-sup-name").value = "";
         if (document.getElementById("ts-new-sup-addr")) document.getElementById("ts-new-sup-addr").value = "";
         if (document.getElementById("ts-new-sup-phone")) document.getElementById("ts-new-sup-phone").value = "";
@@ -3382,7 +3449,7 @@
     }
   }
 
-    if (document.readyState === "loading") {
+  if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initLowStockAndPO);
   } else {
     initLowStockAndPO();
