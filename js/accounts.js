@@ -2973,6 +2973,12 @@ if (currentSection) currentSection.style.display = "block";
 
 
   document.addEventListener("DOMContentLoaded", function () {
+        document.addEventListener("click", function (e) {
+      if (e.target.closest("button, [role='tab'], .acc-tab-btn, .tab-btn")) {
+        setTimeout(renderLowStockAndPO, 30);
+      }
+    });
+
     renderLowStockAndPO();
 
     document.getElementById("ts-toggle-new-sup")?.addEventListener("click", function () {
