@@ -913,7 +913,8 @@
         (dueAmt ? `<div class="l"><b>বাকি</b><b>${tk(dueAmt)}</b></div>` : "") +
         `<hr><div class="l" style="justify-content:center">আবার আসবেন</div>
         <div class="acts">
-          <button type="button" class="btn alt" onclick="window.print()">প্রিন্ট</button>
+          <button type="button" class="btn alt" onclick="window.tsPrintReceipt('${S.ct === "dealer" ? "a4" : "thermal"}')">${S.ct === "dealer" ? "A4 প্রিন্ট (ডিলার)" : "প্রিন্ট"}</button>
+          ${S.ct === "dealer" ? `<button type="button" class="btn alt" onclick="window.tsPrintReceipt('thermal')">ছোট রসিদ</button>` : ""}
           <button type="button" class="btn" id="nw">নতুন বিক্রয় (Enter)</button>
         </div>`;
     }
