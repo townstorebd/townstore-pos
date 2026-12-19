@@ -917,7 +917,11 @@
           <button type="button" class="btn" id="nw">নতুন বিক্রয় (Enter)</button>
         </div>`;
     }
-
+    renderDealerA4(S.ct === "dealer" ? {
+      items: saleItems, cust, salesman, billNo, t,
+      totalAmt, paidAmt, dueAmt, discountAmt, deliveryCharge,
+      payLabel: receiptPayLabel
+    } : null);
     $("ov")?.classList.remove("hide");
     $("nw")?.focus();
     if ($("nw")) $("nw").onclick = fresh;
