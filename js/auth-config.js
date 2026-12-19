@@ -6,14 +6,17 @@
 
   const SESSION_KEY = "townstore_auth_session_v1";
 
-  const USERS = {
-    Saiful: { password: "Saiful@061984", name: "Saiful", role: "admin" },
-    Iftekhar: { password: "Iftekhar@041985", name: "Iftekhar", role: "admin" },
-    Mahmud: { password: "Mahmud@1990", name: "Mahmud", role: "admin" },
-    Monoar: { password: "Monoar@111988", name: "Monoar", role: "salesman" },
-    sales2: { password: "ChangeSales2@123", name: "Salesman 2", role: "salesman" },
-    sales3: { password: "ChangeSales3@123", name: "Salesman 3", role: "salesman" }
-  };
+ const USERS = {
+  Saiful:   { hash: "এখানে-হ্যাশ", name: "Saiful",   role: "admin" },
+  Iftekhar: { hash: "এখানে-হ্যাশ", name: "Iftekhar", role: "admin" },
+  Mahmud:   { hash: "এখানে-হ্যাশ", name: "Mahmud",   role: "admin" },
+  Monoar:   { hash: "এখানে-হ্যাশ", name: "Monoar",   role: "salesman" }
+};
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
 
   function getSession() {
     try {
