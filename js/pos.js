@@ -922,7 +922,96 @@
     $("nw")?.focus();
     if ($("nw")) $("nw").onclick = fresh;
   }
+    function renderDealerA4(d) {
+    let box = document.getElementById("a4");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "a4";
+      box.className = "a4";
+      document.body.appendChild(box);
+    }
+    if (!d) { box.innerHTML = ""; return; }
 
+    const lineDisc = d.items.reduce((s, x) => s + (Number(x.unitDiscount) || 0) * (Number(x.qty) || 0), 0);
+    const itemsSum = d.items.reduce((s, x) => s + (Number(x.lineTotal) || 0), 0);
+    const totalSaved = Math.round(lineDisc + (d.discountAmt || 0));
+    const dateStr = d.t.toLocaleDateString("en-GB");
+
+    const rows = d.items.map((x, i) => {
+      const list = x.listPrice || x.price;
+      const sizePart = x.size && !String(x.name).includes(x.size) ? ` <small>(${esc(x.size)})</small>` : "";
+      return `<tr>
+        <td class="c">${i + 1}</td>
+        <td>${esc(x.name)}${sizePart}</td>
+        <td class="c">${bn(x.qty)}${x.unit ? " " + esc(x.unit) : ""}</td>
+        <td class="n">${bn(list)}</td>
+        <td class="n">${x.unitDiscount > 0 ? bn(x.unitDiscount) : "—"}</td>
+        <td class="n">${bn(x.price)}</td>
+        <td class="n">${bn(x.lineTotal)}</td>
+      </tr>`;
+    }).join("");
+
+    const sumRow = (label, val, cls) =>
+      `<tr class="${cls || ""}"><td colspan="6" class="r">${label}</td><td class="n">${val}</td></tr>`;
+
+    box.innerHTML = `
+      <div class="a4-head">
+        <h1>ডিলার ইনভয়েস<small>Dealer Sales Invoice</small></h1>
+        <img class="a4-logo" src="images/townstore-logo.png" alt="TownStore" onerror="this.onerror=null;this.src='images/kaya-logo.png';" />
+      </div>
+      <div class="a4-shop">H-11, R-12, Merul Badda, DIT project, Dhaka &nbsp;•&nbsp; 01720003870</div>
+      <div class="a4-meta">
+        <div><b>বিল নং</b><span>${esc(d.billNo)}</span></div>
+        <div><b>তারিখ</b><span>${esc(dateStr)}</span></div>
+        <div><b>ডিলারের নাম</b><span>${esc(d.cust.displayName)}</span></div>
+        <div><b>ফোন</b><span>${esc(d.cust.phone || "—")}</span></div>
+        <div class="full"><b>ঠিকানা</b><span>${esc(d.cust.addr || "—")}</span></div>
+      </div>
+      <table class="a4-table">
+        <thead><tr>
+          <th style="width:6%">ক্রমিক</th>
+          <th>প্রোডাক্টের নাম</th>
+          <th style="width:12%">পরিমাণ</th>
+          <th style="width:12%">মূল দাম</th>
+          <th style="width:10%">ছাড় (প্রতি)</th>
+          <th style="width:13%">ছাড়ের পর দাম</th>
+          <th style="width:14%">মোট দাম</th>
+        </tr></thead>
+        <tbody>
+          ${rows}
+          ${sumRow("পণ্যের মোট", tk(itemsSum))}
+          ${d.discountAmt > 0 ? sumRow("অতিরিক্ত ছাড়", "− " + tk(d.discountAmt)) : ""}
+          ${d.deliveryCharge > 0 ? sumRow("কুরিয়ার / ডেলিভারি চার্জ", "+ " + tk(d.deliveryCharge)) : ""}
+          ${sumRow("সর্বমোট দাম (Total Price)", tk(d.totalAmt), "total")}
+          ${sumRow("পরিশোধ · " + esc(d.payLabel), tk(d.paidAmt))}
+          ${d.dueAmt > 0 ? sumRow("বাকি", tk(d.dueAmt), "due") : ""}
+        </tbody>
+      </table>
+      ${totalSaved > 0 ? `<div class="a4-saved">এই বিলে আপনার মোট ছাড়: <b>${tk(totalSaved)}</b></div>` : ""}
+      <div class="a4-sign"><div>ক্রেতার স্বাক্ষর</div><div>বিক্রেতার স্বাক্ষর (${esc(d.salesman.salesmanName)})</div></div>
+      <div class="a4-thanks">ধন্যবাদ — TownStore, the store of life</div>`;
+  }
+
+  window.tsPrintReceipt = function (mode) {
+    const root = document.documentElement;
+    document.getElementById("ts-print-page")?.remove();
+    const st = document.createElement("style");
+    st.id = "ts-print-page";
+    if (mode === "a4") {
+      st.textContent = "@page { size: A4 portrait; margin: 10mm; }";
+      root.classList.add("print-a4");
+    } else {
+      root.classList.remove("print-a4");
+    }
+    document.head.appendChild(st);
+    const cleanup = () => {
+      root.classList.remove("print-a4");
+      st.remove();
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+  };
   function fresh() {
     S.cart = [];
     S.hl = "";
