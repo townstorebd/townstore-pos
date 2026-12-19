@@ -7,10 +7,10 @@
   const SESSION_KEY = "townstore_auth_session_v1";
 
  const USERS = {
-  Saiful:   { hash: "এখানে-হ্যাশ", name: "Saiful",   role: "admin" },
-  Iftekhar: { hash: "এখানে-হ্যাশ", name: "Iftekhar", role: "admin" },
-  Mahmud:   { hash: "এখানে-হ্যাশ", name: "Mahmud",   role: "admin" },
-  Monoar:   { hash: "এখানে-হ্যাশ", name: "Monoar",   role: "salesman" }
+  Saiful:   { hash: "Saiful@061984", name: "Saiful",   role: "admin" },
+  Iftekhar: { hash: "Iftekhar@021985", name: "Iftekhar", role: "admin" },
+  Mahmud:   { hash: "Mahmud@123456", name: "Mahmud",   role: "admin" },
+  Monoar:   { hash: "Monoar@111988", name: "Monoar",   role: "salesman" }
 };
 
 async function sha256(text) {
