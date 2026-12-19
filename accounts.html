@@ -512,11 +512,11 @@
         const loginForm = document.getElementById("ts-login-form");
         const errorEl = document.getElementById("auth-error-msg");
 
-        loginForm?.addEventListener("submit", (e) => {
+        loginForm?.addEventListener("submit", async (e) => {
           e.preventDefault();
           const uid = (document.getElementById("login-user-id")?.value || "").trim();
           const pass = document.getElementById("login-password")?.value || "";
-          const matched = Auth.authenticate(uid, pass);
+          const matched = await Auth.authenticate(uid, pass);
 
           if (!matched) {
             if (errorEl) errorEl.textContent = "ভুল User ID অথবা Password দিয়েছেন।";
