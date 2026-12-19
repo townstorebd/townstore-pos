@@ -43,19 +43,14 @@ async function sha256(text) {
     sessionStorage.removeItem(SESSION_KEY);
   }
 
-  function authenticate(userId, password) {
-    const uid = String(userId || "").trim();
-    const pass = String(password || "");
-    const matched = USERS[uid];
-    if (!matched || matched.password !== pass) {
-      return null;
-    }
-    return {
-      userId: uid,
-      name: matched.name,
-      role: matched.role
-    };
-  }
+  async function authenticate(userId, password) {
+  const uid = String(userId || "").trim();
+  const matched = USERS[uid];
+  if (!matched) return null;
+  const h = await sha256("townstore:" + uid + ":" + String(password || ""));
+  if (h !== matched.hash) return null;
+  return { userId: uid, name: matched.name, role: matched.role };
+}
 
   function getCurrentSalesmanMeta() {
     const s = getSession();
