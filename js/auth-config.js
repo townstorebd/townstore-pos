@@ -7,7 +7,7 @@
   const SESSION_KEY = "townstore_auth_session_v1";
 
  const USERS = {
-  Saiful:   { hash: "Saiful@061984", name: "Saiful",   role: "admin" },
+  Saiful:   { hash: "a6284b1ea9c8a7a99a261662f86a511b1ec0c25e421cd8d58bab4d3000861806", name: "Saiful",   role: "admin" },
   Iftekhar: { hash: "Iftekhar@021985", name: "Iftekhar", role: "admin" },
   Mahmud:   { hash: "Mahmud@123456", name: "Mahmud",   role: "admin" },
   Monoar:   { hash: "Monoar@111988", name: "Monoar",   role: "salesman" }
