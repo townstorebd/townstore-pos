@@ -1303,3 +1303,45 @@
   draw();
   sc?.focus();
 })();
+/* ===== Dealer A4 Invoice ===== */
+#a4 { display: none; }
+
+@media print {
+  html:not(.print-a4) #a4 { display: none !important; }
+  html.print-a4, html.print-a4 body {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+  html.print-a4 .ov { display: none !important; }
+  html.print-a4 #a4 { display: block !important; }
+  html.print-a4 #a4 * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+.a4 { font-family: "Hind Siliguri", sans-serif; color: #111; font-size: 13px; line-height: 1.4; }
+.a4-head { display: flex; justify-content: space-between; align-items: center; background: #1f4b7a; color: #fff; padding: 14px 18px; }
+.a4-head h1 { font-size: 22px; margin: 0; }
+.a4-head h1 small { display: block; font-size: 12px; font-weight: 500; opacity: .9; }
+.a4-logo { height: 58px; background: #fff; padding: 4px 8px; border-radius: 6px; }
+.a4-shop { text-align: center; font-size: 12px; padding: 6px 0; border-bottom: 1px solid #9fb2cc; }
+.a4-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 28px; margin: 12px 0; }
+.a4-meta div { display: flex; gap: 8px; }
+.a4-meta .full { grid-column: 1 / -1; }
+.a4-meta b { min-width: 90px; }
+.a4-table { width: 100%; border-collapse: collapse; }
+.a4-table thead { display: table-header-group; }
+.a4-table tr { page-break-inside: avoid; }
+.a4-table th { background: #2f5597; color: #fff; border: 1px solid #1f4b7a; padding: 7px 6px; font-weight: 600; text-align: center; }
+.a4-table td { border: 1px solid #9fb2cc; padding: 6px 8px; }
+.a4-table td.c { text-align: center; }
+.a4-table td.n { text-align: right; white-space: nowrap; }
+.a4-table td.r { text-align: right; font-weight: 600; }
+.a4-table tr.total td { background: #dde6f3; font-weight: 700; font-size: 14px; }
+.a4-table tr.due td { color: #b42318; font-weight: 700; }
+.a4-saved { margin-top: 10px; padding: 8px 12px; border: 1px dashed #2f5597; color: #1f4b7a; }
+.a4-sign { display: flex; justify-content: space-between; margin-top: 70px; }
+.a4-sign div { border-top: 1px solid #333; min-width: 200px; text-align: center; padding-top: 4px; font-size: 12px; }
+.a4-thanks { text-align: center; margin-top: 24px; font-size: 12px; color: #555; }
