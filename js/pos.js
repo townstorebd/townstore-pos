@@ -842,6 +842,8 @@
         deliveryType: showDeliveryBox ? "home_delivery" : "counter",
         deliveryCharge: deliveryCharge,
         discount: discountAmt,
+        discountMode: S.dm === "pct" ? "pct" : "tk",
+        discountValue: num(S.dv),
         itemsSubtotal: itemsTotalAmt,
         deliveryNote: cust.deliveryNote || "",
         note: cust.saleNote || "",
