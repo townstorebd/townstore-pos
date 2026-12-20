@@ -266,6 +266,11 @@
         brand: String(item.brand || "TownStore"),
         costPrice: toNumber(item.costPrice ?? item.cost_price ?? item.buyPrice ?? item.buy_price ?? 0, 2),
         sellPrice: toNumber(item.sellPrice ?? item.sell_price ?? item.p ?? 0, 2),
+        dealerPrice: toNumber(item.dealerPrice ?? item.dealer_price ?? 0, 2),
+        category: String(item.category || ""),
+        subcategory: String(item.subcategory || ""),
+        unitQty: item.unitQty ?? "",
+        unit: String(item.unit || ""),
         stock: toNumber(item.stock ?? item.st ?? 0, 3)
       };
 
@@ -429,6 +434,11 @@
       brand: p.brand,
       costPrice: p.costPrice,
       sellPrice: p.sellPrice,
+      dealerPrice: p.dealerPrice,
+      category: p.category,
+      subcategory: p.subcategory,
+      unitQty: p.unitQty,
+      unit: p.unit,
       stock: p.stock
     }));
     writeJSON(KEYS.productsApp, forApp);
