@@ -40,6 +40,11 @@
         size: String(item.size ?? item.s ?? "").trim(),
         costPrice: Number(item.costPrice ?? item.cost_price ?? item.buyPrice ?? 0) || 0,
         sellPrice: Number(item.sellPrice ?? item.sell_price ?? item.p ?? 0) || 0,
+        dealerPrice: Number(item.dealerPrice ?? item.dealer_price ?? 0) || 0,
+        category: String(item.category ?? ""),
+        subcategory: String(item.subcategory ?? ""),
+        unitQty: item.unitQty ?? "",
+        unit: String(item.unit ?? ""),
         stock: Number(item.stock ?? item.st ?? 0) || 0,
         brand: String(item.brand ?? "Kaya")
       });
