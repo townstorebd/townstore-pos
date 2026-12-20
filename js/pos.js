@@ -1175,7 +1175,7 @@
           S.ct = known.t;
         }
       }
-      tots();
+      draw();
     };
   }
   if ($("cad")) $("cad").oninput = tots;
@@ -1262,7 +1262,8 @@
         S.dm = b.dataset.v;
         if (S.splitEnabled && !S.manualSplitAmt2) S.splitAmt2 = "";
       }
-      tots();
+      renderCatalog();
+      draw();
       sc?.focus();
     };
   });
