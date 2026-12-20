@@ -86,6 +86,11 @@
       brand: p.brand,
       costPrice: p.costPrice,
       sellPrice: p.sellPrice,
+      dealerPrice: p.dealerPrice,
+      category: p.category,
+      subcategory: p.subcategory,
+      unitQty: p.unitQty,
+      unit: p.unit,
       stock: p.stock
     }));
 
