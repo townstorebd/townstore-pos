@@ -571,6 +571,7 @@ document.addEventListener('DOMContentLoaded', () => {
       brand: 'Kaya',
       buyPrice: 0,
       sellPrice: 0,
+      dealerPrice: 0,
       stock: 0
     });
     if (formTitle) formTitle.textContent = 'নতুন পণ্য যোগ করুন';
@@ -860,6 +861,7 @@ document.addEventListener('DOMContentLoaded', () => {
       brand: p.brand || 'Kaya',
       buyPrice: buyVal,
       sellPrice: sellVal,
+      dealerPrice: Number(p.dealerPrice ?? p.dealer_price ?? 0) || 0,
       stock: stockVal
     });
 
