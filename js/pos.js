@@ -489,7 +489,7 @@
     S.hl = p.id;
     beep(true);
     const unit = isWeightProduct(p) ? " kg" : "";
-    say(`${p.name}${p.size ? " · " + p.size : ""} × ${bn(qty)}${unit} · ${tk(p.sellPrice)}`, false);
+    say(`${p.name}${p.size ? " · " + p.size : ""} × ${bn(qty)}${unit} · ${tk(basePrice(p))}`, false);
     draw();
   };
 
