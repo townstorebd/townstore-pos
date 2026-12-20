@@ -739,7 +739,7 @@
         size: l.p.size || "",
         unit: unitStr,
         costPrice: Number(l.p.costPrice || 0) || 0,
-        listPrice: Number(l.p.sellPrice || 0),
+        listPrice: Number(basePrice(l.p) || 0),
         unitDiscount: ud(l),
         price: netPrice,
         p: netPrice,
