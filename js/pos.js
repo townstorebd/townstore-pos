@@ -923,7 +923,9 @@
     renderDealerA4(S.ct === "dealer" ? {
       items: saleItems, cust, salesman, billNo, t,
       totalAmt, paidAmt, dueAmt, discountAmt, deliveryCharge,
-      payLabel: receiptPayLabel
+      payLabel: receiptPayLabel,
+      discountMode: S.dm === "pct" ? "pct" : "tk",
+      discountValue: num(S.dv)
     } : null);
     $("ov")?.classList.remove("hide");
     $("nw")?.focus();
