@@ -161,6 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const productBrandInput = document.getElementById('product-brand');
   const productBuyPriceInput = document.getElementById('buy-price') || document.getElementById('product-buy-price');
   const productSellPriceInput = document.getElementById('sell-price') || document.getElementById('product-sell-price');
+  const productDealerPriceInput = document.getElementById('dealer-price');
   const productStockInput = document.getElementById('stock-qty') || document.getElementById('product-stock');
   const generateSkuBtn = document.getElementById('generate-sku-btn');
   const cancelEditBtn = document.getElementById('cancel-edit-btn');
@@ -274,6 +275,7 @@ document.addEventListener('DOMContentLoaded', () => {
     brand = 'Kaya',
     buyPrice = 0,
     sellPrice = 0,
+    dealerPrice = 0,
     stock = 0
   }) {
     if (productIdInput) productIdInput.value = id;
