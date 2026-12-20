@@ -720,7 +720,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (filtered.length === 0) {
       productListBody.innerHTML =
-        '<tr><td colspan="10" class="empty-msg">কোনো পণ্য পাওয়া যায়নি</td></tr>';
+        '<tr><td colspan="11" class="empty-msg">কোনো পণ্য পাওয়া যায়নি</td></tr>';
       if (selectAllProductsCheckbox) selectAllProductsCheckbox.checked = false;
       updateSelectionSummary();
       return;
@@ -752,6 +752,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <td>${escapeHtml(formatUnitDisplay(p))}</td>
             <td>৳${buyVal}</td>
             <td><strong>৳${sellVal}</strong></td>
+            <td>৳${Number(p.dealerPrice ?? p.dealer_price ?? 0) || 0}</td>
             <td>${stockVal}</td>
             <td>
               <button type="button" class="btn-success btn-small" onclick="addToPrintQueue('${escapeHtml(p.id)}')">+ স্টিকার</button>
