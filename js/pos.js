@@ -600,7 +600,7 @@
         <td>${bn(i + 1)}</td>
         <td><b>${esc(p.name)}</b>${metaParts ? `<div style="color:var(--mu);font-size:13.5px">${metaParts}</div>` : ""}</td>
         <td class="nowrap"><span class="${rem <= 5 ? "lo" : ""}">${bn(rem)}${unitLabel}</span></td>
-        <td class="r nowrap">${tk(p.sellPrice)}</td>
+        <td class="r nowrap">${tk(basePrice(p))}</td>
         <td class="r"><input class="dcin" type="text" tabindex="-1" inputmode="numeric" value="${esc(l.d || "")}" placeholder="৳ বা %" onchange="ldisc('${esc(p.id)}',this.value)" onkeydown="if(event.key==='Enter'){this.blur()}"></td>
         <td class="nowrap">
           <div class="q">
