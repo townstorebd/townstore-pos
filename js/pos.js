@@ -945,7 +945,9 @@
     const itemsSum = d.items.reduce((s, x) => s + (Number(x.lineTotal) || 0), 0);
     const totalSaved = Math.round(lineDisc + (d.discountAmt || 0));
     const dateStr = d.t.toLocaleDateString("en-GB");
-
+    const discLabel = d.discountMode === "pct"
+      ? `অতিরিক্ত ছাড় (${bn(d.discountValue)}%)`
+      : "অতিরিক্ত ছাড় (টাকায়)";
     const rows = d.items.map((x, i) => {
       const list = x.listPrice || x.price;
       const sizePart = x.size && !String(x.name).includes(x.size) ? ` <small>(${esc(x.size)})</small>` : "";
