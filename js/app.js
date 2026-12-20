@@ -325,6 +325,7 @@ document.addEventListener('DOMContentLoaded', () => {
       brand,
       buyPrice: parseFloat(buyRaw) || 0,
       sellPrice: parseFloat(sellRaw) || 0,
+      dealerPrice: parseFloat(productDealerPriceInput?.value) || 0,
       stock: parseFloat(stockRaw) || 0
     };
   }
