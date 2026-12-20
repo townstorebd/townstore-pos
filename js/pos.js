@@ -1080,7 +1080,7 @@
       const idx = P.indexOf(p);
       return `<button type="button" class="alpha-item" onclick="put(P[${idx}],1);document.getElementById('sc')?.focus()">
         <span>${esc(p.name)}</span>
-        <span class="pr">${tk(p.sellPrice)}</span>
+        <span class="pr">${tk(basePrice(p))}</span>
         <span class="st">(${bn(p.stock)})</span>
       </button>`;
     }).join("");
@@ -1117,7 +1117,7 @@
       const sizePart = p.size ? ` · ${esc(p.size)}` : "";
       return `<button type="button" class="sug-item" data-pidx="${idx}" data-qty="${qtyToAdd}">
         <span><b>${esc(p.name)}</b>${sizePart} <small style="color:var(--mu)">(${esc(p.sku)}) · স্টক: ${bn(p.stock)}</small></span>
-        <b>${tk(p.sellPrice)}</b>
+        <b>${tk(basePrice(p))}</b>
       </button>`;
     }).join("");
 
