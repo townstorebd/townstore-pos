@@ -991,7 +991,7 @@
         <tbody>
           ${rows}
           ${sumRow("পণ্যের মোট", tk(itemsSum))}
-          ${d.discountAmt > 0 ? sumRow("অতিরিক্ত ছাড়", "− " + tk(d.discountAmt)) : ""}
+          ${d.discountAmt > 0 ? sumRow(discLabel, "− " + tk(d.discountAmt)) : ""}
           ${d.deliveryCharge > 0 ? sumRow("কুরিয়ার / ডেলিভারি চার্জ", "+ " + tk(d.deliveryCharge)) : ""}
           ${sumRow("সর্বমোট দাম (Total Price)", tk(d.totalAmt), "total")}
           ${sumRow("পরিশোধ · " + esc(d.payLabel), tk(d.paidAmt))}
