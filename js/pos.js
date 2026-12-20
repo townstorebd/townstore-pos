@@ -226,14 +226,20 @@
     m.className = "msg" + (err ? " err" : "");
   }
 
+    function basePrice(p) {
+    const dp = Number(p.dealerPrice) || 0;
+    return S.ct === "dealer" && dp > 0 ? dp : p.sellPrice;
+  }
+
   function ud(l) {
     const s = String(l.d || "").trim().replace(/[০-৯]/g, (c) => "০১২৩৪৫৬৭৮৯".indexOf(c));
     const v = parseFloat(s) || 0;
+    const bp = basePrice(l.p);
     if (v < 0) return 0;
-    return Math.min(l.p.sellPrice, /%$/.test(s) ? Math.round(l.p.sellPrice * Math.min(v, 100) / 100) : v);
+    return Math.min(bp, /%$/.test(s) ? Math.round(bp * Math.min(v, 100) / 100) : v);
   }
 
-  function net(l) { return Math.max(0, l.p.sellPrice - ud(l)); }
+  function net(l) { return Math.max(0, basePrice(l.p) - ud(l)); }
 
   function getPayMode() {
     return $("pm")?.value || S.m || "cash";
