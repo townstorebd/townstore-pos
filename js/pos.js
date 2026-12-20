@@ -907,7 +907,7 @@
           return `<div class="l"><span>${esc(x.name)} × ${bn(x.qty)}${esc(uLabel)}</span><span>${tk(x.lineTotal)}</span></div>`;
         }).join("") +
         `<hr>` +
-        (c.d ? `<div class="l"><span>ছাড়</span><span>− ${tk(c.d)}</span></div>` : "") +
+        (c.d ? `<div class="l"><span>ছাড় ${S.dm === "pct" ? "(" + bn(num(S.dv)) + "%)" : "(টাকায়)"}</span><span>− ${tk(c.d)}</span></div>` : "") +
         (deliveryCharge > 0 ? `<div class="l"><span>ডেলিভারি চার্জ</span><span>+ ${tk(deliveryCharge)}</span></div>` : "") +
         `<div class="l"><b>সর্বমোট</b><b>${tk(c.T)}</b></div>` +
         `<div class="l"><span>পরিশোধ · ${esc(receiptPayLabel)}</span><span>${tk(paidAmt)}</span></div>` +
