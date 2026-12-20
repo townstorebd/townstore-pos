@@ -546,3 +546,29 @@ button {
 .data-table td:nth-last-child(2) button:last-child {
   margin-right: 0;
 }
+/* ===== পণ্যের তালিকা: ডিলার প্রাইস কলামসহ স্ক্রিনে আঁটানো ===== */
+.products-table th,
+.products-table td {
+  padding: 8px 6px;
+  font-size: 0.85rem;
+}
+
+/* হেডারের লেখা ভেঙে দেখালে কলাম সরু হয় */
+.products-table th {
+  white-space: normal;
+  line-height: 1.3;
+}
+
+/* পণ্যের নাম: যথেষ্ট জায়গা, লম্বা নাম ভেঙে দেখাবে */
+.products-table th:nth-child(3),
+.products-table td:nth-child(3) {
+  min-width: 170px;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+/* ক্যাটাগরি কলাম ভেঙে দেখাতে পারবে */
+.products-table td:nth-child(4) {
+  white-space: normal;
+  min-width: 80px;
+}
