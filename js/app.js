@@ -1390,12 +1390,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     barcodeRenderTasks.forEach((task) => {
       if (typeof JsBarcode === 'function') {
-        JsBarcode(`#${task.svgId}`, task.sku, {
+          JsBarcode(`#${task.svgId}`, task.sku, {
           format: 'CODE128',
-          width: 1.4,
-          height: 20,
+          width: 1.6,
+          height: Math.max(16, barH - 10),
           displayValue: true,
-          fontSize: 9,
+          fontSize: Math.max(8, Math.round(barH * 0.32)),
+          font: 'bold',
           margin: 0
         });
       }
