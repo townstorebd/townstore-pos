@@ -1306,13 +1306,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const cols = Math.max(1, Math.min(6, parseInt(stickerColsInput?.value, 10) || 3));
     const rowHeightMm = Math.max(18, Math.min(90, parseInt(stickerHeightMmInput?.value, 10) || 34));
     const paperSize = paperSizeSelect?.value || 'A4 portrait';
-    // স্টিকারের মাপ অনুযায়ী লেখার সাইজ (৪ বা বেশি কলামে স্টিকার সরু, তাই আলাদা ছোট সেটিং)
+    // স্টিকারের মাপ অনুযায়ী অটো-স্কেল — সব পণ্যের জন্য মানানসই
     const narrow = cols >= 4;
-    const nameFs = narrow ? 10 : rowHeightMm >= 32 ? 12.5 : rowHeightMm >= 26 ? 11 : 9.5;
-    const priceFs = narrow ? 9 : nameFs;
-    const metaFs = narrow ? 6.5 : 7.5;
+    const scale = Math.max(0.78, Math.min(1.45, rowHeightMm / 34)); // 34mm = ভিত্তি
+    const nameFs = (narrow ? 10.5 : 12.5) * scale;
+    const priceFs = (narrow ? 10.5 : 13) * scale;
+    const metaFs = (narrow ? 7.2 : 8.6) * scale;
+    const barH = Math.round((narrow ? 22 : 26) * scale);
     const padX = narrow ? '1.5mm' : '2mm';
-    const barH = narrow ? 20 : 24;
+    const gapY = Math.max(0.7, Math.min(1.8, (rowHeightMm - 24) * 0.05)).toFixed(1) + 'mm';
 
     let dynamicPageStyle = document.getElementById('dynamic-print-page-style');
     if (!dynamicPageStyle) {
