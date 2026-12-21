@@ -491,7 +491,8 @@ function startBackgroundChecks() {
       if (!r.ok || pushInFlight) return;
       const j = r.json;
       const now = getSyncMeta();
-      if (j && j.ok && j.updatedAt && j.updatedAt !== now.updatedAt && !now.dirty) {
+      // শুধু আমাদের জানা সংস্করণের চেয়ে নতুন হলেই নোটিশ (KV-র পুরোনো কপি ফেরত এলে ভুল নোটিশ আসবে না)
+      if (j && j.ok && j.updatedAt && String(j.updatedAt) > String(now.updatedAt || '') && !now.dirty) {
         cloudAhead = true;
         setUi('ahead', j.updatedBy);
       }
