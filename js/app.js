@@ -1348,24 +1348,31 @@ document.addEventListener('DOMContentLoaded', () => {
           ? `<div class="sticker-left"><img src="${activeLogoSrc}" alt="Kaya" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" /></div>`
           : '';
 
+                // --- অটো-ফিট: নাম/দাম/তারিখের দৈর্ঘ্য দেখে ফন্ট ঠিক করা ---
+        const priceVal = Number(item.sellPrice || 0).toFixed(2);
+        const nameLen = String(item.name || '').length;
+        let itemNameFs = nameLen > 42 ? nameFs * 0.78
+                       : nameLen > 30 ? nameFs * 0.88
+                       : nameLen <= 14 ? nameFs * 1.1
+                       : nameFs;
+        let itemPriceFs = priceVal.length > 9 ? priceFs * 0.82
+                        : priceVal.length > 7 ? priceFs * 0.9
+                        : priceFs;
+
+        const dateSep = narrow ? '<br>' : ' | ';
         const datesHtml = showDates
-          ? `<div class="sticker-meta-line">Mfg: ${escapeHtml(item.mfg || '-')}${narrow ? '<br>' : ' | '}Exp: ${escapeHtml(item.exp || '-')}</div>`
+          ? `<div class="sticker-meta-line">Mfg: ${escapeHtml(item.mfg || '-')}${dateSep}Exp: ${escapeHtml(item.exp || '-')}</div>`
+          : '';
+        const priceHtml = showPrice
+          ? `<div class="sticker-price-line" style="font-size:${itemPriceFs.toFixed(1)}px;">Price: ${priceVal} BDT</div>`
           : '';
 
-        const priceVal = Number(item.sellPrice || 0).toFixed(2);
-        // লম্বা নাম/দাম হলে ফন্ট সামান্য ছোট, যাতে স্টিকারের ভেতরেই আঁটে
-        const nameLen = String(item.name || '').length;
-        const nameShrink = nameLen > 38 ? 2 : nameLen > 26 ? 1 : 0;
-        const nameStyle = nameShrink ? ` style="font-size: calc(var(--sticker-name-fs, 12.5px) - ${nameShrink}px);"` : '';
-        const priceStyle = priceVal.length > 7 ? ' style="font-size: calc(var(--sticker-price-fs, 12.5px) - 2px);"' : '';
-        const priceHtml = showPrice ? `<div class="sticker-price-line"${priceStyle}>Price: ${priceVal} BDT</div>` : '';
-
         stickersHtml += `
-          <div class="sticker-card${hasLogo ? '' : ' no-logo'}">
+          <div class="sticker-card${hasLogo ? '' : ' no-logo'}" style="--sticker-gap-y:${gapY};">
             ${leftHtml}
             <div class="sticker-right" style="${hasLogo ? '' : 'width: 100%;'}">
-              <div class="sticker-prod-name"${nameStyle}>${escapeHtml(item.name)}</div>
-              <svg id="${svgId}" class="sticker-barcode-svg"></svg>
+              <div class="sticker-prod-name" style="font-size:${itemNameFs.toFixed(1)}px;">${escapeHtml(item.name)}</div>
+              <div class="sticker-barcode-wrap"><svg id="${svgId}" class="sticker-barcode-svg"></svg></div>
               ${datesHtml}
               ${priceHtml}
             </div>
