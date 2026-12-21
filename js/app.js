@@ -546,6 +546,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (paperSizeSelect) paperSizeSelect.value = '176mm 250mm';
       if (stickerColsInput) stickerColsInput.value = 3;
       if (stickerHeightMmInput) stickerHeightMmInput.value = 30;
+    } else if (val === 'size-b5-36') {
+      if (paperSizeSelect) paperSizeSelect.value = '176mm 250mm';
+      if (stickerColsInput) stickerColsInput.value = 4;
+      if (stickerHeightMmInput) stickerHeightMmInput.value = 25;
     } else if (val === 'size-50x30') {
       if (stickerColsInput) stickerColsInput.value = 2;
       if (stickerHeightMmInput) stickerHeightMmInput.value = 32;
@@ -1302,6 +1306,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const cols = Math.max(1, Math.min(6, parseInt(stickerColsInput?.value, 10) || 3));
     const rowHeightMm = Math.max(18, Math.min(90, parseInt(stickerHeightMmInput?.value, 10) || 34));
     const paperSize = paperSizeSelect?.value || 'A4 portrait';
+    // স্টিকারের মাপ অনুযায়ী লেখার সাইজ (৪ বা বেশি কলামে স্টিকার সরু, তাই আলাদা ছোট সেটিং)
+    const narrow = cols >= 4;
+    const nameFs = narrow ? 10 : rowHeightMm >= 32 ? 12.5 : rowHeightMm >= 26 ? 11 : 9.5;
+    const priceFs = narrow ? 9 : nameFs;
+    const metaFs = narrow ? 6.5 : 7.5;
+    const padX = narrow ? '1.5mm' : '2mm';
+    const barH = narrow ? 20 : 24;
 
     let dynamicPageStyle = document.getElementById('dynamic-print-page-style');
     if (!dynamicPageStyle) {
@@ -1315,7 +1326,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : `@media print { @page { size: ${paperSize}; margin: 6mm; } }`;
 
     let stickersHtml = `
-      <div class="sticker-sheet" style="--sticker-cols: ${cols}; --sticker-height: ${rowHeightMm}mm; --sticker-gap: 4px;">
+      <div class="sticker-sheet" style="--sticker-cols: ${cols}; --sticker-height: ${rowHeightMm}mm; --sticker-gap: 4px; --sticker-name-fs: ${nameFs}px; --sticker-price-fs: ${priceFs}px; --sticker-meta-fs: ${metaFs}px; --sticker-pad-x: ${padX}; --sticker-bar-h: ${barH}px;">
     `;
     const barcodeRenderTasks = [];
     let counter = 0;
@@ -1336,17 +1347,22 @@ document.addEventListener('DOMContentLoaded', () => {
           : '';
 
         const datesHtml = showDates
-          ? `<div class="sticker-meta-line">Mfg: ${escapeHtml(item.mfg || '-')} | Exp: ${escapeHtml(item.exp || '-')}</div>`
+          ? `<div class="sticker-meta-line">Mfg: ${escapeHtml(item.mfg || '-')}${narrow ? '<br>' : ' | '}Exp: ${escapeHtml(item.exp || '-')}</div>`
           : '';
 
         const priceVal = Number(item.sellPrice || 0).toFixed(2);
-        const priceHtml = showPrice ? `<div class="sticker-price-line">Price: ${priceVal} BDT</div>` : '';
+        // লম্বা নাম/দাম হলে ফন্ট সামান্য ছোট, যাতে স্টিকারের ভেতরেই আঁটে
+        const nameLen = String(item.name || '').length;
+        const nameShrink = nameLen > 38 ? 2 : nameLen > 26 ? 1 : 0;
+        const nameStyle = nameShrink ? ` style="font-size: calc(var(--sticker-name-fs, 12.5px) - ${nameShrink}px);"` : '';
+        const priceStyle = priceVal.length > 7 ? ' style="font-size: calc(var(--sticker-price-fs, 12.5px) - 2px);"' : '';
+        const priceHtml = showPrice ? `<div class="sticker-price-line"${priceStyle}>Price: ${priceVal} BDT</div>` : '';
 
         stickersHtml += `
-          <div class="sticker-card">
+          <div class="sticker-card${hasLogo ? '' : ' no-logo'}">
             ${leftHtml}
             <div class="sticker-right" style="${hasLogo ? '' : 'width: 100%;'}">
-              <div class="sticker-prod-name">${escapeHtml(item.name)}</div>
+              <div class="sticker-prod-name"${nameStyle}>${escapeHtml(item.name)}</div>
               <svg id="${svgId}" class="sticker-barcode-svg"></svg>
               ${datesHtml}
               ${priceHtml}
