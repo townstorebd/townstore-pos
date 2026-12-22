@@ -1311,15 +1311,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const cols = Math.max(1, Math.min(6, parseInt(stickerColsInput?.value, 10) || 3));
     const rowHeightMm = Math.max(18, Math.min(90, parseInt(stickerHeightMmInput?.value, 10) || 34));
     const paperSize = paperSizeSelect?.value || 'A4 portrait';
-    // স্টিকারের মাপ অনুযায়ী অটো-স্কেল — সব পণ্যের জন্য মানানসই
-    const narrow = cols >= 4;
-    const scale = Math.max(0.78, Math.min(1.45, rowHeightMm / 34)); // 34mm = ভিত্তি
-    const nameFs = (narrow ? 10.5 : 12.5) * scale;
-    const priceFs = (narrow ? 10.5 : 13) * scale;
-    const metaFs = (narrow ? 7.2 : 8.6) * scale;
-    const barH = Math.round((narrow ? 22 : 26) * scale);
-    const padX = narrow ? '1.5mm' : '2mm';
-    const gapY = Math.max(0.7, Math.min(1.8, (rowHeightMm - 24) * 0.05)).toFixed(1) + 'mm';
+    // স্টিকারের মাপ (mm): পেজের চওড়া থেকে দুই পাশের 6mm মার্জিন বাদ
+    const pageWidths = { 'A4 portrait': 210, 'A4 landscape': 297, '176mm 250mm': 176, 'Letter portrait': 215.9 };
+    const labelW = stickerSizeSelect?.value === 'size-50x30' ? 50 : 38;
+    const sheetW = pageWidths[paperSize] ? pageWidths[paperSize] - 12 : cols * labelW;
+    const gapMm = 1;
+    const padMm = 1.2;
+    const cardW = (sheetW - gapMm * (cols - 1)) / cols;
+    const innerW = cardW - 2 * padMm;
+    const innerH = rowHeightMm - 2 * padMm;
+    const logoW = Math.min(innerH * 0.66, innerW * 0.4); // ডিফল্ট লোগোর অনুপাত ≈ 0.65
+    // বারকোডের মাপ পণ্যের নাম/দামের ওপর নির্ভর করে না, লোগো ছাড়া স্টিকারেও একই
+    const barW = innerW - (showLogo ? logoW + 4.7 : 2);
+    const barH = innerH * 0.25;
 
     let dynamicPageStyle = document.getElementById('dynamic-print-page-style');
     if (!dynamicPageStyle) {
@@ -1333,7 +1337,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : `@media print { @page { size: ${paperSize}; margin: 6mm; } }`;
 
     let stickersHtml = `
-      <div class="sticker-sheet" style="--sticker-cols: ${cols}; --sticker-height: ${rowHeightMm}mm; --sticker-gap: 4px; --sticker-name-fs: ${nameFs}px; --sticker-price-fs: ${priceFs}px; --sticker-meta-fs: ${metaFs}px; --sticker-pad-x: ${padX}; --sticker-bar-h: ${barH}px;">
+      <div class="sticker-sheet" style="width:${sheetW}mm; --sticker-cols:${cols}; --sticker-height:${rowHeightMm}mm; --sticker-gap:${gapMm}mm; --sticker-pad:${padMm}mm; --logo-w:${logoW.toFixed(2)}mm; --bar-w:${barW.toFixed(2)}mm; --bar-h:${barH.toFixed(2)}mm;">
     `;
     const barcodeRenderTasks = [];
     let counter = 0;
@@ -1353,31 +1357,22 @@ document.addEventListener('DOMContentLoaded', () => {
           ? `<div class="sticker-left"><img src="${activeLogoSrc}" alt="Kaya" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" /></div>`
           : '';
 
-                // --- অটো-ফিট: নাম/দাম/তারিখের দৈর্ঘ্য দেখে ফন্ট ঠিক করা ---
         const priceVal = Number(item.sellPrice || 0).toFixed(2);
-        const nameLen = String(item.name || '').length;
-        let itemNameFs = nameLen > 42 ? nameFs * 0.78
-                       : nameLen > 30 ? nameFs * 0.88
-                       : nameLen <= 14 ? nameFs * 1.1
-                       : nameFs;
-        let itemPriceFs = priceVal.length > 9 ? priceFs * 0.82
-                        : priceVal.length > 7 ? priceFs * 0.9
-                        : priceFs;
-
-        const dateSep = narrow ? '<br>' : ' | ';
         const datesHtml = showDates
-          ? `<div class="sticker-meta-line">Mfg: ${escapeHtml(item.mfg || '-')}${dateSep}Exp: ${escapeHtml(item.exp || '-')}</div>`
+          ? `<div class="sticker-meta-line"><span>Mfg:</span><span>${escapeHtml(item.mfg || '-')}</span></div>
+             <div class="sticker-meta-line"><span>Exp:</span><span>${escapeHtml(item.exp || '-')}</span></div>`
           : '';
         const priceHtml = showPrice
-          ? `<div class="sticker-price-line" style="font-size:${itemPriceFs.toFixed(1)}px;">Price: ${priceVal} BDT</div>`
+          ? `<div class="sticker-price-line"><span>Price: ${priceVal} BDT</span></div>`
           : '';
 
         stickersHtml += `
-          <div class="sticker-card${hasLogo ? '' : ' no-logo'}" style="--sticker-gap-y:${gapY};">
+          <div class="sticker-card${hasLogo ? '' : ' no-logo'}">
             ${leftHtml}
-            <div class="sticker-right" style="${hasLogo ? '' : 'width: 100%;'}">
-              <div class="sticker-prod-name" style="font-size:${itemNameFs.toFixed(1)}px;">${escapeHtml(item.name)}</div>
+            <div class="sticker-right">
+              <div class="sticker-prod-name">${escapeHtml(item.name)}</div>
               <div class="sticker-barcode-wrap"><svg id="${svgId}" class="sticker-barcode-svg"></svg></div>
+              <div class="sticker-sku">${escapeHtml(item.sku)}</div>
               ${datesHtml}
               ${priceHtml}
             </div>
@@ -1389,28 +1384,73 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     stickersHtml += '</div>';
-    if (printArea) {
-      printArea.innerHTML = stickersHtml;
-    }
+    if (!printArea) return;
+    printArea.innerHTML = stickersHtml;
 
     barcodeRenderTasks.forEach((task) => {
       if (typeof JsBarcode === 'function') {
-          JsBarcode(`#${task.svgId}`, task.sku, {
+        JsBarcode(`#${task.svgId}`, task.sku, {
           format: 'CODE128',
-          width: 1.6,
-          height: Math.max(16, barH - 10),
-          displayValue: true,
-          fontSize: Math.max(8, Math.round(barH * 0.32)),
-          font: 'bold',
+          width: 2,
+          height: 60,
+          displayValue: false,
           margin: 0
         });
+        // বার যেন পুরো চওড়া জুড়ে থাকে
+        document.getElementById(task.svgId)?.setAttribute('preserveAspectRatio', 'none');
       }
     });
+
+    fitStickers(innerW, innerH);
 
     setTimeout(() => {
       window.print();
     }, 150);
   });
+
+  // প্রতিটি স্টিকারের লেখা জায়গা অনুযায়ী যত বড় সম্ভব, আবার কেটেও যাবে না
+  function fitStickers(innerW, innerH) {
+    printArea.classList.add('measuring');
+    printArea.querySelectorAll('.sticker-card').forEach((card) => {
+      const right = card.querySelector('.sticker-right');
+      const name = card.querySelector('.sticker-prod-name');
+      const sku = card.querySelector('.sticker-sku');
+      const metas = Array.from(card.querySelectorAll('.sticker-meta-line'));
+      const price = card.querySelector('.sticker-price-line');
+      const textW = right.clientWidth * 25.4 / 96; // px → mm
+
+      // প্রথমে উচ্চতা ও চওড়া দেখে সর্বোচ্চ মাপ ধরা
+      const size = {
+        name: Math.min(innerH * 0.14, textW * 0.14),
+        sku: Math.min(innerH * 0.085, textW * 0.1),
+        meta: Math.min(innerH * 0.14, textW * 0.14),
+        price: Math.min(innerH * 0.17, textW * 0.16)
+      };
+      const apply = () => {
+        name.style.fontSize = size.name + 'mm';
+        sku.style.fontSize = size.sku + 'mm';
+        metas.forEach((m) => { m.style.fontSize = size.meta + 'mm'; });
+        if (price) price.style.fontSize = size.price + 'mm';
+      };
+      apply();
+
+      const tooWide = (el) => el && el.scrollWidth > el.clientWidth;
+      for (let i = 0; i < 40; i++) {
+        const lines = name.scrollHeight / parseFloat(getComputedStyle(name).lineHeight);
+        let changed = false;
+        if (lines > 2.3 || tooWide(name)) { size.name *= 0.94; changed = true; }
+        if (metas.some(tooWide)) { size.meta *= 0.94; changed = true; }
+        if (tooWide(price)) { size.price *= 0.94; changed = true; }
+        if (right.scrollHeight > right.clientHeight) {
+          Object.keys(size).forEach((k) => { size[k] *= 0.95; });
+          changed = true;
+        }
+        if (!changed) break;
+        apply();
+      }
+    });
+    printArea.classList.remove('measuring');
+  }
 
   // Initial Render
   refreshCategoryUI();
