@@ -481,6 +481,11 @@ button {
 }
 
 /* নাম ও দামের লাইন মাঝখান থেকে সমানভাবে ছড়ায় */
+/* তারিখ ছাড়া স্টিকারে নামের লাইনের মাঝে ফাঁক */
+.no-dates .sticker-prod-name {
+  line-height: 1.3;
+  padding-bottom: 0.25em;
+}
 .sticker-line,
 .sticker-price-line {
   display: flex;
