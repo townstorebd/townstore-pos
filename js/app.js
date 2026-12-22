@@ -1370,7 +1370,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ? `<div class="sticker-left"><img src="${activeLogoSrc}" alt="Kaya" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" /></div>`
           : '';
 
-        const priceVal = Number(item.sellPrice || 0).toFixed(2);
+        const priceVal = Number(item.sellPrice || 0).toFixed(2).replace(/\.00$/, '');
         const datesHtml = showDates
           ? `<div class="sticker-meta-line"><span>Mfg:</span><span>${escapeHtml(item.mfg || '-')}</span></div>
              <div class="sticker-meta-line"><span>Exp:</span><span>${escapeHtml(item.exp || '-')}</span></div>`
@@ -1505,10 +1505,10 @@ document.addEventListener('DOMContentLoaded', () => {
       set(name, nameSize);
 
       // দাম: নামের চেয়ে ছোট, এক লাইনে
-      let priceSize = Math.min(bodyH * 0.165, nameSize * 0.97);
+      let priceSize = Math.min(bodyH * 0.2, nameSize);
       if (price) {
         set(price, priceSize);
-        while (priceSpan.offsetWidth * 0.9 > barPx && priceSize > 1) { priceSize *= 0.97; set(price, priceSize); }
+        while (priceSpan.offsetWidth * 0.85 > barPx && priceSize > 1) { priceSize *= 0.97; set(price, priceSize); }
       }
 
       const usedHeight = (list) => list.filter(Boolean).reduce((sum, el) => {
@@ -1533,7 +1533,7 @@ document.addEventListener('DOMContentLoaded', () => {
       while (usedHeight([name, bar, sku, ...metas, price]) > right.clientHeight + 1 && nameSize > bodyH * 0.09) {
         nameSize *= 0.95;
         set(name, nameSize);
-        if (price && priceSize > nameSize * 0.97) { priceSize = nameSize * 0.97; set(price, priceSize); }
+        if (price && priceSize > nameSize) { priceSize = nameSize; set(price, priceSize); }
         fitMeta();
       }
 
