@@ -1410,7 +1410,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 150);
   });
 
-  // নাম ও দাম আগে জায়গা পায়; বাকি যা থাকে তাতে Mfg/Exp (সবসময় দামের চেয়ে ছোট)
+  // শব্দগুলোকে n লাইনে এমনভাবে ভাগ করা, যেন লাইনগুলো প্রায় সমান চওড়া হয়
+  function balanceLines(words, n, widthOf) {
+    if (n <= 1 || words.length <= 1) return [words.join(' ')];
+    let best = null;
+    for (let i = 1; i <= words.length - n + 1; i++) {
+      const lines = [words.slice(0, i).join(' '), ...balanceLines(words.slice(i), n - 1, widthOf)];
+      const widths = lines.map(widthOf);
+      const score = Math.max(...widths) * 10 - Math.min(...widths);
+      if (!best || score < best.score) best = { lines, score };
+    }
+    return best.lines;
+  }
+
+  // লাইনটিকে বারকোডের সমান চওড়া করা: আগে শব্দের ফাঁক, বাকিটা অক্ষর সামান্য চওড়া/সরু করে
+  function justifyLine(span, targetPx) {
+    span.style.wordSpacing = '';
+    span.style.transform = '';
+    const gaps = span.textContent.split(' ').length - 1;
+    const free = targetPx - span.offsetWidth;
+    if (free > 0 && gaps > 0) {
+      const em = parseFloat(getComputedStyle(span).fontSize);
+      span.style.wordSpacing = Math.min(free / gaps, em * 0.5) + 'px';
+    }
+    // খুব ছোট এক শব্দের নাম টেনে বিকৃত না করতে সীমা রাখা
+    const scale = Math.max(0.8, Math.min(1.25, targetPx / span.offsetWidth));
+    span.style.transform = `scaleX(${scale})`;
+  }
+
+  // নাম > দাম > Mfg/Exp; সব লেখা বারকোডের সমান চওড়া
   function fitStickers(bodyH) {
     printArea.classList.add('measuring');
     const toMm = 25.4 / 96;
@@ -1421,53 +1449,82 @@ document.addEventListener('DOMContentLoaded', () => {
       const sku = card.querySelector('.sticker-sku');
       const metas = Array.from(card.querySelectorAll('.sticker-meta-line'));
       const price = card.querySelector('.sticker-price-line');
-      const textW = right.clientWidth * toMm;
-      const tooWide = (el) => el.scrollWidth > el.clientWidth;
-      const lines = () => Math.round(name.offsetHeight / parseFloat(getComputedStyle(name).lineHeight));
+      const priceSpan = price?.querySelector('span');
+      const barPx = bar.clientWidth;
+      const barMm = barPx * toMm;
       const set = (el, mm) => { el.style.fontSize = mm + 'mm'; };
 
-      let nameSize = Math.min(bodyH * 0.145, textW * 0.15);
-      let skuSize = Math.min(bodyH * 0.075, textW * 0.1);
-      let priceSize = Math.min(bodyH * 0.155, textW * 0.16);
-      set(sku, skuSize);
+      set(sku, Math.min(bodyH * 0.075, barMm * 0.1));
 
-      // নাম: বড় নাম ২ লাইনে; বেশি লম্বা হলে একটু ছোট, তাতেও না হলে ৩ লাইন
+      // নাম: ১, ২ বা ৩ লাইন, যেটিতে অক্ষর যথেষ্ট বড় থাকে
+      const fullName = name.textContent.trim().replace(/\s+/g, ' ');
+      const words = fullName.split(' ');
+      const baseName = bodyH * 0.15;
+      set(name, baseName);
+      name.textContent = '';
+      const probe = document.createElement('span');
+      probe.style.whiteSpace = 'nowrap';
+      probe.style.display = 'inline-block';
+      name.appendChild(probe);
+      const widthOf = (text) => { probe.textContent = text; return probe.offsetWidth; };
+
+      let lines = [fullName];
+      let nameSize = baseName;
+      const maxLines = Math.min(3, words.length);
+      for (let n = 1; n <= maxLines; n++) {
+        lines = balanceLines(words, n, widthOf);
+        const widest = Math.max(...lines.map(widthOf));
+        // অক্ষর সামান্য সরু (সর্বোচ্চ ১২%) করে হলেও কম লাইনে রাখা, যাতে 500gm একা না পড়ে
+        nameSize = baseName * Math.min(1, barPx / (widest * 0.88));
+        if (nameSize >= baseName * 0.76) break;
+      }
+      name.textContent = '';
+      const nameSpans = lines.map((text) => {
+        const line = document.createElement('div');
+        line.className = 'sticker-line';
+        const span = document.createElement('span');
+        span.textContent = text;
+        line.appendChild(span);
+        name.appendChild(line);
+        return span;
+      });
       set(name, nameSize);
-      const minName = nameSize * 0.82;
-      while ((lines() > 2 || tooWide(name)) && nameSize > minName) { nameSize *= 0.97; set(name, nameSize); }
-      while ((lines() > 3 || tooWide(name)) && nameSize > 1) { nameSize *= 0.96; set(name, nameSize); }
 
-      // দাম: এক লাইনে যত বড় হয়, তবে সবসময় নামের চেয়ে ছোট
+      // দাম: নামের চেয়ে ছোট, এক লাইনে
+      let priceSize = Math.min(bodyH * 0.14, nameSize * 0.9);
       if (price) {
-        priceSize = Math.min(priceSize, nameSize * 0.9);
         set(price, priceSize);
-        while (tooWide(price) && priceSize > 1) { priceSize *= 0.96; set(price, priceSize); }
+        while (priceSpan.offsetWidth > barPx && priceSize > 1) { priceSize *= 0.97; set(price, priceSize); }
       }
 
-      // Mfg/Exp: বাকি উচ্চতা অনুযায়ী
-      // ওপর-নিচের ছোট ঋণাত্মক মার্জিনসহ আসল ব্যবহৃত উচ্চতা (px)
       const usedHeight = (list) => list.filter(Boolean).reduce((sum, el) => {
         const st = getComputedStyle(el);
         return sum + el.offsetHeight + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
       }, 0);
+
+      // Mfg/Exp: বাকি উচ্চতায়, দামের চেয়ে ছোট
       const fitMeta = () => {
         if (!metas.length) return;
-        const used = usedHeight([name, bar, sku, price]);
-        const freeMm = (right.clientHeight - used) * toMm;
-        let metaSize = Math.min(freeMm / (metas.length * 1.04), (price ? priceSize : bodyH * 0.155) * 0.92, textW * 0.14);
+        const freeMm = (right.clientHeight - usedHeight([name, bar, sku, price])) * toMm;
+        let metaSize = Math.min(freeMm / (metas.length * 1.04), (price ? priceSize : bodyH * 0.14) * 0.92, barMm * 0.14);
         metaSize = Math.max(metaSize, bodyH * 0.07);
         metas.forEach((m) => set(m, metaSize));
-        while (metas.some(tooWide) && metaSize > 1) { metaSize *= 0.96; metas.forEach((m) => set(m, metaSize)); }
+        while (metas.some((m) => m.scrollWidth > m.clientWidth) && metaSize > 1) {
+          metaSize *= 0.96;
+          metas.forEach((m) => set(m, metaSize));
+        }
       };
       fitMeta();
 
-      // তারপরও না আঁটলে (খুব বেশি লম্বা নাম) নাম আরেকটু ছোট
       while (usedHeight([name, bar, sku, ...metas, price]) > right.clientHeight + 1 && nameSize > bodyH * 0.09) {
         nameSize *= 0.95;
         set(name, nameSize);
         if (price && priceSize > nameSize * 0.9) { priceSize = nameSize * 0.9; set(price, priceSize); }
         fitMeta();
       }
+
+      nameSpans.forEach((span) => justifyLine(span, barPx));
+      if (priceSpan) justifyLine(priceSpan, barPx);
     });
     printArea.classList.remove('measuring');
   }
