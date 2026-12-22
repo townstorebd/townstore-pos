@@ -244,8 +244,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const now = new Date();
     const dd = String(now.getDate()).padStart(2, '0');
     const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const yy = String(now.getFullYear()).slice(-2);
-    const nextYy = String(now.getFullYear() + 1).slice(-2);
+    const yy = now.getFullYear();
+    const nextYy = now.getFullYear() + 1;
     return {
       mfg: `${dd}/${mm}/${yy}`,
       exp: `${dd}/${mm}/${nextYy}`
@@ -1283,12 +1283,12 @@ document.addEventListener('DOMContentLoaded', () => {
     renderPrintQueue();
   });
 
-  // স্টিকারে DD/MM/YY, ক্যালেন্ডারে YYYY-MM-DD
+  // স্টিকারে DD/MM/YYYY, ক্যালেন্ডারে YYYY-MM-DD
   const toPickerDate = (v) => {
-    const m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
-    return m ? `20${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+    const m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
   };
-  window.fromPickerDate = (v) => (v ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(2, 4)}` : '');
+  window.fromPickerDate = (v) => (v ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : '');
 
   function renderPrintQueue() {
     if (!printQueueBody) return;
@@ -1354,17 +1354,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const labelW = stickerSizeSelect?.value === 'size-50x30' ? 50 : 38;
     const sheetW = pageWidths[paperSize] ? pageWidths[paperSize] - 12 : cols * labelW;
     const gapMm = 1;
-    const padMm = Math.max(2, Math.min(2.8, rowHeightMm * 0.09)); // বর্ডার থেকে ফাঁকা, হাতে কাটার সুবিধার জন্য
-    const cardW = (sheetW - gapMm * (cols - 1)) / cols;
-    const innerW = cardW - 2 * padMm;
-    const innerH = rowHeightMm - 2 * padMm;
-    const logoW = Math.min(innerH * 0.66, innerW * 0.4); // ডিফল্ট লোগোর অনুপাত ≈ 0.65
-    // বারকোডের মাপ পণ্যের নাম/দামের ওপর নির্ভর করে না, লোগো ছাড়া স্টিকারেও একই
-    const barW = innerW - (showLogo ? logoW + 4.7 : 2);
-    const fullBarW = innerW - 3; // লোগো ছাড়া স্টিকারে পুরো চওড়া
-    // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
-    const bodyH = showLogo ? Math.min(innerH, logoW * 1.54) : innerH;
-    const barH = bodyH * 0.17;
+    // একেকটি গ্রুপের (লোগো সহ / লোগো ছাড়া) স্টিকারের মাপ
+    const layoutFor = (colCount, heightMm, withLogo) => {
+      const padMm = Math.max(2, Math.min(2.8, heightMm * 0.09)); // বর্ডার থেকে ফাঁকা, হাতে কাটার সুবিধার জন্য
+      const innerW = (sheetW - gapMm * (colCount - 1)) / colCount - 2 * padMm;
+      const innerH = heightMm - 2 * padMm;
+      const logoW = Math.min(innerH * 0.66, innerW * 0.33); // ডিফল্ট লোগোর অনুপাত ≈ 0.65
+      // বারকোডই লেখার সর্বোচ্চ চওড়া
+      const barW = innerW - (withLogo ? logoW + 3.4 : 1.4);
+      // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
+      const bodyH = withLogo ? Math.min(innerH, logoW * 1.54) : innerH;
+      return { cols: colCount, heightMm, padMm, logoW, barW, bodyH, barH: bodyH * 0.17 };
+    };
+    // লোগো ছাড়া: B5-এ ৫ কলাম × ৮ সারি = ৪০টি; অন্য কাগজে এক কলাম বেশি
+    const isLabelRoll = stickerSizeSelect?.value === 'size-50x30';
+    const isB5 = paperSize === '176mm 250mm';
+    const logoLayout = layoutFor(cols, rowHeightMm, true);
+    const plainLayout = layoutFor(
+      isLabelRoll ? cols : isB5 ? 5 : Math.min(6, cols + 1),
+      !isLabelRoll && isB5 ? 28.7 : rowHeightMm,
+      false
+    );
 
     let dynamicPageStyle = document.getElementById('dynamic-print-page-style');
     if (!dynamicPageStyle) {
@@ -1377,9 +1387,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ? '@media print { @page { size: auto; margin: 4mm; } }'
         : `@media print { @page { size: ${paperSize}; margin: 6mm; } }`;
 
-    let stickersHtml = `
-      <div class="sticker-sheet" style="width:${sheetW}mm; --sticker-cols:${cols}; --sticker-height:${rowHeightMm}mm; --sticker-gap:${gapMm}mm; --sticker-pad:${padMm}mm; --logo-w:${logoW.toFixed(2)}mm; --body-h:${bodyH.toFixed(2)}mm; --bar-w:${barW.toFixed(2)}mm; --bar-h:${barH.toFixed(2)}mm;">
-    `;
+    const cardsHtml = { logo: '', plain: '' };
     const barcodeRenderTasks = [];
     let counter = 0;
 
@@ -1398,7 +1406,8 @@ document.addEventListener('DOMContentLoaded', () => {
           ? `<div class="sticker-left"><img src="${activeLogoSrc}" alt="Kaya" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" /></div>`
           : '';
 
-        const priceVal = Number(item.sellPrice || 0).toFixed(2);
+        // পূর্ণ টাকার দামে .00 থাকে না, তাই অক্ষর বড় রাখা যায়
+        const priceVal = Number(item.sellPrice || 0).toFixed(2).replace(/\.00$/, '');
         // ফাঁকা তারিখের লাইন ছাপা হবে না
         const datesHtml = showDates
           ? [['Mfg', item.mfg], ['Exp', item.exp]]
@@ -1410,8 +1419,8 @@ document.addEventListener('DOMContentLoaded', () => {
           ? `<div class="sticker-price-line"><span>Price: ${priceVal} BDT</span></div>`
           : '';
 
-        stickersHtml += `
-          <div class="sticker-card${hasLogo ? '' : ' no-logo'}${datesHtml ? '' : ' no-dates'}"${hasLogo ? '' : ` style="--bar-w:${fullBarW.toFixed(2)}mm;"`}>
+        cardsHtml[hasLogo ? 'logo' : 'plain'] += `
+          <div class="sticker-card${hasLogo ? '' : ' no-logo'}${datesHtml ? '' : ' no-dates'}">
             ${leftHtml}
             <div class="sticker-right">
               <div class="sticker-prod-name">${escapeHtml(item.name)}</div>
@@ -1427,7 +1436,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    stickersHtml += '</div>';
+    const sheetHtml = (cards, l, kind) => cards
+      ? `<div class="sticker-sheet" data-kind="${kind}" style="width:${sheetW}mm; --sticker-cols:${l.cols}; --sticker-height:${l.heightMm}mm; --sticker-gap:${gapMm}mm; --sticker-pad:${l.padMm}mm; --logo-w:${l.logoW.toFixed(2)}mm; --body-h:${l.bodyH.toFixed(2)}mm; --bar-w:${l.barW.toFixed(2)}mm; --bar-h:${l.barH.toFixed(2)}mm;">${cards}</div>`
+      : '';
+    const stickersHtml = sheetHtml(cardsHtml.logo, logoLayout, 'logo') + sheetHtml(cardsHtml.plain, plainLayout, 'plain');
     if (!printArea) return;
     printArea.innerHTML = stickersHtml;
 
@@ -1445,7 +1457,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    fitStickers(bodyH);
+    printArea.querySelectorAll('.sticker-sheet').forEach((sheet) => {
+      const l = sheet.dataset.kind === 'logo' ? logoLayout : plainLayout;
+      fitStickers(sheet, l.bodyH, l.barW);
+    });
 
     printQueue.forEach((item) => window.tsLog?.('স্টিকার প্রিন্ট', item.name, item.sku, Math.max(1, parseInt(item.qty, 10) || 1)));
 
@@ -1467,21 +1482,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return best.lines;
   }
 
-  // লাইনটিকে বারকোডের সমান চওড়া করা: আগে শব্দের ফাঁক, বাকিটা অক্ষর সামান্য চওড়া/সরু করে
-  function justifyLine(span, targetPx) {
-    span.style.wordSpacing = '';
-    span.style.transform = '';
-    const gaps = span.textContent.split(' ').length - 1;
-    const free = targetPx - span.offsetWidth;
-    if (free > 0 && gaps > 0) {
-      const em = parseFloat(getComputedStyle(span).fontSize);
-      span.style.wordSpacing = Math.min(free / gaps, em * 0.5) + 'px';
-    }
-    // খুব ছোট এক শব্দের নাম টেনে বিকৃত না করতে সীমা রাখা
-    const scale = Math.max(0.8, Math.min(gaps > 0 ? 1.25 : 1, targetPx / span.offsetWidth));
-    span.style.transform = `scaleX(${scale})`;
-  }
-
   // নাম center alignment: ফাঁক বা টান নেই; শুধু বেশি লম্বা হলে সব লাইন সমান অনুপাতে সরু হয়
   function centerName(spans, targetPx) {
     spans.forEach((span) => { span.style.wordSpacing = ''; span.style.transform = ''; });
@@ -1491,29 +1491,51 @@ document.addEventListener('DOMContentLoaded', () => {
     spans.forEach((span) => { span.style.transform = `scaleX(${scale})`; });
   }
 
-  // নাম > দাম > Mfg/Exp; সব লেখা বারকোডের সমান চওড়া
-  function fitStickers(bodyH) {
+  // এক গ্রুপের সব স্টিকারে দাম, Mfg/Exp ও SKU-এর অক্ষর একই মাপের; কোনো লেখা বারকোডের বাইরে যায় না
+  function fitStickers(sheet, bodyH, refMm) {
     printArea.classList.add('measuring');
     const toMm = 25.4 / 96;
-    printArea.querySelectorAll('.sticker-card').forEach((card) => {
+    const refPx = refMm / toMm;
+    const cards = Array.from(sheet.querySelectorAll('.sticker-card'));
+    const set = (el, mm) => { el.style.fontSize = mm + 'mm'; };
+
+    // শীটের সবচেয়ে চওড়া লেখাটি যে মাপে ধরে, সেই মাপ
+    const commonSize = (selector, sample, maxMm, limitPx) => {
+      const els = Array.from(sheet.querySelectorAll(selector));
+      if (!els.length) return 0;
+      const probe = els[0].cloneNode(true);
+      probe.style.cssText = 'position:absolute;width:max-content;max-width:none;';
+      els[0].parentNode.appendChild(probe);
+      const widthOf = (html) => { probe.innerHTML = html; set(probe, maxMm); return probe.getBoundingClientRect().width; };
+      const widest = Math.max(widthOf(sample), ...els.map((el) => widthOf(el.innerHTML)));
+      probe.remove();
+      return maxMm * Math.min(1, limitPx / widest);
+    };
+
+    // দাম বারকোডের ভেতরেই থাকে; অক্ষর সামান্য সরু করে মাপ বড় রাখা
+    const priceSize = commonSize('.sticker-price-line', '<span>Price: 8888 BDT</span>', bodyH * 0.2, refPx * 0.97 / 0.82); // 0.82 = CSS-এ দামের অক্ষর যতটা সরু
+    const metaSize = commonSize('.sticker-meta-line', '<span>Mfg:</span><span>88/88/8888</span>',
+      Math.min(bodyH * 0.12, (priceSize || bodyH) * 0.82), refPx);
+    const nameBase = bodyH * 0.15;
+    const skuSize = Math.min(bodyH * 0.075, refPx * toMm * 0.1);
+
+    cards.forEach((card) => {
       const right = card.querySelector('.sticker-right');
       const name = card.querySelector('.sticker-prod-name');
       const bar = card.querySelector('.sticker-barcode-wrap');
       const sku = card.querySelector('.sticker-sku');
       const metas = Array.from(card.querySelectorAll('.sticker-meta-line'));
       const price = card.querySelector('.sticker-price-line');
-      const priceSpan = price?.querySelector('span');
       const barPx = bar.clientWidth;
-      const barMm = barPx * toMm;
-      const set = (el, mm) => { el.style.fontSize = mm + 'mm'; };
 
-      set(sku, Math.min(bodyH * 0.075, barMm * 0.1));
+      set(sku, skuSize);
+      metas.forEach((m) => set(m, metaSize));
+      if (price) set(price, priceSize);
 
-      // নাম: ১, ২ বা ৩ লাইন, যেটিতে অক্ষর যথেষ্ট বড় থাকে
+      // নাম: ১, ২ বা ৩ লাইন; অক্ষরের মাপ সব স্টিকারে সমান রাখার চেষ্টা
       const fullName = name.textContent.trim().replace(/\s+/g, ' ');
       const words = fullName.split(' ');
-      const baseName = bodyH * 0.15;
-      set(name, baseName);
+      set(name, nameBase);
       name.textContent = '';
       const probe = document.createElement('span');
       probe.style.whiteSpace = 'nowrap';
@@ -1522,16 +1544,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const widthOf = (text) => { probe.textContent = text; return probe.offsetWidth; };
 
       let lines = [fullName];
-      let nameSize = baseName;
+      let nameSize = nameBase;
       const maxLines = Math.min(3, words.length);
-      for (let n = 1; n <= maxLines; n++) {
+      for (let n = 1; n <= Math.max(1, maxLines); n++) {
         lines = balanceLines(words, n, widthOf);
         const widest = Math.max(...lines.map(widthOf));
-        // অক্ষর সামান্য সরু (সর্বোচ্চ ১২%) করে হলেও কম লাইনে রাখা, যাতে 500gm একা না পড়ে
-        nameSize = baseName * Math.min(1, barPx / (widest * 0.85));
-        if (nameSize >= baseName * (n === 1 ? 0.92 : 0.72)) break;
+        // অক্ষর সামান্য সরু (সর্বোচ্চ ১২%) করে হলেও মাপ একই রাখা
+        nameSize = nameBase * Math.min(1, barPx / (widest * 0.88));
+        if (nameSize >= nameBase * (n === 1 ? 0.95 : 0.75)) break;
       }
-      if (lines.length > 2) nameSize = Math.min(nameSize, baseName * 0.85);
       name.textContent = '';
       const nameSpans = lines.map((text) => {
         const line = document.createElement('div');
@@ -1544,49 +1565,24 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       set(name, nameSize);
 
-      // দাম: নামের চেয়ে ছোট, এক লাইনে
-      let priceSize = Math.min(bodyH * 0.2, nameSize);
-      if (price) {
-        set(price, priceSize);
-        while (priceSpan.offsetWidth * 0.85 > barPx && priceSize > 1) { priceSize *= 0.97; set(price, priceSize); }
-      }
-
-      const usedHeight = (list) => list.filter(Boolean).reduce((sum, el) => {
+      // জায়গায় না ধরলে শুধু নাম ছোট হবে
+      const usedHeight = () => [name, bar, sku, ...metas, price].filter(Boolean).reduce((sum, el) => {
         const st = getComputedStyle(el);
         return sum + el.offsetHeight + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
       }, 0);
-
-      // Mfg/Exp: বাকি উচ্চতায়, দামের চেয়ে ছোট
-      const fitMeta = () => {
-        if (!metas.length) return;
-        const freeMm = (right.clientHeight - usedHeight([name, bar, sku, price])) * toMm;
-        let metaSize = Math.min(freeMm / (metas.length * 1.17), (price ? priceSize : bodyH * 0.14) * 0.92, barMm * 0.14);
-        metaSize = Math.max(metaSize, bodyH * 0.07);
-        metas.forEach((m) => set(m, metaSize));
-        while (metas.some((m) => m.scrollWidth > m.clientWidth) && metaSize > 1) {
-          metaSize *= 0.96;
-          metas.forEach((m) => set(m, metaSize));
-        }
-      };
-      fitMeta();
-
-      while (usedHeight([name, bar, sku, ...metas, price]) > right.clientHeight + 1 && nameSize > bodyH * 0.09) {
+      while (usedHeight() > right.clientHeight && nameSize > bodyH * 0.09) {
         nameSize *= 0.95;
         set(name, nameSize);
-        if (price && priceSize > nameSize) { priceSize = nameSize; set(price, priceSize); }
-        fitMeta();
       }
-
-      // শেষ নিরাপত্তা: ফন্ট যা-ই হোক, সব লেখা জায়গার ভেতরে থাকবে
+      // শেষ নিরাপত্তা: খুব কম উচ্চতার স্টিকারেও লেখা কাটা যাবে না
       let guard = 0;
-      while (usedHeight([name, bar, sku, ...metas, price]) > right.clientHeight && guard++ < 30) {
+      while (usedHeight() > right.clientHeight && guard++ < 30) {
         [name, sku, ...metas, price].filter(Boolean).forEach((el) => {
           el.style.fontSize = parseFloat(el.style.fontSize) * 0.97 + 'mm';
         });
       }
 
       centerName(nameSpans, barPx);
-      if (priceSpan) justifyLine(priceSpan, barPx);
     });
     printArea.classList.remove('measuring');
   }
