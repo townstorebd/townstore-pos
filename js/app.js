@@ -56,13 +56,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // আগে সেভ হয়ে থাকা বিকল্প (আঁকা) SVG লোগো বাদ দিয়ে আসল লোগো ফাইল ব্যবহার করা হয়
+  function isPlaceholderLogo(src) {
+    return String(src).trim().startsWith('data:image/svg+xml;utf8,');
+  }
+
   function loadBrandSettingsSafe() {
     try {
       if (typeof Storage !== 'undefined' && typeof Storage.getBrandSettings === 'function') {
         const s = Storage.getBrandSettings();
         if (s && typeof s === 'object') {
           const cleanLogo =
-            typeof s.kayaLogo === 'string' && s.kayaLogo.trim()
+            typeof s.kayaLogo === 'string' && s.kayaLogo.trim() && !isPlaceholderLogo(s.kayaLogo)
               ? s.kayaLogo.trim()
               : DEFAULT_LOGO;
           return {
@@ -75,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const raw = localStorage.getItem(BRAND_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
       const cleanParsedLogo =
-        typeof parsed.kayaLogo === 'string' && parsed.kayaLogo.trim()
+        typeof parsed.kayaLogo === 'string' && parsed.kayaLogo.trim() && !isPlaceholderLogo(parsed.kayaLogo)
           ? parsed.kayaLogo.trim()
           : DEFAULT_LOGO;
       return {
