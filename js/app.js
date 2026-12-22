@@ -1435,7 +1435,7 @@ document.addEventListener('DOMContentLoaded', () => {
       span.style.wordSpacing = Math.min(free / gaps, em * 0.5) + 'px';
     }
     // খুব ছোট এক শব্দের নাম টেনে বিকৃত না করতে সীমা রাখা
-    const scale = Math.max(0.8, Math.min(1.25, targetPx / span.offsetWidth));
+    const scale = Math.max(0.8, Math.min(gaps > 0 ? 1.25 : 1, targetPx / span.offsetWidth));
     span.style.transform = `scaleX(${scale})`;
   }
 
@@ -1493,10 +1493,10 @@ document.addEventListener('DOMContentLoaded', () => {
       set(name, nameSize);
 
       // দাম: নামের চেয়ে ছোট, এক লাইনে
-      let priceSize = Math.min(bodyH * 0.14, nameSize * 0.9);
+      let priceSize = Math.min(bodyH * 0.165, nameSize * 0.97);
       if (price) {
         set(price, priceSize);
-        while (priceSpan.offsetWidth > barPx && priceSize > 1) { priceSize *= 0.97; set(price, priceSize); }
+        while (priceSpan.offsetWidth * 0.9 > barPx && priceSize > 1) { priceSize *= 0.97; set(price, priceSize); }
       }
 
       const usedHeight = (list) => list.filter(Boolean).reduce((sum, el) => {
@@ -1521,7 +1521,7 @@ document.addEventListener('DOMContentLoaded', () => {
       while (usedHeight([name, bar, sku, ...metas, price]) > right.clientHeight + 1 && nameSize > bodyH * 0.09) {
         nameSize *= 0.95;
         set(name, nameSize);
-        if (price && priceSize > nameSize * 0.9) { priceSize = nameSize * 0.9; set(price, priceSize); }
+        if (price && priceSize > nameSize * 0.97) { priceSize = nameSize * 0.97; set(price, priceSize); }
         fitMeta();
       }
 
