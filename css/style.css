@@ -381,7 +381,8 @@ button {
 }
 
 .date-inline-inputs input {
-  width: 96px;
+  width: 145px;
+  cursor: pointer;
   padding: 4px 6px;
   font-size: 0.78rem;
   border: 1px solid #cbd5e1;
