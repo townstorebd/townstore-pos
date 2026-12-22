@@ -1370,7 +1370,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ? `<div class="sticker-left"><img src="${activeLogoSrc}" alt="Kaya" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" /></div>`
           : '';
 
-        const priceVal = Number(item.sellPrice || 0).toFixed(2).replace(/\.00$/, '');
+        const priceVal = Number(item.sellPrice || 0).toFixed(2);
         const datesHtml = showDates
           ? `<div class="sticker-meta-line"><span>Mfg:</span><span>${escapeHtml(item.mfg || '-')}</span></div>
              <div class="sticker-meta-line"><span>Exp:</span><span>${escapeHtml(item.exp || '-')}</span></div>`
