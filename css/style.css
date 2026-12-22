@@ -480,6 +480,20 @@ button {
   margin-top: -0.1em; /* অক্ষরের মাথা লোগোর উপরের রেখায় */
 }
 
+/* নাম ও দামের লাইন মাঝখান থেকে সমানভাবে ছড়ায় */
+.sticker-line,
+.sticker-price-line {
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.sticker-line span,
+.sticker-price-line span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 /* শীটের সব স্টিকারে বারকোড একই মাপের */
 .sticker-barcode-wrap {
   flex: 0 0 var(--bar-h);
