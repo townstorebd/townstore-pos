@@ -1482,21 +1482,13 @@ document.addEventListener('DOMContentLoaded', () => {
     span.style.transform = `scaleX(${scale})`;
   }
 
-  // নামের সব লাইনে একই অনুপাত, যাতে ফন্ট একরকম দেখায়; ছোট লাইনে শুধু শব্দের ফাঁক বাড়ে
-  function justifyName(spans, targetPx) {
+  // নাম center alignment: ফাঁক বা টান নেই; শুধু বেশি লম্বা হলে সব লাইন সমান অনুপাতে সরু হয়
+  function centerName(spans, targetPx) {
     spans.forEach((span) => { span.style.wordSpacing = ''; span.style.transform = ''; });
     const widest = Math.max(...spans.map((span) => span.offsetWidth));
-    if (!widest) return;
-    const scale = Math.max(0.8, Math.min(1.1, targetPx / widest));
-    spans.forEach((span) => {
-      const gaps = span.textContent.split(' ').length - 1;
-      const free = targetPx / scale - span.offsetWidth;
-      if (free > 0 && gaps > 0) {
-        const em = parseFloat(getComputedStyle(span).fontSize);
-        span.style.wordSpacing = Math.min(free / gaps, em * 0.5) + 'px';
-      }
-      span.style.transform = `scaleX(${scale})`;
-    });
+    if (widest <= targetPx) return;
+    const scale = Math.max(0.8, targetPx / widest);
+    spans.forEach((span) => { span.style.transform = `scaleX(${scale})`; });
   }
 
   // নাম > দাম > Mfg/Exp; সব লেখা বারকোডের সমান চওড়া
@@ -1593,7 +1585,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
-      justifyName(nameSpans, barPx);
+      centerName(nameSpans, barPx);
       if (priceSpan) justifyLine(priceSpan, barPx);
     });
     printArea.classList.remove('measuring');
