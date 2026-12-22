@@ -655,3 +655,35 @@ button {
   white-space: normal;
   min-width: 80px;
 }
+
+/* স্টিকার বাটনে ক্লিক বোঝার ব্যবস্থা */
+.sticker-add:active {
+  transform: scale(0.94);
+}
+
+button.sticker-add.queued {
+  background: #166534 !important;
+  color: #fff !important;
+}
+
+#sticker-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: 92vw;
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: #166534;
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  z-index: 9000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+#sticker-toast.show {
+  opacity: 1;
+}
