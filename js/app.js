@@ -1316,7 +1316,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const labelW = stickerSizeSelect?.value === 'size-50x30' ? 50 : 38;
     const sheetW = pageWidths[paperSize] ? pageWidths[paperSize] - 12 : cols * labelW;
     const gapMm = 1;
-    const padMm = 1.2;
+    const padMm = Math.max(2, Math.min(2.8, rowHeightMm * 0.09)); // বর্ডার থেকে ফাঁকা, হাতে কাটার সুবিধার জন্য
     const cardW = (sheetW - gapMm * (cols - 1)) / cols;
     const innerW = cardW - 2 * padMm;
     const innerH = rowHeightMm - 2 * padMm;
