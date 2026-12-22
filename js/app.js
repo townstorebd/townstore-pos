@@ -1234,8 +1234,8 @@ document.addEventListener('DOMContentLoaded', () => {
         sellPrice: sellVal,
         brand: p.brand,
         qty: 1,
-        mfg: dates.mfg,
-        exp: dates.exp
+        mfg: readNoDate().includes(p.sku) ? '' : dates.mfg,
+        exp: readNoDate().includes(p.sku) ? '' : dates.exp
       });
     }
     renderPrintQueue();
@@ -1248,6 +1248,23 @@ document.addEventListener('DOMContentLoaded', () => {
       item.qty = qty;
       renderPrintQueue();
     }
+  };
+
+  // যেসব পণ্যের মেয়াদ নেই (যেমন বই)
+  function readNoDate() {
+    try { return JSON.parse(localStorage.getItem('ts_no_date_skus') || '[]'); } catch (_) { return []; }
+  }
+
+  window.toggleNoDate = (id, on) => {
+    const item = printQueue.find((q) => String(q.id) === String(id));
+    if (!item) return;
+    const dates = getDefaultMfgExp();
+    item.mfg = on ? '' : dates.mfg;
+    item.exp = on ? '' : dates.exp;
+    const list = readNoDate().filter((sku) => sku !== item.sku);
+    if (on) list.push(item.sku);
+    try { localStorage.setItem('ts_no_date_skus', JSON.stringify(list)); } catch (_) {}
+    renderPrintQueue();
   };
 
   window.updateQueueDate = (id, field, val) => {
@@ -1294,6 +1311,10 @@ document.addEventListener('DOMContentLoaded', () => {
             <td>
               <strong>${escapeHtml(item.name)}</strong><br>
               <small style="color:#64748b">${escapeHtml(item.sku)}</small>
+              <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;">
+                <input type="checkbox" ${!item.mfg && !item.exp ? 'checked' : ''}
+                  onchange="toggleNoDate('${escapeHtml(item.id)}', this.checked)" /> মেয়াদ নেই (তারিখ ছাপা হবে না)
+              </label>
               <div class="date-inline-inputs">
                 ${['mfg', 'exp'].map((f) => `<label style="display:flex;flex-direction:column;font-size:12px;">${f === 'mfg' ? 'Mfg (উৎপাদন)' : 'Exp (মেয়াদ)'}
                   <input type="date" value="${toPickerDate(item[f])}" onclick="this.showPicker?.()"
@@ -1378,9 +1399,12 @@ document.addEventListener('DOMContentLoaded', () => {
           : '';
 
         const priceVal = Number(item.sellPrice || 0).toFixed(2);
+        // ফাঁকা তারিখের লাইন ছাপা হবে না
         const datesHtml = showDates
-          ? `<div class="sticker-meta-line"><span>Mfg:</span><span>${escapeHtml(item.mfg || '-')}</span></div>
-             <div class="sticker-meta-line"><span>Exp:</span><span>${escapeHtml(item.exp || '-')}</span></div>`
+          ? [['Mfg', item.mfg], ['Exp', item.exp]]
+              .filter(([, v]) => v)
+              .map(([k, v]) => `<div class="sticker-meta-line"><span>${k}:</span><span>${escapeHtml(v)}</span></div>`)
+              .join('')
           : '';
         const priceHtml = showPrice
           ? `<div class="sticker-price-line"><span>Price: ${priceVal} BDT</span></div>`
