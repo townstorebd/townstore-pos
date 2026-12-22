@@ -774,7 +774,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <td>৳${Number(p.dealerPrice ?? p.dealer_price ?? 0) || 0}</td>
             <td>${stockVal}</td>
             <td>
-              <button type="button" class="btn-success btn-small" onclick="addToPrintQueue('${escapeHtml(p.id)}')">+ স্টিকার</button>
+              <button type="button" class="btn-success btn-small sticker-add" data-sid="${escapeHtml(p.id)}" onclick="addToPrintQueue('${escapeHtml(p.id)}')">+ স্টিকার</button>
             </td>
             <td>
               <button type="button" class="btn-small" onclick="editProduct('${escapeHtml(p.id)}')">এডিট</button>
@@ -785,6 +785,7 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       .join('');
 
+    markQueuedButtons();
     updateSelectionSummary();
   }
 
@@ -1239,7 +1240,33 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
     renderPrintQueue();
+    showStickerToast(`✓ ${p.name} — স্টিকার যোগ হয়েছে (${printQueue.find((q) => String(q.id) === String(id)).qty}টি)`);
   };
+
+  // কিউতে থাকা পণ্যের বাটনে সংখ্যা দেখায়; কিউ থেকে বাদ দিলে আগের অবস্থায় ফেরে
+  function markQueuedButtons() {
+    productListBody?.querySelectorAll('.sticker-add').forEach((btn) => {
+      const item = printQueue.find((q) => String(q.id) === btn.dataset.sid);
+      btn.textContent = item ? `✓ যোগ হয়েছে (${item.qty})` : '+ স্টিকার';
+      btn.classList.toggle('queued', !!item);
+    });
+  }
+
+  let toastTimer;
+  function showStickerToast(message) {
+    let toast = document.getElementById('sticker-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'sticker-toast';
+      toast.className = 'no-print';
+      toast.setAttribute('role', 'status');
+      document.body.appendChild(toast);
+    }
+    toast.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+  }
 
   window.updateQueueQty = (id, newQty) => {
     const qty = Math.max(1, parseInt(newQty, 10) || 1);
@@ -1292,6 +1319,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderPrintQueue() {
     if (!printQueueBody) return;
+    markQueuedButtons();
 
     const totalStickers = printQueue.reduce((sum, item) => sum + (item.qty || 0), 0);
     if (totalStickersCount) {
