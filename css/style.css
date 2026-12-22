@@ -427,6 +427,7 @@ button {
 
 .sticker-card {
   display: flex;
+  align-items: center;
   gap: 1mm;
   height: var(--sticker-height, 34mm);
   padding: var(--sticker-pad, 1.2mm);
@@ -440,6 +441,7 @@ button {
 }
 
 .sticker-left {
+  height: var(--body-h);
   flex: 0 0 var(--logo-w);
   min-width: 0;
   display: flex;
@@ -457,6 +459,7 @@ button {
 }
 
 .sticker-right {
+  height: var(--body-h);
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
@@ -472,8 +475,9 @@ button {
 .sticker-prod-name {
   flex: 0 0 auto;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.05;
   overflow-wrap: break-word;
+  margin-top: -0.1em; /* অক্ষরের মাথা লোগোর উপরের রেখায় */
 }
 
 /* শীটের সব স্টিকারে বারকোড একই মাপের */
@@ -517,6 +521,8 @@ button {
 
 .sticker-price-line {
   font-weight: 800;
+  line-height: 1;
+  margin-bottom: -0.12em; /* অক্ষরের তলা লোগোর নিচের রেখায় */
 }
 
 @media print {
