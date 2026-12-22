@@ -1325,7 +1325,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const barW = innerW - (showLogo ? logoW + 4.7 : 2);
     // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
     const bodyH = showLogo ? Math.min(innerH, logoW * 1.54) : innerH;
-    const barH = bodyH * 0.25;
+    const barH = bodyH * 0.17;
 
     let dynamicPageStyle = document.getElementById('dynamic-print-page-style');
     if (!dynamicPageStyle) {
@@ -1431,17 +1431,18 @@ document.addEventListener('DOMContentLoaded', () => {
       let priceSize = Math.min(bodyH * 0.155, textW * 0.16);
       set(sku, skuSize);
 
-      // দাম: এক লাইনে যত বড় হয়
-      if (price) {
-        set(price, priceSize);
-        while (tooWide(price) && priceSize > 1) { priceSize *= 0.96; set(price, priceSize); }
-      }
-
       // নাম: বড় নাম ২ লাইনে; বেশি লম্বা হলে একটু ছোট, তাতেও না হলে ৩ লাইন
       set(name, nameSize);
       const minName = nameSize * 0.82;
       while ((lines() > 2 || tooWide(name)) && nameSize > minName) { nameSize *= 0.97; set(name, nameSize); }
       while ((lines() > 3 || tooWide(name)) && nameSize > 1) { nameSize *= 0.96; set(name, nameSize); }
+
+      // দাম: এক লাইনে যত বড় হয়, তবে সবসময় নামের চেয়ে ছোট
+      if (price) {
+        priceSize = Math.min(priceSize, nameSize * 0.9);
+        set(price, priceSize);
+        while (tooWide(price) && priceSize > 1) { priceSize *= 0.96; set(price, priceSize); }
+      }
 
       // Mfg/Exp: বাকি উচ্চতা অনুযায়ী
       // ওপর-নিচের ছোট ঋণাত্মক মার্জিনসহ আসল ব্যবহৃত উচ্চতা (px)
@@ -1453,7 +1454,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!metas.length) return;
         const used = usedHeight([name, bar, sku, price]);
         const freeMm = (right.clientHeight - used) * toMm;
-        let metaSize = Math.min(freeMm / (metas.length * 1.2), (price ? priceSize : bodyH * 0.155) * 0.85, textW * 0.13);
+        let metaSize = Math.min(freeMm / (metas.length * 1.04), (price ? priceSize : bodyH * 0.155) * 0.92, textW * 0.14);
         metaSize = Math.max(metaSize, bodyH * 0.07);
         metas.forEach((m) => set(m, metaSize));
         while (metas.some(tooWide) && metaSize > 1) { metaSize *= 0.96; metas.forEach((m) => set(m, metaSize)); }
@@ -1464,6 +1465,7 @@ document.addEventListener('DOMContentLoaded', () => {
       while (usedHeight([name, bar, sku, ...metas, price]) > right.clientHeight + 1 && nameSize > bodyH * 0.09) {
         nameSize *= 0.95;
         set(name, nameSize);
+        if (price && priceSize > nameSize * 0.9) { priceSize = nameSize * 0.9; set(price, priceSize); }
         fitMeta();
       }
     });
