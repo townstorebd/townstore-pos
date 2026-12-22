@@ -1323,6 +1323,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const logoW = Math.min(innerH * 0.66, innerW * 0.4); // ডিফল্ট লোগোর অনুপাত ≈ 0.65
     // বারকোডের মাপ পণ্যের নাম/দামের ওপর নির্ভর করে না, লোগো ছাড়া স্টিকারেও একই
     const barW = innerW - (showLogo ? logoW + 4.7 : 2);
+    const fullBarW = innerW - 3; // লোগো ছাড়া স্টিকারে পুরো চওড়া
     // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
     const bodyH = showLogo ? Math.min(innerH, logoW * 1.54) : innerH;
     const barH = bodyH * 0.17;
@@ -1369,7 +1370,7 @@ document.addEventListener('DOMContentLoaded', () => {
           : '';
 
         stickersHtml += `
-          <div class="sticker-card${hasLogo ? '' : ' no-logo'}">
+          <div class="sticker-card${hasLogo ? '' : ' no-logo'}"${hasLogo ? '' : ` style="--bar-w:${fullBarW.toFixed(2)}mm;"`}>
             ${leftHtml}
             <div class="sticker-right">
               <div class="sticker-prod-name">${escapeHtml(item.name)}</div>
@@ -1475,9 +1476,10 @@ document.addEventListener('DOMContentLoaded', () => {
         lines = balanceLines(words, n, widthOf);
         const widest = Math.max(...lines.map(widthOf));
         // অক্ষর সামান্য সরু (সর্বোচ্চ ১২%) করে হলেও কম লাইনে রাখা, যাতে 500gm একা না পড়ে
-        nameSize = baseName * Math.min(1, barPx / (widest * 0.88));
-        if (nameSize >= baseName * 0.76) break;
+        nameSize = baseName * Math.min(1, barPx / (widest * 0.85));
+        if (nameSize >= baseName * (n === 1 ? 0.92 : 0.72)) break;
       }
+      if (lines.length > 2) nameSize = Math.min(nameSize, baseName * 0.85);
       name.textContent = '';
       const nameSpans = lines.map((text) => {
         const line = document.createElement('div');
@@ -1506,7 +1508,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const fitMeta = () => {
         if (!metas.length) return;
         const freeMm = (right.clientHeight - usedHeight([name, bar, sku, price])) * toMm;
-        let metaSize = Math.min(freeMm / (metas.length * 1.04), (price ? priceSize : bodyH * 0.14) * 0.92, barMm * 0.14);
+        let metaSize = Math.min(freeMm / (metas.length * 1.17), (price ? priceSize : bodyH * 0.14) * 0.92, barMm * 0.14);
         metaSize = Math.max(metaSize, bodyH * 0.07);
         metas.forEach((m) => set(m, metaSize));
         while (metas.some((m) => m.scrollWidth > m.clientWidth) && metaSize > 1) {
@@ -1521,6 +1523,14 @@ document.addEventListener('DOMContentLoaded', () => {
         set(name, nameSize);
         if (price && priceSize > nameSize * 0.9) { priceSize = nameSize * 0.9; set(price, priceSize); }
         fitMeta();
+      }
+
+      // শেষ নিরাপত্তা: ফন্ট যা-ই হোক, সব লেখা জায়গার ভেতরে থাকবে
+      let guard = 0;
+      while (usedHeight([name, bar, sku, ...metas, price]) > right.clientHeight && guard++ < 30) {
+        [name, sku, ...metas, price].filter(Boolean).forEach((el) => {
+          el.style.fontSize = parseFloat(el.style.fontSize) * 0.97 + 'mm';
+        });
       }
 
       nameSpans.forEach((span) => justifyLine(span, barPx));
