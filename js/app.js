@@ -1266,6 +1266,13 @@ document.addEventListener('DOMContentLoaded', () => {
     renderPrintQueue();
   });
 
+  // স্টিকারে DD/MM/YY, ক্যালেন্ডারে YYYY-MM-DD
+  const toPickerDate = (v) => {
+    const m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
+    return m ? `20${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  };
+  window.fromPickerDate = (v) => (v ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(2, 4)}` : '');
+
   function renderPrintQueue() {
     if (!printQueueBody) return;
 
@@ -1288,10 +1295,10 @@ document.addEventListener('DOMContentLoaded', () => {
               <strong>${escapeHtml(item.name)}</strong><br>
               <small style="color:#64748b">${escapeHtml(item.sku)}</small>
               <div class="date-inline-inputs">
-                <input type="text" value="${escapeHtml(item.mfg || '')}" placeholder="Mfg (DD/MM/YY)"
-                  title="Mfg Date" onchange="updateQueueDate('${escapeHtml(item.id)}', 'mfg', this.value)" />
-                <input type="text" value="${escapeHtml(item.exp || '')}" placeholder="Exp (DD/MM/YY)"
-                  title="Exp Date" onchange="updateQueueDate('${escapeHtml(item.id)}', 'exp', this.value)" />
+                ${['mfg', 'exp'].map((f) => `<label style="display:flex;flex-direction:column;font-size:12px;">${f === 'mfg' ? 'Mfg (উৎপাদন)' : 'Exp (মেয়াদ)'}
+                  <input type="date" value="${toPickerDate(item[f])}" onclick="this.showPicker?.()"
+                    onchange="updateQueueDate('${escapeHtml(item.id)}', '${f}', fromPickerDate(this.value))" />
+                </label>`).join('')}
               </div>
             </td>
             <td>
