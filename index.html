@@ -438,23 +438,9 @@
           </div>
         </div>
 
-        <!-- টিম ক্লাউড সিঙ্ক বার (কনফ্লিক্ট-সুরক্ষিত) -->
-        <div id="cloud-sync-bar" class="sticker-settings" style="margin-bottom: 14px; padding: 12px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <input
-                type="text"
-                id="sync-user-name"
-                placeholder="আপনার নাম (যেমন: Saiful)"
-                style="padding: 7px 10px; border-radius: 6px; border: 1px solid #cbd5e1; min-width: 170px;"
-              />
-              <button type="button" id="btn-cloud-load" class="btn-secondary btn-small">ক্লাউড থেকে লোড করুন</button>
-              <button type="button" id="btn-cloud-save" class="btn-primary btn-small">ক্লাউডে সেভ করুন</button>
-            </div>
-            <span id="cloud-sync-status" class="small-label" style="font-weight: 600;">
-              সর্বশেষ ক্লাউড আপডেট: জানা নেই
-            </span>
-          </div>
+        <div class="sticker-settings" style="margin-bottom: 14px; padding: 12px;">
+          <label for="operator-name" class="small-label">এখন কে কাজ করছেন (নাম)</label>
+          <input type="text" id="operator-name" placeholder="আপনার নাম" style="padding: 7px 10px; border-radius: 6px; border: 1px solid #cbd5e1;" />
         </div>
 
         <!-- বাল্ক ক্যাটাগরি ও সাব-ক্যাটাগরি অ্যাসাইন বার -->
@@ -518,25 +504,18 @@
           </table>
         </div>
 
-        <!-- অটো-আপডেট CSV সেকশন -->
-        <div class="sticker-settings" style="margin-top: 18px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
-            <h3 style="font-size: 0.95rem; color: var(--primary-dark);">লাইভ CSV অটো-আপডেট</h3>
-            <button type="button" id="sync-live-csv-btn" class="btn-primary btn-small">এখনই CSV সিঙ্ক করুন</button>
-          </div>
-          <p class="small-label" style="margin-bottom: 8px;">
-            সার্ভারে রাখা <code>data/products.csv</code> ফাইল আপডেট করলে বা বাটনে চাপলেই নতুন লিস্ট চলে আসবে।
-          </p>
-          <div class="form-row" style="align-items: center;">
-            <div class="form-group" style="margin-bottom: 0;">
-              <label for="live-csv-url" class="small-label">CSV ফাইলের পাথ / URL</label>
-              <input type="text" id="live-csv-url" value="data/products.csv" />
-            </div>
-            <label class="checkbox-label" style="margin-top: 14px;">
-              <input type="checkbox" id="auto-sync-csv" />
-              <span>পেজ খুললেই অটো সিঙ্ক</span>
-            </label>
-          </div>
+      </div>
+
+      <div class="sticker-settings" style="margin-top: 18px; padding: 12px;">
+        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <strong>কাজের হিসাব (সর্বশেষ ১০০টি)</strong>
+          <button type="button" id="activity-csv-btn" class="btn-small">সব হিসাব CSV ডাউনলোড</button>
+        </div>
+        <div class="table-responsive" style="max-height:320px; overflow:auto;">
+          <table class="data-table">
+            <thead><tr><th>সময়</th><th>নাম</th><th>কাজ</th><th>পণ্য</th><th>বিবরণ</th><th>স্টিকার</th></tr></thead>
+            <tbody id="activity-body"></tbody>
+          </table>
         </div>
       </div>
 
@@ -547,6 +526,7 @@
   <div id="print-area" class="print-only"></div>
 
   <script src="js/storage.js"></script>
+  <script src="js/activity.js"></script>
   <script src="js/app.js"></script>
 
   <!-- মূল ক্যাটাগরি অনুযায়ী সাব-ক্যাটাগরি ফিল্টার ও নতুন ক্যাটাগরি/সাব-ক্যাটাগরি যোগ করার কন্ট্রোল -->
