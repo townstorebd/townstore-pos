@@ -1434,8 +1434,8 @@ document.addEventListener('DOMContentLoaded', () => {
           ? `<div class="sticker-left"><img src="${activeLogoSrc}" alt="Kaya" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" /></div>`
           : '';
 
-        // পূর্ণ টাকার দামে .00 থাকে না, তাই অক্ষর বড় রাখা যায়
-        const priceVal = Number(item.sellPrice || 0).toFixed(2).replace(/\.00$/, '');
+        // দাম সব সময় দুই দশমিকসহ (যেমন 400.00)
+        const priceVal = Number(item.sellPrice || 0).toFixed(2);
         // ফাঁকা তারিখের লাইন ছাপা হবে না
         const datesHtml = showDates
           ? [['Mfg', item.mfg], ['Exp', item.exp]]
@@ -1541,7 +1541,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // দাম বারকোডের ভেতরেই থাকে; অক্ষর সামান্য সরু করে মাপ বড় রাখা
-    const priceSize = commonSize('.sticker-price-line', '<span>Price: 8888 BDT</span>', bodyH * 0.2, refPx * 0.97 / 0.82); // 0.82 = CSS-এ দামের অক্ষর যতটা সরু
+    const priceSize = commonSize('.sticker-price-line', '<span>Price: 8888.00 BDT</span>', bodyH * 0.2, refPx * 0.97 / 0.82); // 0.82 = CSS-এ দামের অক্ষর যতটা সরু
     const metaSize = commonSize('.sticker-meta-line', '<span>Mfg:</span><span>88/88/8888</span>',
       Math.min(bodyH * (sheet.dataset.kind === 'logo' ? 0.132 : 0.12), (priceSize || bodyH) * 0.82), refPx);
     const nameBase = bodyH * 0.15;
