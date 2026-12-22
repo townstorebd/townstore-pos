@@ -411,116 +411,117 @@ button {
   margin-bottom: 4px;
 }
 
+/* স্টিকারের লেআউট (print-এর বাইরে রাখা, যাতে ছাপার আগে লেখার মাপ নেওয়া যায়) */
+.print-only.measuring {
+  display: block;
+  position: absolute;
+  left: -10000px;
+  top: 0;
+}
+
+.sticker-sheet {
+  display: grid;
+  grid-template-columns: repeat(var(--sticker-cols, 3), minmax(0, 1fr));
+  gap: var(--sticker-gap, 1mm);
+}
+
+.sticker-card {
+  display: flex;
+  gap: 1mm;
+  height: var(--sticker-height, 34mm);
+  padding: var(--sticker-pad, 1.2mm);
+  border: 0.75px solid #334155;
+  box-sizing: border-box;
+  overflow: hidden;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  background: #fff;
+  color: #000;
+}
+
+.sticker-left {
+  flex: 0 0 var(--logo-w);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 0.5px dashed #94a3b8;
+  padding-right: 0.8mm;
+  box-sizing: content-box;
+}
+
+.sticker-left img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sticker-right {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+  line-height: 1.1;
+  padding: 0 1mm; /* বারকোডের দুই পাশের ফাঁকা জায়গা, স্ক্যানের জন্য দরকার */
+}
+
+.sticker-prod-name {
+  flex: 0 0 auto;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+
+/* শীটের সব স্টিকারে বারকোড একই মাপের */
+.sticker-barcode-wrap {
+  flex: 0 0 var(--bar-h);
+  width: var(--bar-w);
+  max-width: 100%;
+  align-self: center;
+  position: relative;
+}
+
+.sticker-barcode-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sticker-sku,
+.sticker-meta-line,
+.sticker-price-line {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sticker-sku {
+  font-weight: 600;
+}
+
+/* Mfg/Exp বারকোডের সমান চওড়া */
+.sticker-meta-line {
+  display: flex;
+  justify-content: space-between;
+  width: var(--bar-w);
+  max-width: 100%;
+  align-self: center;
+  gap: 0.6mm;
+  font-weight: 700;
+}
+
+.sticker-price-line {
+  font-weight: 800;
+}
+
 @media print {
   @page {
     margin: 6mm;
-  }
-
-  .sticker-sheet {
-    display: grid;
-    grid-template-columns: repeat(var(--sticker-cols, 3), minmax(0, 1fr));
-    gap: var(--sticker-gap, 4px);
-    width: 100%;
-    align-items: stretch;
-  }
-
-  .sticker-card {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: stretch;
-    column-gap: var(--sticker-pad-x, 2mm);
-    border: 0.75px solid #334155;
-    padding: var(--sticker-pad-y, 2mm) var(--sticker-pad-x, 2mm);
-    height: var(--sticker-height, 34mm);
-    box-sizing: border-box;
-    overflow: hidden;
-    break-inside: avoid;
-    page-break-inside: avoid;
-    background: #fff;
-    color: #000;
-    /* লোগোর উচ্চতা = স্টিকারের ভেতরের পুরো উচ্চতা; ডানের লেখাও একই উচ্চতায় ছড়াবে */
-    --logo-h: calc(var(--sticker-height, 34mm) - (2 * var(--sticker-pad-y, 2mm)) - 2px);
-  }
-
-  /* লোগো ছাড়া স্টিকারে লেখা পুরো চওড়া নেবে */
-  .sticker-card.no-logo {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sticker-left {
-    max-width: 22mm;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-right: 0.5px dashed #94a3b8;
-    padding-right: var(--sticker-pad-x, 2mm);
-  }
-
-  .sticker-left img {
-    display: block;
-    height: var(--logo-h);
-    width: auto;
-    max-width: 100%;
-    object-fit: contain;
-  }
-
-    .sticker-right {
-    min-width: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;   /* ← আটস্ট করে সাজানো, ফাঁকা গ্যাপ আর থাকবে না */
-    gap: var(--sticker-gap-y, 1.1mm);
-    text-align: center;
-    line-height: 1.12;
-  }
-
-  .sticker-prod-name {
-    width: 100%;
-    flex: 0 0 auto;
-    font-size: var(--sticker-name-fs, 12.5px);
-    font-weight: 800;
-    line-height: 1.12;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;         /* ← খুব লম্বা নাম ২ লাইনের বেশি হবে না */
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .sticker-barcode-wrap {
-    width: 100%;
-    flex: 0 0 auto;
-    display: flex;
-    justify-content: center;
-    padding: 0 1mm;
-  }
-
-  .sticker-barcode-svg {
-    display: block;
-    width: 100%;
-    max-width: 100%;               /* ← max-width:120px সরানো, বারকোড এখন পুরো চওড়া */
-    height: var(--sticker-bar-h, 26px);
-  }
-
-  .sticker-meta-line {
-    flex: 0 0 auto;
-    font-size: var(--sticker-meta-fs, 8.5px);   /* ← 7.5 → 8.5, এখন স্পষ্ট বড় */
-    font-weight: 700;
-    line-height: 1.15;
-    white-space: nowrap;
-  }
-
-  .sticker-price-line {
-    margin-top: auto;              /* ← দাম সবসময় একদম নিচে, বাকি সব উপরে আটসাট */
-    width: 100%;
-    flex: 0 0 auto;
-    font-size: var(--sticker-price-fs, 13px);
-    font-weight: 800;
-    white-space: nowrap;
-    padding-bottom: 0.5mm;
   }
 
   body > *:not(.print-only):not(#printArea) {
