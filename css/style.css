@@ -475,6 +475,7 @@ button {
   flex: 0 0 auto;
   font-weight: 700;
   line-height: 1.05;
+  padding-bottom: 0.18em; /* g, y, p এর নিচের অংশ যেন বারকোডে ঢাকা না পড়ে */
   overflow-wrap: break-word;
 }
 
