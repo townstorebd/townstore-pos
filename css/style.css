@@ -506,6 +506,7 @@ button {
 
 .sticker-sku {
   font-weight: 600;
+  line-height: 1;
 }
 
 /* Mfg/Exp বারকোডের সমান চওড়া */
@@ -517,6 +518,7 @@ button {
   align-self: center;
   gap: 0.6mm;
   font-weight: 700;
+  line-height: 1;
 }
 
 .sticker-price-line {
