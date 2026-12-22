@@ -517,6 +517,7 @@ button {
 }
 
 .sticker-sku {
+  margin-top: 0.3mm;
   font-weight: 600;
   line-height: 1.1;
 }
