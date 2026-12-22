@@ -656,6 +656,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const editId = (productIdInput?.value || '').trim();
     if (editId) {
+      const old = products.find((item) => String(item.id) === editId) || {};
+      const changes = Object.keys(data)
+        .filter((k) => k !== 'id' && String(old[k] ?? '') !== String(data[k] ?? ''))
+        .map((k) => `${k}: ${old[k] ?? ''} → ${data[k] ?? ''}`);
+      if (changes.length) window.tsLog?.('এডিট', data.name, changes.join(', '));
       products = products.map((item) =>
         String(item.id) === editId
           ? { ...item, ...data }
@@ -673,6 +678,7 @@ document.addEventListener('DOMContentLoaded', () => {
         id: `prod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         ...data
       });
+      window.tsLog?.('নতুন পণ্য', data.name, data.sku);
     }
 
     saveProductsSafe(products);
@@ -836,10 +842,11 @@ document.addEventListener('DOMContentLoaded', () => {
       };
     });
 
+    window.tsLog?.('ক্যাটাগরি বদল', `${selectedIds.size}টি পণ্য`, [newCat, newSub].filter(Boolean).join(' / '));
     saveProductsSafe(products);
     refreshCategoryUI();
     renderProducts(searchInput?.value || '');
-    alert(`${selectedIds.size}টি পণ্যের ক্যাটাগরি/সাব-ক্যাটাগরি আপডেট হয়েছে! ক্লাউডে পাঠাতে "ক্লাউডে সেভ করুন" চাপুন।`);
+    alert(`${selectedIds.size}টি পণ্যের ক্যাটাগরি/সাব-ক্যাটাগরি আপডেট হয়েছে!`);
   });
 
   searchInput?.addEventListener('input', (e) => {
@@ -886,6 +893,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.deleteProduct = (id) => {
     if (!confirm('আপনি কি এই পণ্যটি তালিকা থেকে মুছে ফেলতে চান?')) return;
+    const gone = products.find((item) => String(item.id) === String(id));
+    window.tsLog?.('মুছে ফেলা', gone?.name, gone?.sku);
     products = products.filter((item) => String(item.id) !== String(id));
     selectedIds.delete(String(id));
     saveProductsSafe(products);
@@ -1119,6 +1128,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    window.tsLog?.('CSV ইমপোর্ট', `${pendingCsvItems.length}টি পণ্য`, pendingCsvItems.map((i) => i.sku).join(', ').slice(0, 300));
     products = Array.from(existingMap.values());
     saveProductsSafe(products);
     refreshCategoryUI();
@@ -1405,6 +1415,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     fitStickers(bodyH);
+
+    printQueue.forEach((item) => window.tsLog?.('স্টিকার প্রিন্ট', item.name, item.sku, Math.max(1, parseInt(item.qty, 10) || 1)));
 
     setTimeout(() => {
       window.print();
