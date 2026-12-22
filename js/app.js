@@ -1323,7 +1323,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const logoW = Math.min(innerH * 0.66, innerW * 0.4); // ডিফল্ট লোগোর অনুপাত ≈ 0.65
     // বারকোডের মাপ পণ্যের নাম/দামের ওপর নির্ভর করে না, লোগো ছাড়া স্টিকারেও একই
     const barW = innerW - (showLogo ? logoW + 4.7 : 2);
-    const barH = innerH * 0.25;
+    // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
+    const bodyH = showLogo ? Math.min(innerH, logoW * 1.54) : innerH;
+    const barH = bodyH * 0.25;
 
     let dynamicPageStyle = document.getElementById('dynamic-print-page-style');
     if (!dynamicPageStyle) {
@@ -1337,7 +1339,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : `@media print { @page { size: ${paperSize}; margin: 6mm; } }`;
 
     let stickersHtml = `
-      <div class="sticker-sheet" style="width:${sheetW}mm; --sticker-cols:${cols}; --sticker-height:${rowHeightMm}mm; --sticker-gap:${gapMm}mm; --sticker-pad:${padMm}mm; --logo-w:${logoW.toFixed(2)}mm; --bar-w:${barW.toFixed(2)}mm; --bar-h:${barH.toFixed(2)}mm;">
+      <div class="sticker-sheet" style="width:${sheetW}mm; --sticker-cols:${cols}; --sticker-height:${rowHeightMm}mm; --sticker-gap:${gapMm}mm; --sticker-pad:${padMm}mm; --logo-w:${logoW.toFixed(2)}mm; --body-h:${bodyH.toFixed(2)}mm; --bar-w:${barW.toFixed(2)}mm; --bar-h:${barH.toFixed(2)}mm;">
     `;
     const barcodeRenderTasks = [];
     let counter = 0;
@@ -1401,52 +1403,68 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    fitStickers(innerW, innerH);
+    fitStickers(bodyH);
 
     setTimeout(() => {
       window.print();
     }, 150);
   });
 
-  // প্রতিটি স্টিকারের লেখা জায়গা অনুযায়ী যত বড় সম্ভব, আবার কেটেও যাবে না
-  function fitStickers(innerW, innerH) {
+  // নাম ও দাম আগে জায়গা পায়; বাকি যা থাকে তাতে Mfg/Exp (সবসময় দামের চেয়ে ছোট)
+  function fitStickers(bodyH) {
     printArea.classList.add('measuring');
+    const toMm = 25.4 / 96;
     printArea.querySelectorAll('.sticker-card').forEach((card) => {
       const right = card.querySelector('.sticker-right');
       const name = card.querySelector('.sticker-prod-name');
+      const bar = card.querySelector('.sticker-barcode-wrap');
       const sku = card.querySelector('.sticker-sku');
       const metas = Array.from(card.querySelectorAll('.sticker-meta-line'));
       const price = card.querySelector('.sticker-price-line');
-      const textW = right.clientWidth * 25.4 / 96; // px → mm
+      const textW = right.clientWidth * toMm;
+      const tooWide = (el) => el.scrollWidth > el.clientWidth;
+      const lines = () => Math.round(name.offsetHeight / parseFloat(getComputedStyle(name).lineHeight));
+      const set = (el, mm) => { el.style.fontSize = mm + 'mm'; };
 
-      // প্রথমে উচ্চতা ও চওড়া দেখে সর্বোচ্চ মাপ ধরা
-      const size = {
-        name: Math.min(innerH * 0.14, textW * 0.14),
-        sku: Math.min(innerH * 0.085, textW * 0.1),
-        meta: Math.min(innerH * 0.14, textW * 0.14),
-        price: Math.min(innerH * 0.17, textW * 0.16)
-      };
-      const apply = () => {
-        name.style.fontSize = size.name + 'mm';
-        sku.style.fontSize = size.sku + 'mm';
-        metas.forEach((m) => { m.style.fontSize = size.meta + 'mm'; });
-        if (price) price.style.fontSize = size.price + 'mm';
-      };
-      apply();
+      let nameSize = Math.min(bodyH * 0.145, textW * 0.15);
+      let skuSize = Math.min(bodyH * 0.075, textW * 0.1);
+      let priceSize = Math.min(bodyH * 0.155, textW * 0.16);
+      set(sku, skuSize);
 
-      const tooWide = (el) => el && el.scrollWidth > el.clientWidth;
-      for (let i = 0; i < 40; i++) {
-        const lines = name.scrollHeight / parseFloat(getComputedStyle(name).lineHeight);
-        let changed = false;
-        if (lines > 2.3 || tooWide(name)) { size.name *= 0.94; changed = true; }
-        if (metas.some(tooWide)) { size.meta *= 0.94; changed = true; }
-        if (tooWide(price)) { size.price *= 0.94; changed = true; }
-        if (right.scrollHeight > right.clientHeight) {
-          Object.keys(size).forEach((k) => { size[k] *= 0.95; });
-          changed = true;
-        }
-        if (!changed) break;
-        apply();
+      // দাম: এক লাইনে যত বড় হয়
+      if (price) {
+        set(price, priceSize);
+        while (tooWide(price) && priceSize > 1) { priceSize *= 0.96; set(price, priceSize); }
+      }
+
+      // নাম: বড় নাম ২ লাইনে; বেশি লম্বা হলে একটু ছোট, তাতেও না হলে ৩ লাইন
+      set(name, nameSize);
+      const minName = nameSize * 0.82;
+      while ((lines() > 2 || tooWide(name)) && nameSize > minName) { nameSize *= 0.97; set(name, nameSize); }
+      while ((lines() > 3 || tooWide(name)) && nameSize > 1) { nameSize *= 0.96; set(name, nameSize); }
+
+      // Mfg/Exp: বাকি উচ্চতা অনুযায়ী
+      // ওপর-নিচের ছোট ঋণাত্মক মার্জিনসহ আসল ব্যবহৃত উচ্চতা (px)
+      const usedHeight = (list) => list.filter(Boolean).reduce((sum, el) => {
+        const st = getComputedStyle(el);
+        return sum + el.offsetHeight + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
+      }, 0);
+      const fitMeta = () => {
+        if (!metas.length) return;
+        const used = usedHeight([name, bar, sku, price]);
+        const freeMm = (right.clientHeight - used) * toMm;
+        let metaSize = Math.min(freeMm / (metas.length * 1.2), (price ? priceSize : bodyH * 0.155) * 0.85, textW * 0.13);
+        metaSize = Math.max(metaSize, bodyH * 0.07);
+        metas.forEach((m) => set(m, metaSize));
+        while (metas.some(tooWide) && metaSize > 1) { metaSize *= 0.96; metas.forEach((m) => set(m, metaSize)); }
+      };
+      fitMeta();
+
+      // তারপরও না আঁটলে (খুব বেশি লম্বা নাম) নাম আরেকটু ছোট
+      while (usedHeight([name, bar, sku, ...metas, price]) > right.clientHeight + 1 && nameSize > bodyH * 0.09) {
+        nameSize *= 0.95;
+        set(name, nameSize);
+        fitMeta();
       }
     });
     printArea.classList.remove('measuring');
