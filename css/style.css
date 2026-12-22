@@ -473,7 +473,7 @@ button {
 
 .sticker-prod-name {
   flex: 0 0 auto;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.05;
   overflow-wrap: break-word;
 }
@@ -533,7 +533,7 @@ button {
 }
 
 .sticker-price-line {
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
 }
 
