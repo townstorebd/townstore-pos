@@ -1411,7 +1411,7 @@ document.addEventListener('DOMContentLoaded', () => {
           : '';
 
         stickersHtml += `
-          <div class="sticker-card${hasLogo ? '' : ' no-logo'}"${hasLogo ? '' : ` style="--bar-w:${fullBarW.toFixed(2)}mm;"`}>
+          <div class="sticker-card${hasLogo ? '' : ' no-logo'}${datesHtml ? '' : ' no-dates'}"${hasLogo ? '' : ` style="--bar-w:${fullBarW.toFixed(2)}mm;"`}>
             ${leftHtml}
             <div class="sticker-right">
               <div class="sticker-prod-name">${escapeHtml(item.name)}</div>
