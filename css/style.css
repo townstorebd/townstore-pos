@@ -694,3 +694,9 @@ button.sticker-add.queued {
 #sticker-toast.show {
   opacity: 1;
 }
+
+/* পাশাপাশি বক্সের বর্ডার মিলে একটি কাটার দাগ হয় */
+.sticker-sheet .sticker-card {
+  margin: 0 -0.75px -0.75px 0;
+  border-radius: 0;
+}
