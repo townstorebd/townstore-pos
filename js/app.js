@@ -1440,7 +1440,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const innerH = heightMm - 2 * padMm;
       const logoW = Math.min(innerH * 0.66, innerW * 0.33); // ডিফল্ট লোগোর অনুপাত ≈ 0.65
       // বারকোডই লেখার সর্বোচ্চ চওড়া
-      const barW = innerW - (withLogo ? logoW + 3.4 : 1.4);
+      const barW = innerW - (withLogo ? logoW + 3.4 - (padMm - 0.8) : 1.4 - 2 * (padMm - 1.2));
       // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
       const textH = withLogo ? Math.min(innerH, logoW * 1.54) : innerH;
       // উপর-নিচের ফাঁকা ৩০% কম, সেই জায়গায় লেখা বড় হয়
@@ -1595,7 +1595,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // দাম বারকোডের ভেতরেই থাকে; অক্ষর সামান্য সরু করে মাপ বড় রাখা
-    const priceSize = commonSize('.sticker-price-line', '<span>Price: 8888.00 BDT</span>', bodyH * 0.2, refPx * 0.97 / 0.82); // উচ্চতা আগের মাপে; ছড়ানো অংশ ডান পাশের ফাঁকায় যায় = CSS-এ দামের অক্ষর যতটা সরু
+    const priceSize = commonSize('.sticker-price-line', '<span>Price: 8888.00 BDT</span>', bodyH * 0.2, refPx * 0.97 / 0.92); // দাম সব সময় বারকোডের ভেতরে = CSS-এ দামের অক্ষর যতটা সরু
     const metaSize = commonSize('.sticker-meta-line', '<span>Mfg:</span><span>88/88/8888</span>',
       Math.min(bodyH * (sheet.dataset.kind === 'logo' ? 0.115 : 0.12), (priceSize || bodyH) * 0.82), refPx);
     const nameBase = bodyH * 0.18;
