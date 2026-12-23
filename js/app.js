@@ -1381,7 +1381,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageWidths = { 'A4 portrait': 210, 'A4 landscape': 297, '176mm 250mm': 176, 'Letter portrait': 215.9 };
     const labelW = stickerSizeSelect?.value === 'size-50x30' ? 50 : 38;
     const sheetW = pageWidths[paperSize] ? pageWidths[paperSize] - 12 : cols * labelW;
-    const gapMm = 1;
+    const gapMm = 0; // বক্সগুলো লাগানো, এক দাগে কাটা যায়
     // একেকটি গ্রুপের (লোগো সহ / লোগো ছাড়া) স্টিকারের মাপ
     const layoutFor = (colCount, heightMm, withLogo) => {
       const padMm = Math.max(2, Math.min(2.8, heightMm * 0.09)); // বর্ডার থেকে ফাঁকা, হাতে কাটার সুবিধার জন্য
