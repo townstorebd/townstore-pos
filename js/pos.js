@@ -377,9 +377,15 @@
     };
   }
 
+  // +880 এর পরের অংশ: শুরুর 0 বা 880 লিখলে/পেস্ট করলে বাদ যায়
+  const localPhone = (v) => cleanPhone(v).replace(/^(00)?880/, "").replace(/^0+/, "");
+  // রেকর্ডে আগের মতোই 01XXXXXXXXX (১১ ডিজিট) থাকে
+  const fullPhone = (v) => { const d = localPhone(v); return d ? "0" + d : ""; };
+  const validPhone = (p) => /^01[3-9]\d{8}$/.test(p);
+
   function getCustomerInfo() {
     const rawName = $("cu")?.value.trim() || "";
-    const phone = cleanPhone($("cph")?.value || "");
+    const phone = fullPhone($("cph")?.value || "");
     const addr = $("cad")?.value.trim() || "";
     const deliveryNote = $("dnote")?.value.trim() || "";
     const saleNote = $("snote")?.value.trim() || S.snote || "";
@@ -688,9 +694,15 @@
     }
     if ($("cg")) $("cg").innerHTML = h;
 
+    const badPhone = !!cust.phone && !validPhone(cust.phone);
+    if ($("cph-msg")) {
+      $("cph-msg").style.display = badPhone ? "" : "none";
+      $("cph-msg").textContent = badPhone ? "মোবাইল নম্বর সঠিক নয়: +880 এর পরে 1 দিয়ে শুরু ১০ ডিজিট দিন" : "";
+    }
+
     const f = $("fin");
     if (f) {
-      f.disabled = !S.cart.length || c.short > 0 || (reqDetails && missingFields.length > 0);
+      f.disabled = !S.cart.length || c.short > 0 || badPhone || (reqDetails && missingFields.length > 0);
       f.textContent = (dueSelected || c.due > 0) ? "বাকি বিক্রয় সম্পন্ন করুন" : "বিক্রয় সম্পন্ন করুন";
     }
     if ($("can")) $("can").disabled = !S.cart.length;
@@ -733,6 +745,10 @@
     const reqDetails = requiresCustomerDetails();
 
     if (!S.cart.length || c.short > 0) return;
+    if (cust.phone && !validPhone(cust.phone)) {
+      say("গ্রাহকের মোবাইল নম্বরটি সঠিক নয়, আবার জিজ্ঞেস করে দিন।", true);
+      return;
+    }
     if (reqDetails && (!cust.rawName || !cust.phone || !cust.addr)) {
       say(
         isDueOrPartialPayment()
@@ -1182,7 +1198,9 @@
   if ($("cu")) $("cu").oninput = tots;
   if ($("cph")) {
     $("cph").oninput = function () {
-      const ph = cleanPhone(this.value);
+      const d = localPhone(this.value);
+      if (this.value !== d) this.value = d;
+      const ph = fullPhone(d);
       const known = CU[ph];
       if (known) {
         if ($("cu") && known.n) $("cu").value = known.n;
