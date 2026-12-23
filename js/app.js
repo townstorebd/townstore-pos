@@ -1541,7 +1541,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // দাম বারকোডের ভেতরেই থাকে; অক্ষর সামান্য সরু করে মাপ বড় রাখা
-    const priceSize = commonSize('.sticker-price-line', '<span>Price: 8888.00 BDT</span>', bodyH * 0.2, refPx * 0.97 / 0.82); // 0.82 = CSS-এ দামের অক্ষর যতটা সরু
+    const priceSize = commonSize('.sticker-price-line', '<span>Price: 888.00 BDT</span>', bodyH * 0.22, refPx / 0.76); // 0.76 = CSS-এ দামের অক্ষর যতটা সরু
     const metaSize = commonSize('.sticker-meta-line', '<span>Mfg:</span><span>88/88/8888</span>',
       Math.min(bodyH * (sheet.dataset.kind === 'logo' ? 0.132 : 0.12), (priceSize || bodyH) * 0.82), refPx);
     const nameBase = bodyH * 0.15;
