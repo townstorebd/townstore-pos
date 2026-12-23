@@ -1391,8 +1391,11 @@ document.addEventListener('DOMContentLoaded', () => {
       // বারকোডই লেখার সর্বোচ্চ চওড়া
       const barW = innerW - (withLogo ? logoW + 3.4 : 1.4);
       // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
-      const bodyH = withLogo ? Math.min(innerH, logoW * 1.54) : innerH;
-      return { cols: colCount, heightMm, padMm, logoW, barW, bodyH, barH: bodyH * 0.15 };
+      const textH = withLogo ? Math.min(innerH, logoW * 1.54) : innerH;
+      // উপর-নিচের ফাঁকা ২০% কম, সেই জায়গায় লেখা বড় হয়
+      const vPadMm = (padMm + (innerH - textH) / 2) * 0.8;
+      const bodyH = heightMm - 2 * vPadMm;
+      return { cols: colCount, heightMm, padMm, vPadMm, logoW, barW, bodyH, barH: bodyH * 0.15 };
     };
     // লোগো ছাড়া: B5-এ ৫ কলাম × ৮ সারি = ৪০টি; অন্য কাগজে এক কলাম বেশি
     const isLabelRoll = stickerSizeSelect?.value === 'size-50x30';
@@ -1465,7 +1468,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const sheetHtml = (cards, l, kind) => cards
-      ? `<div class="sticker-sheet" data-kind="${kind}" style="width:${sheetW}mm; --sticker-cols:${l.cols}; --sticker-height:${l.heightMm}mm; --sticker-gap:${gapMm}mm; --sticker-pad:${l.padMm}mm; --logo-w:${l.logoW.toFixed(2)}mm; --body-h:${l.bodyH.toFixed(2)}mm; --bar-w:${l.barW.toFixed(2)}mm; --bar-h:${l.barH.toFixed(2)}mm;">${cards}</div>`
+      ? `<div class="sticker-sheet" data-kind="${kind}" style="width:${sheetW}mm; --sticker-cols:${l.cols}; --sticker-height:${l.heightMm}mm; --sticker-gap:${gapMm}mm; --sticker-pad:${l.padMm}mm; --sticker-vpad:${l.vPadMm.toFixed(2)}mm; --logo-w:${l.logoW.toFixed(2)}mm; --body-h:${l.bodyH.toFixed(2)}mm; --bar-w:${l.barW.toFixed(2)}mm; --bar-h:${l.barH.toFixed(2)}mm;">${cards}</div>`
       : '';
     const stickersHtml = sheetHtml(cardsHtml.logo, logoLayout, 'logo') + sheetHtml(cardsHtml.plain, plainLayout, 'plain');
     if (!printArea) return;
