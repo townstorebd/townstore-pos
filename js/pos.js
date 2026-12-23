@@ -117,6 +117,15 @@
   let P = loadProducts();
   window.P = P;
 
+  // অন্য ট্যাবে (Accounts) স্টক বদলালে এখানকার পুরোনো স্টক যেন সেটাকে ওভাররাইট না করে
+  window.addEventListener("storage", (e) => {
+    if (e.key !== "townstore_products_v1") return;
+    const fresh = new Map(loadProducts().map((p) => [p.sku || p.id, p.stock]));
+    P.forEach((p) => {
+      if (fresh.has(p.sku || p.id)) p.stock = fresh.get(p.sku || p.id);
+    });
+  });
+
   let CU = {};
   try { CU = JSON.parse(localStorage.getItem("ts_customers_v1") || "{}"); } catch (e) {}
   function saveCU() { try { localStorage.setItem("ts_customers_v1", JSON.stringify(CU)); } catch (e) {} }
