@@ -979,25 +979,16 @@
 
   function printCustomerStatementA4(st) {
     if (!st) return;
-    if ($("print-title")) {
-      $("print-title").textContent = "TownStore — কাস্টমার কেনাকাটা ও বকেয়া স্টেটমেন্ট (A4)";
-    }
-    if ($("print-meta")) {
-      $("print-meta").textContent =
-        "Customer: " + st.name +
-        (st.phone ? " (" + st.phone + ")" : "") +
-        " | Period: " + st.fromDate + " to " + st.toDate +
-        (st.lastPayDate ? " | Last Payment: " + st.lastPayDate : "") +
-        " | Generated: " + new Date().toLocaleString("en-US");
-    }
+    const dmy = (d) => d ? String(d).split("-").reverse().join("/") : "—";
+    const n = (v) => v > 0 ? formatMoney(v) : "—";
 
     const prodRows = st.productSummary.length
       ? st.productSummary.map((p, idx) =>
           "<tr>" +
-            "<td>" + (idx + 1) + "</td>" +
-            "<td><b>" + escapeHtml(p.name) + "</b></td>" +
-            '<td style="text-align:right">' + formatQty(p.qty) + (p.unit ? " " + escapeHtml(p.unit) : "") + "</td>" +
-            '<td style="text-align:right">' + formatMoney(p.amount) + "</td>" +
+            '<td class="c">' + (idx + 1) + "</td>" +
+            "<td>" + escapeHtml(p.name) + "</td>" +
+            '<td class="c">' + formatQty(p.qty) + (p.unit ? " " + escapeHtml(p.unit) : "") + "</td>" +
+            '<td class="n">' + formatMoney(p.amount) + "</td>" +
           "</tr>"
         ).join("")
       : '<tr><td colspan="4" style="text-align:center">No detailed items in selected period</td></tr>';
@@ -1005,32 +996,63 @@
     const txRows = st.ledgerRows.length
       ? st.ledgerRows.map((r) =>
           "<tr>" +
-            "<td>" + escapeHtml(r.date) + "</td>" +
+            "<td>" + escapeHtml(dmy(r.date)) + "</td>" +
             "<td>" + escapeHtml(r.type) + "</td>" +
             "<td>" + escapeHtml(r.details) + "</td>" +
-            '<td style="text-align:right">' + (r.billAmt > 0 ? formatMoney(r.billAmt) : "-") + "</td>" +
-            '<td style="text-align:right">' + (r.paidAmt > 0 ? formatMoney(r.paidAmt) : "-") + "</td>" +
-            '<td style="text-align:right">' + (r.dueAmt > 0 ? formatMoney(r.dueAmt) : "-") + "</td>" +
+            '<td class="n">' + n(r.billAmt) + "</td>" +
+            '<td class="n">' + n(r.paidAmt) + "</td>" +
+            '<td class="n">' + n(r.dueAmt) + "</td>" +
           "</tr>"
         ).join("")
       : '<tr><td colspan="6" style="text-align:center">No transactions in selected period</td></tr>';
 
     if ($("print-body")) {
+      const info = (label, val) => "<div><b>" + label + "</b><span>" + escapeHtml(val) + "</span></div>";
+      const sum = (label, val, cls) => '<tr class="' + (cls || "") + '"><td colspan="3" class="n">' + label + '</td><td class="n">' + formatMoney(val) + "</td></tr>";
       $("print-body").innerHTML =
-        '<table class="print-table"><tbody>' +
-          "<tr><td><b>Customer Name</b></td><td>" + escapeHtml(st.name) + "</td><td><b>Phone</b></td><td>" + escapeHtml(st.phone || "-") + "</td></tr>" +
-          "<tr><td><b>Statement Range</b></td><td>" + escapeHtml(st.fromDate + " → " + st.toDate) + "</td><td><b>Last Payment Date</b></td><td>" + escapeHtml(st.lastPayDate || "None") + "</td></tr>" +
-          "<tr><td><b>Period Total Bill</b></td><td><b>" + formatMoney(st.totalBilledInPeriod) + "</b></td><td><b>Period Paid</b></td><td><b>" + formatMoney(st.totalPaidInPeriod) + "</b></td></tr>" +
-          "<tr><td><b>Period Due (Bill − Paid)</b></td><td><b>" + formatMoney(st.periodNetBalance) + "</b></td><td><b>Current Total Due</b></td><td><b>" + formatMoney(st.currentTotalDue) + "</b></td></tr>" +
-        "</tbody></table>" +
-        '<h3 style="margin:14px 0 6px">Product-wise Summary (মাসে কোন পণ্য কতটুকু নেওয়া হয়েছে)</h3>' +
-        '<table class="print-table"><thead><tr><th>#</th><th>Product</th><th style="text-align:right">Total Qty</th><th style="text-align:right">Total Amount</th></tr></thead><tbody>' + prodRows + "</tbody></table>" +
-        '<h3 style="margin:14px 0 6px">Date-wise Purchase & Payment Log (তারিখ অনুযায়ী হিসাব)</h3>' +
-        '<table class="print-table"><thead><tr><th>Date</th><th>Type</th><th>Items / Note</th><th style="text-align:right">Bill</th><th style="text-align:right">Paid</th><th style="text-align:right">Due</th></tr></thead><tbody>' + txRows + "</tbody></table>";
+        "<style>" +
+          "@media print{.print-sheet .print-header{display:none}}" +
+          ".st{color:#111;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+          ".st-head{display:flex;justify-content:space-between;align-items:center;background:#1f4e79;color:#fff;padding:12px 16px}" +
+          ".st-head h1{margin:0;font-size:22px}.st-head small{display:block;font-size:12px;font-weight:400}" +
+          ".st-head img{height:54px;background:#fff;border-radius:6px;padding:4px 10px}" +
+          ".st-shop{text-align:center;padding:8px;border-bottom:2px solid #9db3d1}" +
+          ".st-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;padding:10px 0}" +
+          ".st-meta b{display:inline-block;width:130px}" +
+          ".st h3{margin:12px 0 6px;font-size:13px;color:#1f4e79}" +
+          ".st table{width:100%;border-collapse:collapse}" +
+          ".st th{background:#2f5597;color:#fff;border:1px solid #1f4e79;padding:7px 6px;text-align:center}" +
+          ".st td{border:1px solid #9db3d1;padding:6px 8px;vertical-align:middle}" +
+          ".st .c{text-align:center}.st .n{text-align:right;white-space:nowrap}" +
+          ".st tr{break-inside:avoid}" +
+          ".st .total td{background:#dfe6f3;font-weight:700}.st .due td{color:#b02418;font-weight:700;font-size:14px}" +
+        "</style>" +
+        '<div class="st">' +
+          '<div class="st-head"><h1>কাস্টমার স্টেটমেন্ট<small>Purchase &amp; Due Statement</small></h1><img src="images/townstore-logo.png" alt="TownStore"></div>' +
+          '<div class="st-shop">H-11, R-12, Merul Badda, DIT project, Dhaka &nbsp;•&nbsp; 01720003870</div>' +
+          '<div class="st-meta">' +
+            info("কাস্টমারের নাম", st.name) + info("ফোন", st.phone || "—") +
+            info("হিসাবের সময়", dmy(st.fromDate) + " – " + dmy(st.toDate)) + info("শেষ পেমেন্ট", dmy(st.lastPayDate)) +
+            info("স্টেটমেন্টের তারিখ", new Date().toLocaleDateString("en-GB")) +
+          "</div>" +
+          "<h3>কোন পণ্য কতটুকু নেওয়া হয়েছে</h3>" +
+          '<table><thead><tr><th style="width:8%">ক্রমিক</th><th>প্রোডাক্টের নাম</th><th style="width:16%">মোট পরিমাণ</th><th style="width:18%">মোট দাম</th></tr></thead><tbody>' + prodRows + "</tbody></table>" +
+          "<h3>তারিখ অনুযায়ী কেনাকাটা ও পেমেন্ট</h3>" +
+          '<table><thead><tr><th style="width:12%">তারিখ</th><th style="width:17%">ধরন</th><th>বিবরণ</th><th style="width:11%">বিল</th><th style="width:11%">পরিশোধ</th><th style="width:11%">বাকি</th></tr></thead><tbody>' + txRows + "</tbody></table>" +
+          "<h3>সারসংক্ষেপ</h3>" +
+          "<table><tbody>" +
+            sum("এই সময়ের মোট বিল", st.totalBilledInPeriod) +
+            sum("এই সময়ে পরিশোধ", st.totalPaidInPeriod) +
+            sum("এই সময়ের বাকি (বিল − পরিশোধ)", st.periodNetBalance, "total") +
+            sum("বর্তমান মোট বাকি", st.currentTotalDue, "due") +
+          "</tbody></table>" +
+        "</div>";
     }
 
     if ($("print-sheet")) $("print-sheet").setAttribute("aria-hidden", "false");
-    window.print();
+    const logo = $("print-body") && $("print-body").querySelector("img");
+    if (logo && !logo.complete) logo.onload = logo.onerror = () => window.print();
+    else window.print();
   }
 
   function getRangeBounds(mode, customFrom, customTo) {
