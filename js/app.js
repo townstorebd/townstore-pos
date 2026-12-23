@@ -1665,6 +1665,12 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       centerName(nameSpans, barPx);
+
+      // শুধু লোগো সহ স্টিকারে: দাম ঠিক বারকোডের সমান চওড়া পর্যন্ত ছড়ানো
+      const priceSpan = price?.firstElementChild;
+      if (priceSpan && bar && !card.classList.contains('no-logo') && priceSpan.offsetWidth) {
+        priceSpan.style.transform = `scaleX(${Math.min(1.15, bar.clientWidth / priceSpan.offsetWidth)})`;
+      }
     });
     printArea.classList.remove('measuring');
   }
