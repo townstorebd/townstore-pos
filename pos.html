@@ -230,7 +230,11 @@
       <input id="cu" type="text" placeholder="Unknown / Anonymous (ঐচ্ছিক)">
 
       <label for="cph">ফোন নম্বর <span id="req-phone-star" class="req-star hide">*</span></label>
-      <input id="cph" type="tel" inputmode="tel" placeholder="01XXXXXXXXX (ঐচ্ছিক)">
+      <div style="display:flex;align-items:center;gap:6px">
+        <b style="white-space:nowrap">+880</b>
+        <input id="cph" type="tel" inputmode="numeric" placeholder="1XXXXXXXXX (ঐচ্ছিক)" style="flex:1;min-width:0">
+      </div>
+      <div id="cph-msg" class="note bad" style="display:none"></div>
 
       <label for="cad">ঠিকানা <span id="req-addr-star" class="req-star hide">*</span></label>
       <input id="cad" type="text" placeholder="ঠিকানা লিখুন (ঐচ্ছিক)">
