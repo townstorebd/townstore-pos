@@ -701,3 +701,7 @@ button.sticker-add.queued {
   margin: 0 -1px -1px 0; /* ওভারল্যাপ ও বর্ডার সমান, তাই সব দাগ একরকম */
   border-radius: 0;
 }
+
+.sticker-sheet .sticker-card {
+  padding: var(--sticker-vpad, var(--sticker-pad)) var(--sticker-pad);
+}
