@@ -1392,8 +1392,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const barW = innerW - (withLogo ? logoW + 3.4 : 1.4);
       // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
       const textH = withLogo ? Math.min(innerH, logoW * 1.54) : innerH;
-      // উপর-নিচের ফাঁকা ২০% কম, সেই জায়গায় লেখা বড় হয়
-      const vPadMm = (padMm + (innerH - textH) / 2) * 0.8;
+      // উপর-নিচের ফাঁকা ৩০% কম, সেই জায়গায় লেখা বড় হয়
+      const vPadMm = (padMm + (innerH - textH) / 2) * 0.7;
       const bodyH = heightMm - 2 * vPadMm;
       return { cols: colCount, heightMm, padMm, vPadMm, logoW, barW, bodyH, barH: bodyH * 0.15 };
     };
@@ -1547,7 +1547,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const priceSize = commonSize('.sticker-price-line', '<span>Price: 8888.00 BDT</span>', bodyH * 0.2, refPx * 0.97 / 0.82); // 0.82 = CSS-এ দামের অক্ষর যতটা সরু
     const metaSize = commonSize('.sticker-meta-line', '<span>Mfg:</span><span>88/88/8888</span>',
       Math.min(bodyH * (sheet.dataset.kind === 'logo' ? 0.115 : 0.12), (priceSize || bodyH) * 0.82), refPx);
-    const nameBase = bodyH * 0.17;
+    const nameBase = bodyH * 0.18;
     const skuSize = Math.min(bodyH * 0.075, refPx * toMm * 0.1);
 
     cards.forEach((card) => {
