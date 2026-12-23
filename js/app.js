@@ -728,8 +728,59 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Render Products Table
+  // পণ্যের তালিকার পেজিনেশন: ডিফল্ট ১০টি; pageSize 0 মানে সব
+  let pageSize = 10;
+  let currentPage = 1;
+  let lastFilterKey = '';
+  let pageItems = [];
+  const pager = document.createElement('div');
+  pager.className = 'no-print';
+  pager.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:12px';
+  pager.innerHTML = `
+    <label>প্রতি পেজে
+      <select data-role="size" style="padding:6px 8px;border-radius:6px;border:1px solid #cbd5e1">
+        <option value="10">10</option><option value="20">20</option><option value="50">50</option>
+        <option value="100">100</option><option value="0">সব</option>
+      </select>
+    </label>
+    <span data-role="info"></span>
+    <span style="display:flex;gap:8px;align-items:center">
+      <button type="button" class="btn-secondary btn-small" data-role="prev">‹ আগের</button>
+      <span data-role="page"></span>
+      <button type="button" class="btn-secondary btn-small" data-role="next">পরের ›</button>
+    </span>`;
+  productListBody?.closest('table')?.insertAdjacentElement('afterend', pager);
+  const pagerEl = (role) => pager.querySelector(`[data-role="${role}"]`);
+  pagerEl('size').addEventListener('change', (e) => {
+    pageSize = Number(e.target.value);
+    currentPage = 1;
+    renderProducts(searchInput?.value || '');
+  });
+  pagerEl('prev').addEventListener('click', () => { currentPage--; renderProducts(searchInput?.value || ''); });
+  pagerEl('next').addEventListener('click', () => { currentPage++; renderProducts(searchInput?.value || ''); });
+
+  function paginate(filtered, filterText) {
+    // সার্চ বা ক্যাটাগরি বদলালে প্রথম পেজে ফেরা
+    const key = `${filterText}|${filterCategorySelect?.value || ''}`;
+    if (key !== lastFilterKey) currentPage = 1;
+    lastFilterKey = key;
+    const size = pageSize || filtered.length || 1;
+    const pages = Math.max(1, Math.ceil(filtered.length / size));
+    currentPage = Math.min(Math.max(1, currentPage), pages);
+    const start = (currentPage - 1) * size;
+    pageItems = filtered.slice(start, start + size);
+    pagerEl('info').textContent = filtered.length
+      ? `মোট ${filtered.length}টির মধ্যে ${start + 1}–${start + pageItems.length}`
+      : '';
+    pagerEl('page').textContent = `পেজ ${currentPage} / ${pages}`;
+    pagerEl('prev').disabled = currentPage <= 1;
+    pagerEl('next').disabled = currentPage >= pages;
+    return pageItems;
+  }
+
   function renderProducts(filterText = '') {
     const filtered = getFilteredProducts(filterText);
+    const visible = paginate(filtered, filterText);
 
     if (productCountSpan) {
       productCountSpan.textContent = filtered.length;
@@ -746,10 +797,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (selectAllProductsCheckbox) {
-      selectAllProductsCheckbox.checked = filtered.every((p) => selectedIds.has(String(p.id)));
+      selectAllProductsCheckbox.checked = visible.every((p) => selectedIds.has(String(p.id)));
     }
 
-    productListBody.innerHTML = filtered
+    productListBody.innerHTML = visible
       .map((p) => {
         const buyVal = Number(p.buyPrice ?? p.buy_price ?? 0) || 0;
         const sellVal = Number(p.sellPrice ?? p.sell_price ?? 0) || 0;
@@ -797,11 +848,11 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   selectAllProductsCheckbox?.addEventListener('change', (e) => {
-    const filtered = getFilteredProducts(searchInput?.value || '');
+    // উপরের টিক শুধু এই পেজের পণ্য সিলেক্ট করে
     if (e.target.checked) {
-      filtered.forEach((p) => selectedIds.add(String(p.id)));
+      pageItems.forEach((p) => selectedIds.add(String(p.id)));
     } else {
-      filtered.forEach((p) => selectedIds.delete(String(p.id)));
+      pageItems.forEach((p) => selectedIds.delete(String(p.id)));
     }
     renderProducts(searchInput?.value || '');
   });
