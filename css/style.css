@@ -556,7 +556,7 @@ button {
 
 /* সামান্য সরু করলে দামের অক্ষর বড় রাখা যায় */
 .sticker-price-line span {
-  transform: scaleX(0.76);
+  transform: scaleX(0.82);
   transform-origin: left center;
 }
 
