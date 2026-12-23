@@ -7,6 +7,8 @@
   const KEYS = {
     productsApp: "townstore_pos_products_v1",
     productsLegacy: "ts_products_v1",
+    productsMain: "townstore_products_v1",
+    stockMovement: "ts_stock_movement_v1",
     customers: "ts_customers_v1",
     sales: "ts_sales_v1",
     purchases: "ts_purchases_v1",
@@ -256,7 +258,7 @@
       const cleanName = fixLegacyBangla(rawName);
       const cleanSize = fixLegacyBangla(item.size || item.s || "");
       const finalName = cleanName || ("Product " + sku);
-      const dedupKey = (cleanName || sku).toLowerCase();
+      const dedupKey = (sku || cleanName).toLowerCase();
 
       const candidate = {
         id: String(item.id || item.i || "p_" + (idx + 1)),
@@ -452,6 +454,147 @@
       b: p.sku
     }));
     writeJSON(KEYS.productsLegacy, forLegacy);
+
+    // POS পেজ স্টক পড়ে মূল তালিকা থেকে, তাই সেখানেও স্টক ও ক্রয়মূল্য আপডেট করা হয়
+    const main = readJSON(KEYS.productsMain, null);
+    if (Array.isArray(main) && main.length) {
+      const byKey = new Map(products.map((p) => [productKey(p), p]));
+      main.forEach((item) => {
+        const p = byKey.get(productKey(item));
+        if (!p) return;
+        item.stock = p.stock;
+        if (p.costPrice > 0) item.costPrice = p.costPrice;
+      });
+      writeJSON(KEYS.productsMain, main);
+    }
+  }
+
+  function productKey(item) {
+    return String(item.sku || item.b || item.barcode || item.id || item.i || "").trim().toLowerCase();
+  }
+
+  /* ---------- স্টক অ্যাডজাস্টমেন্ট ও রিটার্ন ---------- */
+
+  const ADJUST_TYPES = {
+    return: { label: "গ্রাহক রিটার্ন", sign: 1 },
+    wrong_sale: { label: "ভুল সেল সংশোধন", sign: 1 },
+    add: { label: "স্টক বাড়ানো (গণনা সংশোধন)", sign: 1 },
+    damage: { label: "নষ্ট / মেয়াদোত্তীর্ণ", sign: -1 },
+    remove: { label: "স্টক কমানো (গণনা সংশোধন)", sign: -1 }
+  };
+
+  function findStockProduct(code) {
+    const q = String(code || "").trim().toLowerCase();
+    if (!q) return null;
+    const main = readJSON(KEYS.productsMain, null);
+    const list = Array.isArray(main) && main.length ? main : products;
+    return list.find((p) => String(p.sku || "").trim().toLowerCase() === q) ||
+      list.find((p) => String(p.barcode || "").trim().toLowerCase() === q) || null;
+  }
+
+  function readStockLog() {
+    const log = readJSON(KEYS.stockMovement, []);
+    return Array.isArray(log) ? log : [];
+  }
+
+  function adjustStock(opts) {
+    const type = ADJUST_TYPES[opts.type];
+    const qty = toNumber(opts.qty, 3);
+    const found = findStockProduct(opts.sku);
+    if (!found) return { ok: false, message: "এই SKU-র কোনো পণ্য পাওয়া যায়নি।" };
+    if (!type) return { ok: false, message: "অ্যাডজাস্টমেন্টের ধরন নির্বাচন করুন।" };
+    if (!(qty > 0)) return { ok: false, message: "সঠিক পরিমাণ লিখুন (০-এর বেশি)।" };
+
+    const before = toNumber(found.stock, 3);
+    const after = toNumber(before + type.sign * qty, 3);
+    if (after < 0) return { ok: false, message: "স্টকে আছে মাত্র " + formatQty(before) + "। এর বেশি কমানো যাবে না।" };
+
+    // তিনটি তালিকাতেই শুধু এই পণ্যের স্টক বদলানো হয়, অন্য কোনো তথ্য নয়
+    const key = productKey(found);
+    [KEYS.productsMain, KEYS.productsApp, KEYS.productsLegacy].forEach((storeKey) => {
+      const list = readJSON(storeKey, null);
+      if (!Array.isArray(list)) return;
+      list.forEach((item) => {
+        if (productKey(item) !== key) return;
+        if (storeKey === KEYS.productsLegacy) item.st = after;
+        else item.stock = after;
+      });
+      writeJSON(storeKey, list);
+    });
+
+    const session = window.TownStoreAuth && window.TownStoreAuth.getSession();
+    const entry = {
+      id: "ADJ-" + Date.now(),
+      date: todayISO(),
+      at: new Date().toISOString(),
+      sku: String(found.sku || ""),
+      productName: String(found.name || ""),
+      type: opts.type,
+      qty: qty,
+      delta: type.sign * qty,
+      stockBefore: before,
+      stockAfter: after,
+      billNo: String(opts.billNo || "").trim(),
+      note: String(opts.note || "").trim(),
+      by: (session && (session.name || session.userId)) || ""
+    };
+    const log = readStockLog();
+    log.unshift(entry);
+    writeJSON(KEYS.stockMovement, log.slice(0, 3000));
+
+    loadAllState();
+    return { ok: true, entry: entry };
+  }
+
+  function bindStockAdjustForm() {
+    const form = $("adj-form");
+    if (!form) return;
+    const skuInput = $("adj-sku");
+    const msg = $("adj-msg");
+    const say = (text, ok) => {
+      msg.textContent = text;
+      msg.style.color = ok ? "#166534" : "#b91c1c";
+    };
+    const showProduct = () => {
+      const p = findStockProduct(skuInput.value);
+      $("adj-product").textContent = !skuInput.value.trim() ? "" :
+        p ? p.name + " — বর্তমান স্টক: " + formatQty(p.stock) : "এই SKU-র কোনো পণ্য পাওয়া যায়নি";
+      return p;
+    };
+
+    skuInput.addEventListener("input", function () { msg.textContent = ""; showProduct(); });
+    // স্ক্যানার SKU-র পরে Enter পাঠায়: ফর্ম জমা না দিয়ে পরিমাণের ঘরে যায়
+    skuInput.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (showProduct()) $("adj-qty").focus();
+    });
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const res = adjustStock({
+        sku: skuInput.value,
+        type: $("adj-type").value,
+        qty: $("adj-qty").value,
+        billNo: $("adj-bill").value,
+        note: $("adj-note").value
+      });
+      if (!res.ok) return say(res.message, false);
+      renderAll();
+      form.reset();
+      $("adj-product").textContent = "";
+      say(res.entry.productName + ": স্টক " + formatQty(res.entry.stockBefore) + " → " + formatQty(res.entry.stockAfter) + " (সেভ হয়েছে)", true);
+      skuInput.focus();
+    });
+  }
+
+  function renderStockSkuList() {
+    const dl = $("adj-sku-list");
+    if (!dl) return;
+    dl.innerHTML = products
+      .filter((p) => p.sku)
+      .map((p) => '<option value="' + escapeHtml(p.sku) + '">' + escapeHtml(p.name) + "</option>")
+      .join("");
   }
 
   function saveAccountsState() {
@@ -1256,6 +1399,18 @@
   function buildStockMovements() {
     const logs = [];
 
+    readStockLog().forEach((a) => {
+      const t = ADJUST_TYPES[a.type];
+      const extra = [a.sku, a.billNo ? "বিল #" + a.billNo : "", a.note, a.by].filter(Boolean).join(" • ");
+      logs.push({
+        date: String(a.date || "").slice(0, 10) || "-",
+        type: t ? t.label : "অ্যাডজাস্টমেন্ট",
+        detail: (a.productName || "পণ্য") + (extra ? " (" + extra + ")" : ""),
+        deltaText: (a.delta > 0 ? "+" : "−") + formatQty(Math.abs(a.delta)),
+        isPositive: a.delta > 0
+      });
+    });
+
     purchases.forEach((p) => {
       logs.push({
         date: String(p.date || "").slice(0, 10) || "-",
@@ -1415,6 +1570,8 @@
           ).join("")
         : '<tr><td colspan="4" class="empty-cell"><span class="badge-ok">সব পণ্যের স্টক স্বাভাবিক আছে</span></td></tr>';
     }
+
+    renderStockSkuList();
 
     const movements = buildStockMovements();
     if ($("stk-movement-tbody")) {
@@ -2680,6 +2837,7 @@
     }
 
     bindReportAndStockActions();
+    bindStockAdjustForm();
   }
 
   function renderAll() {
@@ -2709,6 +2867,7 @@
     calcBulkToPacket: calcBulkToPacket,
     applyBulkConversion: applyBulkConversion,
     addPurchase: addPurchase,
+    adjustStock: adjustStock,
     addExpense: addExpense,
     addDue: addDue,
     settleDue: settleDue,
@@ -2731,7 +2890,8 @@
       e.key === KEYS.sales ||
       e.key === KEYS.customers ||
       e.key === KEYS.productsApp ||
-      e.key === KEYS.productsLegacy
+      e.key === KEYS.productsLegacy ||
+      e.key === KEYS.stockMovement
     ) {
       loadAllState();
       renderAll();
