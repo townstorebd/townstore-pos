@@ -705,3 +705,12 @@ button.sticker-add.queued {
 .sticker-sheet .sticker-card {
   padding: var(--sticker-vpad, var(--sticker-pad)) var(--sticker-pad);
 }
+
+/* পাশের ফাঁকা কমিয়ে বারকোড চওড়া, যাতে দাম ছড়িয়েও বারকোডের ভেতরে থাকে */
+.sticker-sheet .sticker-card:not(.no-logo) {
+  padding-right: 0.8mm;
+}
+.sticker-sheet .sticker-card.no-logo {
+  padding-left: 1.2mm;
+  padding-right: 1.2mm;
+}
