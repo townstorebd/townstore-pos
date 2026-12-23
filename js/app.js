@@ -1392,7 +1392,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const barW = innerW - (withLogo ? logoW + 3.4 : 1.4);
       // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
       const bodyH = withLogo ? Math.min(innerH, logoW * 1.54) : innerH;
-      return { cols: colCount, heightMm, padMm, logoW, barW, bodyH, barH: bodyH * 0.17 };
+      return { cols: colCount, heightMm, padMm, logoW, barW, bodyH, barH: bodyH * 0.15 };
     };
     // লোগো ছাড়া: B5-এ ৫ কলাম × ৮ সারি = ৪০টি; অন্য কাগজে এক কলাম বেশি
     const isLabelRoll = stickerSizeSelect?.value === 'size-50x30';
@@ -1541,10 +1541,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // দাম বারকোডের ভেতরেই থাকে; অক্ষর সামান্য সরু করে মাপ বড় রাখা
-    const priceSize = commonSize('.sticker-price-line', '<span>Price: 888.00 BDT</span>', bodyH * 0.22, refPx / 0.76); // 0.76 = CSS-এ দামের অক্ষর যতটা সরু
+    const priceSize = commonSize('.sticker-price-line', '<span>Price: 8888.00 BDT</span>', bodyH * 0.2, refPx * 0.97 / 0.82); // 0.82 = CSS-এ দামের অক্ষর যতটা সরু
     const metaSize = commonSize('.sticker-meta-line', '<span>Mfg:</span><span>88/88/8888</span>',
-      Math.min(bodyH * (sheet.dataset.kind === 'logo' ? 0.132 : 0.12), (priceSize || bodyH) * 0.82), refPx);
-    const nameBase = bodyH * 0.15;
+      Math.min(bodyH * (sheet.dataset.kind === 'logo' ? 0.115 : 0.12), (priceSize || bodyH) * 0.82), refPx);
+    const nameBase = bodyH * 0.17;
     const skuSize = Math.min(bodyH * 0.075, refPx * toMm * 0.1);
 
     cards.forEach((card) => {
@@ -1598,7 +1598,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const st = getComputedStyle(el);
         return sum + el.offsetHeight + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
       }, 0);
-      while (usedHeight() > right.clientHeight && nameSize > bodyH * 0.09) {
+      while (usedHeight() > right.clientHeight && nameSize > bodyH * 0.14) {
         nameSize *= 0.95;
         set(name, nameSize);
       }
