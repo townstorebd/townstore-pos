@@ -401,6 +401,29 @@
           <div class="mini-stat"><div class="k">স্টক ভ্যালু (বিক্রয়মূল্য)</div><div class="v" id="stk-sell-value">৳ 0.00</div></div>
         </div>
 
+        <!-- স্টক অ্যাডজাস্টমেন্ট ও রিটার্ন -->
+        <div class="acc-card no-print" style="margin-bottom: 14px;">
+          <div class="acc-card-head"><h2>স্টক অ্যাডজাস্টমেন্ট বা রিটার্ন</h2></div>
+          <form id="adj-form" class="acc-form-grid" autocomplete="off">
+            <div class="acc-field"><label for="adj-sku">SKU স্ক্যান করুন বা লিখুন</label><input id="adj-sku" type="text" list="adj-sku-list" required /><datalist id="adj-sku-list"></datalist></div>
+            <div class="acc-field"><label for="adj-type">ধরন</label><select id="adj-type">
+              <option value="return">গ্রাহক রিটার্ন (স্টক বাড়বে)</option>
+              <option value="wrong_sale">ভুল সেল সংশোধন (স্টক বাড়বে)</option>
+              <option value="add">গণনা সংশোধন (স্টক বাড়বে)</option>
+              <option value="damage">নষ্ট / মেয়াদোত্তীর্ণ (স্টক কমবে)</option>
+              <option value="remove">গণনা সংশোধন (স্টক কমবে)</option>
+            </select></div>
+            <div class="acc-field"><label for="adj-qty">পরিমাণ</label><input id="adj-qty" type="number" min="0.001" step="0.001" required /></div>
+            <div class="acc-field"><label for="adj-bill">বিল নং (ঐচ্ছিক)</label><input id="adj-bill" type="text" /></div>
+            <div class="acc-field acc-span-full"><label for="adj-note">কারণ / নোট</label><input id="adj-note" type="text" /></div>
+            <div class="acc-field acc-span-full">
+              <div id="adj-product" style="font-weight:600;"></div>
+              <small>এই ফর্ম শুধু স্টক বদলায়। বিক্রি, বাকি বা টাকা ফেরতের হিসাব বদলায় না।</small>
+              <div><button type="submit" class="btn-sm">স্টক আপডেট করুন</button> <span id="adj-msg" class="inline-msg" role="status"></span></div>
+            </div>
+          </form>
+        </div>
+
         <div class="report-two-col">
           <!-- স্টক অ্যালার্ট ও লো-স্টক তালিকা -->
           <div class="acc-card">
