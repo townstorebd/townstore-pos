@@ -697,6 +697,7 @@ button.sticker-add.queued {
 
 /* পাশাপাশি বক্সের বর্ডার মিলে একটি কাটার দাগ হয় */
 .sticker-sheet .sticker-card {
-  margin: 0 -0.75px -0.75px 0;
+  border-width: 1px;
+  margin: 0 -1px -1px 0; /* ওভারল্যাপ ও বর্ডার সমান, তাই সব দাগ একরকম */
   border-radius: 0;
 }
