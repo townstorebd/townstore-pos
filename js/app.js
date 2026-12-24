@@ -1447,7 +1447,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // লোগো সহ স্টিকারে বর্ডার থেকে লেখা প্রায় ১.৬ মিমি দূরে
       const vPadMm = withLogo ? 1.4 : (padMm + (innerH - textH) / 2) * 0.7;
       const bodyH = heightMm - 2 * vPadMm;
-      return { cols: colCount, heightMm, padMm, vPadMm, logoW, barW, bodyH, barH: bodyH * 0.15 };
+      return { cols: colCount, heightMm, padMm, vPadMm, logoW, barW, bodyH, barH: bodyH * 0.165 };
     };
     // লোগো ছাড়া: B5-এ ৫ কলাম × ৮ সারি = ৪০টি; অন্য কাগজে এক কলাম বেশি
     const isLabelRoll = stickerSizeSelect?.value === 'size-50x30';
