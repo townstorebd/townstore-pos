@@ -714,3 +714,8 @@ button.sticker-add.queued {
   padding-left: 1.2mm;
   padding-right: 1.2mm;
 }
+
+.sticker-sheet .sticker-card:not(.no-logo) {
+  padding-left: 1.6mm;
+  padding-right: 1.1mm; /* সাথে .sticker-right এর 0.5mm = 1.6mm */
+}
