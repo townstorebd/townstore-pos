@@ -1440,11 +1440,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const innerH = heightMm - 2 * padMm;
       const logoW = Math.min(innerH * 0.66, innerW * 0.33); // ডিফল্ট লোগোর অনুপাত ≈ 0.65
       // বারকোডই লেখার সর্বোচ্চ চওড়া
-      const barW = innerW - (withLogo ? logoW + 3.4 - (padMm - 0.8) : 1.4 - 2 * (padMm - 1.2));
+      const barW = innerW - (withLogo ? logoW + 3.4 - (padMm - 1.6) - (0.8 - 1.1) : 1.4 - 2 * (padMm - 1.2));
       // ডানের লেখা লোগোর উপর থেকে নিচ পর্যন্তই থাকবে (ডিফল্ট লোগো 100 × 154)
       const textH = withLogo ? Math.min(innerH, logoW * 1.54) : innerH;
       // উপর-নিচের ফাঁকা ৩০% কম, সেই জায়গায় লেখা বড় হয়
-      const vPadMm = (padMm + (innerH - textH) / 2) * 0.7;
+      // লোগো সহ স্টিকারে বর্ডার থেকে লেখা প্রায় ১.৬ মিমি দূরে
+      const vPadMm = withLogo ? 1.4 : (padMm + (innerH - textH) / 2) * 0.7;
       const bodyH = heightMm - 2 * vPadMm;
       return { cols: colCount, heightMm, padMm, vPadMm, logoW, barW, bodyH, barH: bodyH * 0.15 };
     };
