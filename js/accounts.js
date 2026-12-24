@@ -1782,6 +1782,7 @@
     const phone = cleanPhone(opts.supplierPhone);
     const supName = String(opts.supplierName || "").trim() || "সাধারণ সাপ্লায়ার";
 
+    const prevCost = prod.costPrice;
     prod.stock = toNumber(prod.stock + q, 3);
     if (cost > 0) prod.costPrice = cost;
 
@@ -1794,6 +1795,7 @@
       productName: prod.name,
       qty: q,
       unitCost: cost,
+      prevCost: prevCost,
       totalCost: totalCost,
       paidAmount: paid,
       dueAmount: dueAmt,
@@ -2036,32 +2038,84 @@
     };
   }
 
-  function applyBulkConversion(opts) {
+  // হিসাব করে, কিছু সেভ করে না: বাল্ক থেকে কত কমবে ও প্যাকেটের কেনা দাম কত হবে
+  function planBulk(opts) {
     const prod = products.find((p) => p.id === String(opts.productId));
-    if (!prod) return { ok: false, message: "পণ্য নির্বাচন করুন।" };
+    const source = products.find((p) => p.id === String(opts.sourceId));
+    if (!source) return { ok: false, message: "বাল্ক পণ্য তালিকা থেকে বাছুন।" };
+    if (!prod) return { ok: false, message: "প্যাকেট পণ্য তালিকা থেকে বাছুন।" };
+    if (prod.id === source.id) return { ok: false, message: "বাল্ক পণ্য আর প্যাকেট পণ্য আলাদা হতে হবে।" };
 
-    const calcResult = calcBulkToPacket(opts);
-    if (calcResult.packetsCount <= 0) {
-      return {
-        ok: false,
-        message: "নির্বাচিত বাল্ক পরিমাণ থেকে অন্তত ১টি প্যাকেট/ইউনিট তৈরি করা যাচ্ছে না।"
-      };
+    const bulk = toBaseUnits(opts.bulkQty, opts.bulkUnit);
+    const packet = toBaseUnits(opts.packetSize, opts.packetUnit);
+    if (bulk.baseUnit !== packet.baseUnit) {
+      return { ok: false, message: "একক মিলছে না। ওজন, লিটার আর পিস একসাথে মেশানো যাবে না।" };
     }
+    const result = calcBulkToPacket(opts);
+    if (result.packetsCount <= 0) return { ok: false, message: "অন্তত ১টি প্যাকেট হওয়ার মতো পরিমাণ দিন।" };
 
-    if (opts.addPacketsToStock !== false) {
-      prod.stock = toNumber(prod.stock + calcResult.packetsCount, 3);
+    const unitSize = toBaseUnits(1, opts.bulkUnit).baseQty; // বাল্ক স্টক এই এককে গোনা হয়
+    const perPacket = result.packetBaseSize / unitSize;
+    const used = toNumber(result.packetsCount * perPacket, 3);
+    if (used > source.stock) {
+      return { ok: false, message: "বাল্ক স্টকে আছে " + formatQty(source.stock) + " " + opts.bulkUnit + ", লাগবে " + formatQty(used) + "।" };
     }
+    return {
+      ok: true, result: result, product: prod, source: source, used: used,
+      left: toNumber(source.stock - used, 3),
+      packetCost: toNumber(source.costPrice * perPacket, 2)
+    };
+  }
 
-    bulkStockMap[prod.id] = {
-      productName: prod.name,
-      baseUnit: calcResult.baseUnit,
-      remainderBaseQty: calcResult.remainderBaseQty,
-      lastPacketsCreated: calcResult.packetsCount,
+  function applyBulkConversion(opts) {
+    const plan = planBulk(opts);
+    if (!plan.ok) return plan;
+
+    plan.source.stock = plan.left;
+    plan.product.stock = toNumber(plan.product.stock + plan.result.packetsCount, 3);
+    if (plan.packetCost > 0) plan.product.costPrice = plan.packetCost;
+
+    bulkStockMap[plan.product.id] = {
+      productName: plan.product.name,
+      baseUnit: plan.result.baseUnit,
+      remainderBaseQty: 0, // বাকি মাল বাল্ক পণ্যের স্টকেই থাকে
+      sourceName: plan.source.name,
+      sourceLeft: plan.left,
+      sourceUnit: opts.bulkUnit,
+      lastPacketsCreated: plan.result.packetsCount,
       updatedAt: todayISO()
     };
 
     saveAccountsState();
-    return { ok: true, result: calcResult, product: prod };
+    return plan;
+  }
+
+  // ৬: ভুল ক্রয় মোছা (স্টক, সাপ্লায়ার বাকি ও কেনা দাম ফেরত)
+  function deletePurchase(id) {
+    const entry = purchases.find((p) => p.id === id);
+    if (!entry) return { ok: false, message: "ক্রয় এন্ট্রি পাওয়া যায়নি।" };
+    const prod = products.find((p) => p.id === String(entry.productId)) ||
+      products.find((p) => p.name === entry.productName);
+    const due = dues.find((d) => d.refId === id && d.direction === "payable");
+    if (due && toNumber(due.paid, 2) > 0) {
+      return { ok: false, message: "এই ক্রয়ের বাকি থেকে টাকা পরিশোধ হয়ে গেছে, তাই মোছা যাবে না।" };
+    }
+    if (prod && prod.stock < entry.qty) {
+      return { ok: false, message: "স্টকে আছে " + formatQty(prod.stock) + ", কিন্তু এই ক্রয়ে ছিল " + formatQty(entry.qty) + "। কিছু মাল বিক্রি বা ব্যবহার হয়ে গেছে।" };
+    }
+
+    purchases = purchases.filter((p) => p.id !== id);
+    dues = dues.filter((d) => d !== due);
+    let costNote = "";
+    if (prod) {
+      prod.stock = toNumber(prod.stock - entry.qty, 3);
+      const other = purchases.find((p) => String(p.productId) === prod.id && p.unitCost > 0);
+      const oldCost = other ? other.unitCost : toNumber(entry.prevCost, 2);
+      if (oldCost > 0) prod.costPrice = oldCost;
+      else costNote = " পণ্যের কেনা দাম আগের মতো রয়ে গেছে, পণ্য পেজে ঠিক করুন।";
+    }
+    saveAccountsState();
+    return { ok: true, message: "ক্রয় মোছা হয়েছে: " + entry.productName + "।" + costNote };
   }
 
   function resolveProductFromInput(inputVal) {
@@ -2076,10 +2130,9 @@
     if (found) return found;
 
     const stripped = raw.replace(/\s*\(স্টক:.*\)$/, "").trim().toLowerCase();
-    found = products.find((p) => p.name.toLowerCase().startsWith(stripped));
-    if (found) return found;
-
-    return products.find((p) => p.name.toLowerCase().includes(stripped) || p.sku.toLowerCase().includes(stripped)) || null;
+    // আধা নাম লিখলে শুধু একটাই পণ্য মিললে সেটা ধরা হবে
+    const matches = products.filter((p) => p.name.toLowerCase().includes(stripped) || p.sku.toLowerCase().includes(stripped));
+    return stripped && matches.length === 1 ? matches[0] : null;
   }
 
   function renderMount(mountId, html) {
@@ -2198,7 +2251,7 @@
       .map((p) => '<option value="' + escapeHtml(p.name) + " (স্টক: " + formatQty(p.stock) + ')">' + escapeHtml(p.sku) + "</option>")
       .join("");
 
-    const purRows = purchases.slice(0, 8).map((p) => {
+    const purRows = purchases.slice(0, 30).map((p) => {
       const supMeta = [p.supplierName, p.supplierAddress, p.supplierPhone].filter(Boolean).join(" • ");
       return "<tr>" +
         "<td>" + escapeHtml(p.date) + "</td>" +
@@ -2206,15 +2259,16 @@
         "<td>" + formatQty(p.qty) + "</td>" +
         "<td>" + formatMoney(p.totalCost) + "</td>" +
         '<td class="' + (p.dueAmount > 0 ? "neg-val" : "pos-val") + '">' + (p.dueAmount > 0 ? "বাকি " + formatMoney(p.dueAmount) : "পেইড") + "</td>" +
+        '<td><button type="button" class="btn-sm pur-del" data-id="' + escapeHtml(p.id) + '">মুছুন</button></td>' +
       "</tr>";
-    }).join("") || '<tr><td colspan="5" class="empty-cell">কোনো ক্রয় এন্ট্রি নেই</td></tr>';
+    }).join("") || '<tr><td colspan="6" class="empty-cell">কোনো ক্রয় এন্ট্রি নেই</td></tr>';
 
     const bulkRows = Object.keys(bulkStockMap).map((pid) => {
       const info = bulkStockMap[pid];
       return "<tr>" +
         "<td><b>" + escapeHtml(info.productName) + "</b></td>" +
         "<td>" + formatQty(info.lastPacketsCreated) + "</td>" +
-        "<td>" + formatQty(info.remainderBaseQty) + " " + escapeHtml(info.baseUnit) + "</td>" +
+        "<td>" + (info.sourceName ? escapeHtml(info.sourceName) + ": " + formatQty(info.sourceLeft) + " " + escapeHtml(info.sourceUnit) : formatQty(info.remainderBaseQty) + " " + escapeHtml(info.baseUnit)) + "</td>" +
       "</tr>";
     }).join("") || '<tr><td colspan="3" class="empty-cell">বাল্ক কনভার্সন নেই</td></tr>';
 
@@ -2232,18 +2286,19 @@
         '<div class="acc-field"><label for="pur-paid">পরিশোধ (৳)</label><input id="pur-paid" type="text" inputmode="decimal" placeholder="বাকি থাকলে কম দিন" /></div>' +
         '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">ক্রয় যুক্ত করুন</button><span id="pur-msg" class="inline-msg"></span></div>' +
       "</form>" +
-      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>পণ্য</th><th>পরিমাণ</th><th>মোট</th><th>অবস্থা</th></tr></thead><tbody>' + purRows + "</tbody></table></div>" +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>পণ্য</th><th>পরিমাণ</th><th>মোট</th><th>অবস্থা</th><th></th></tr></thead><tbody>' + purRows + "</tbody></table></div>" +
       '<hr class="acc-divider" />' +
       '<h3 class="acc-subhead">বাল্ক (g / ml / pcs) → প্যাকেট স্টক</h3>' +
       '<form id="bulk-form" class="acc-form-grid">' +
-        '<div class="acc-field"><label for="bulk-prod-search">পণ্য (নাম বা অক্ষর লিখুন)</label><input id="bulk-prod-search" list="acc-product-list" type="text" autocomplete="off" placeholder="পণ্যের নাম লিখুন..." required /></div>' +
+        '<div class="acc-field acc-span-full"><label for="bulk-src-search">বাল্ক পণ্য (স্টক কমবে)</label><input id="bulk-src-search" list="acc-product-list" type="text" autocomplete="off" placeholder="যেখান থেকে মাল নেবেন..." required /></div>' +
+        '<div class="acc-field"><label for="bulk-prod-search">প্যাকেট পণ্য (স্টক বাড়বে)</label><input id="bulk-prod-search" list="acc-product-list" type="text" autocomplete="off" placeholder="পণ্যের নাম লিখুন..." required /></div>' +
         '<div class="acc-field"><label for="bulk-qty">বাল্ক পরিমাণ</label><input id="bulk-qty" type="text" inputmode="decimal" placeholder="যেমন: 25 বা 5000" required /></div>' +
         '<div class="acc-field"><label for="bulk-unit">বাল্ক একক</label><select id="bulk-unit"><option value="kg">কেজি (kg → g)</option><option value="g">গ্রাম (g)</option><option value="l">লিটার (l → ml)</option><option value="ml">মিলি (ml)</option><option value="pcs">পিস (pcs)</option></select></div>' +
         '<div class="acc-field"><label for="pkt-size">প্যাকেট সাইজ</label><input id="pkt-size" type="text" inputmode="decimal" placeholder="500 বা 1.24" required /></div>' +
         '<div class="acc-field"><label for="pkt-unit">প্যাকেট একক</label><select id="pkt-unit"><option value="g">গ্রাম (g)</option><option value="kg">কেজি (kg → g)</option><option value="ml">মিলি (ml)</option><option value="l">লিটার (l → ml)</option><option value="pcs">পিস (pcs)</option></select></div>' +
         '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">প্যাকেট স্টকে যোগ করুন</button><span id="bulk-preview" class="inline-msg"></span></div>' +
       "</form>" +
-      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>পণ্য</th><th>তৈরি প্যাকেট</th><th>অবশিষ্ট</th></tr></thead><tbody>' + bulkRows + "</tbody></table></div>"
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>পণ্য</th><th>তৈরি প্যাকেট</th><th>বাল্কে বাকি</th></tr></thead><tbody>' + bulkRows + "</tbody></table></div>"
     );
 
     const supInput = $("pur-sup");
@@ -2317,24 +2372,32 @@
       });
     }
 
-    const updateBulkPreview = function () {
-      const r = calcBulkToPacket({
+    const bulkOpts = function () {
+      const src = resolveProductFromInput($("bulk-src-search") ? $("bulk-src-search").value : "");
+      const prod = resolveProductFromInput($("bulk-prod-search") ? $("bulk-prod-search").value : "");
+      return {
+        sourceId: src ? src.id : "",
+        productId: prod ? prod.id : "",
         bulkQty: $("bulk-qty") ? $("bulk-qty").value : 0,
         bulkUnit: $("bulk-unit") ? $("bulk-unit").value : "g",
         packetSize: $("pkt-size") ? $("pkt-size").value : 0,
         packetUnit: $("pkt-unit") ? $("pkt-unit").value : "g"
-      });
+      };
+    };
+    const describeBulk = function (plan, unit) {
+      return formatQty(plan.result.packetsCount) + " প্যাকেট • " + plan.source.name + ": " + formatQty(plan.source.stock) + " → " + formatQty(plan.left) + " " + unit +
+        (plan.packetCost > 0 ? " • প্রতি প্যাকেটের কেনা দাম ৳ " + plan.packetCost : " • বাল্ক পণ্যের কেনা দাম নেই, তাই প্যাকেটের দাম বদলাবে না");
+    };
+    const updateBulkPreview = function () {
       const el = $("bulk-preview");
       if (!el) return;
-      if (r.packetsCount > 0) {
-        el.textContent = formatQty(r.totalBaseQty) + " " + r.baseUnit + " → " + formatQty(r.packetsCount) + " প্যাকেট (বাকি " + formatQty(r.remainderBaseQty) + " " + r.baseUnit + ")";
-        el.style.color = "var(--gr)";
-      } else {
-        el.textContent = "";
-      }
+      const o = bulkOpts();
+      if (!o.sourceId || !o.productId || !o.bulkQty || !o.packetSize) { el.textContent = ""; return; }
+      const plan = planBulk(o);
+      el.textContent = plan.ok ? describeBulk(plan, o.bulkUnit) : plan.message;
+      el.style.color = plan.ok ? "var(--gr)" : "var(--rd)";
     };
-
-    ["bulk-qty", "bulk-unit", "pkt-size", "pkt-unit"].forEach(function (id) {
+    ["bulk-src-search", "bulk-prod-search", "bulk-qty", "bulk-unit", "pkt-size", "pkt-unit"].forEach(function (id) {
       const el = $(id);
       if (el) {
         el.addEventListener("input", updateBulkPreview);
@@ -2346,30 +2409,23 @@
     if (bulkForm) {
       bulkForm.addEventListener("submit", function (e) {
         e.preventDefault();
-        const prod = resolveProductFromInput($("bulk-prod-search") ? $("bulk-prod-search").value : "");
-        if (!prod) {
-          if ($("bulk-preview")) { $("bulk-preview").textContent = "তালিকা থেকে সঠিক পণ্য নির্বাচন করুন।"; $("bulk-preview").style.color = "var(--rd)"; }
-          return;
-        }
-        const res = applyBulkConversion({
-          productId: prod.id,
-          bulkQty: $("bulk-qty") ? $("bulk-qty").value : 0,
-          bulkUnit: $("bulk-unit") ? $("bulk-unit").value : "g",
-          packetSize: $("pkt-size") ? $("pkt-size").value : 0,
-          packetUnit: $("pkt-unit") ? $("pkt-unit").value : "g",
-          addPacketsToStock: true
-        });
-        if (!res.ok) {
-          if ($("bulk-preview")) { $("bulk-preview").textContent = res.message; $("bulk-preview").style.color = "var(--rd)"; }
-          return;
-        }
-        renderAll();
-        if ($("bulk-preview")) {
-          $("bulk-preview").textContent = "+" + formatQty(res.result.packetsCount) + " প্যাকেট যোগ হয়েছে (" + res.product.name + ")";
-          $("bulk-preview").style.color = "var(--gr)";
-        }
+        const res = applyBulkConversion(bulkOpts());
+        if (res.ok) renderAll();
+        const el = $("bulk-preview");
+        if (!el) return;
+        el.textContent = res.ok ? "+" + formatQty(res.result.packetsCount) + " প্যাকেট যোগ হয়েছে (" + res.product.name + ")" : res.message;
+        el.style.color = res.ok ? "var(--gr)" : "var(--rd)";
       });
     }
+
+    document.querySelectorAll(".pur-del").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!window.confirm("এই ক্রয় এন্ট্রিটি মুছবেন?")) return;
+        const res = deletePurchase(btn.getAttribute("data-id"));
+        if (res.ok) renderAll();
+        if ($("pur-msg")) { $("pur-msg").textContent = res.message; $("pur-msg").style.color = res.ok ? "var(--gr)" : "var(--rd)"; }
+      });
+    });
   }
 
   function renderExpenseMount() {
