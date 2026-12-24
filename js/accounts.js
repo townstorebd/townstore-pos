@@ -1225,9 +1225,76 @@
     return ds >= bounds.from && ds <= bounds.to;
   }
 
+  // ===== বিকাশ ও কার্ডের চার্জ: বিক্রি থেকে নিজে হিসাব হয়, আলাদা করে সেভ হয় না =====
+  const CHARGE_RATES = { "বিকাশ": 1.15, "কার্ড": 1.3 }; // শতকরা হার বদলালে এখানে বদলান
+  const CHARGE_NAMES = { "বিকাশ": "বিকাশ চার্জ", "কার্ড": "কার্ড চার্জ" };
+
+  function money2(v) {
+    return "৳ " + Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // দিন ও মাধ্যম অনুযায়ী: কত টাকা নেওয়া হলো, চার্জ কত, ব্যাংকে আসবে কত
+  function getChargeRows() {
+    const rows = new Map();
+    const paidLater = new Map(); // বিল নং + মাধ্যম -> পরে আদায় হওয়া টাকা
+
+    function add(date, method, amount) {
+      const rate = CHARGE_RATES[method];
+      const day = String(date || "").slice(0, 10);
+      if (!rate || !day || amount <= 0) return;
+      const key = day + "|" + method;
+      const row = rows.get(key) || { date: day, method: method, gross: 0, charge: 0 };
+      row.gross += amount;
+      row.charge = Math.round(row.charge * 100 + Math.round(amount * rate)) / 100;
+      rows.set(key, row);
+    }
+
+    // বাকি আদায়: যেদিন টাকা এসেছে সেদিনের হিসাবে
+    dues.forEach((d) => {
+      if (d.direction === "payable" || !Array.isArray(d.payments)) return;
+      d.payments.forEach((p) => {
+        const splits = normalizeSplitsArray(p.splits && p.splits.length ? p.splits : [{ method: p.method, amount: p.amount }]);
+        splits.forEach((sp) => {
+          add(p.date, sp.method, sp.amount);
+          if (d.saleId) {
+            const key = d.saleId + "|" + sp.method;
+            paidLater.set(key, (paidLater.get(key) || 0) + sp.amount);
+          }
+        });
+      });
+    });
+
+    // বিক্রির সময় নেওয়া টাকা (পরের আদায় বাদ দিয়ে, যাতে দুইবার না ধরে)
+    sales.forEach((sale) => {
+      const id = String(sale.id || sale.invoiceId || sale.receiptNo || "");
+      const total = toNumber(sale.total ?? sale.amount ?? 0, 2);
+      getSaleEffectiveSplits(sale).forEach((sp) => {
+        const later = paidLater.get(id + "|" + sp.method) || 0;
+        add(sale.date, sp.method, Math.min(sp.amount, total || sp.amount) - later);
+      });
+    });
+
+    return Array.from(rows.values()).sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  // চার্জগুলোকে খরচের তালিকার মতো করে সাজানো
+  function getChargeExpenses() {
+    return getChargeRows().map((r) => ({
+      date: r.date,
+      category: CHARGE_NAMES[r.method],
+      amount: r.charge,
+      paymentMethod: r.method,
+      note: "অটো • আদায় " + money2(r.gross) + " • ব্যাংকে আসবে " + money2(r.gross - r.charge)
+    }));
+  }
+
+  function getAllExpenses() {
+    return expenses.concat(getChargeExpenses()).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+
   function computeSummary(bounds) {
     const fPurchases = purchases.filter((x) => inRange(x.date, bounds));
-    const fExpenses = expenses.filter((x) => inRange(x.date, bounds));
+    const fExpenses = getAllExpenses().filter((x) => inRange(x.date, bounds));
     const fSales = sales.filter((x) => inRange(x.date, bounds));
 
     const totalPurchase = fPurchases.reduce((sum, x) => sum + toNumber(x.totalCost, 2), 0);
@@ -1265,7 +1332,7 @@
 
   function computeDetailedSalesReport(bounds) {
     const fSales = sales.filter((s) => inRange(s.date || s.createdAt || "", bounds));
-    const fExpenses = expenses.filter((e) => inRange(e.date || "", bounds));
+    const fExpenses = getAllExpenses().filter((e) => inRange(e.date || "", bounds));
 
     let totalSales = 0;
     let totalPaid = 0;
@@ -2310,14 +2377,28 @@
       .map((c) => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + "</option>")
       .join("");
 
-    const rowsHtml = expenses.slice(0, 12).map((ex) =>
+    const rowsHtml = getAllExpenses().slice(0, 12).map((ex) =>
       "<tr>" +
         "<td>" + escapeHtml(ex.date) + "</td>" +
         "<td><b>" + escapeHtml(ex.category) + "</b>" + (ex.note ? '<div class="muted-sub">' + escapeHtml(ex.note) + "</div>" : "") + "</td>" +
         "<td>" + escapeHtml(ex.paymentMethod) + "</td>" +
-        '<td class="neg-val">' + formatMoney(ex.amount) + "</td>" +
+        '<td class="neg-val">' + (Number(ex.amount) % 1 ? money2(ex.amount) : formatMoney(ex.amount)) + "</td>" +
       "</tr>"
     ).join("") || '<tr><td colspan="4" class="empty-cell">কোনো খরচ এন্ট্রি নেই</td></tr>';
+
+    const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
+    const chargeRows = getChargeRows().filter((r) => inRange(r.date, bounds));
+    const totals = chargeRows.reduce((t, r) => ({ gross: t.gross + r.gross, charge: t.charge + r.charge }), { gross: 0, charge: 0 });
+    const chargeLine = (label, method, r, bold) =>
+      "<tr" + (bold ? ' style="font-weight:700"' : "") + "><td>" + label + "</td><td>" + method + "</td><td>" + money2(r.gross) +
+      '</td><td class="neg-val">' + money2(r.charge) + '</td><td class="pos-val">' + money2(r.gross - r.charge) + "</td></tr>";
+    const chargeHtml =
+      '<h4 class="acc-subhead">বিকাশ ও কার্ড: ব্যাংকে কত আসবে (' + escapeHtml(bounds.from) + " → " + escapeHtml(bounds.to) + ")</h4>" +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>মাধ্যম</th><th>আদায়</th><th>চার্জ</th><th>ব্যাংকে আসবে</th></tr></thead><tbody>' +
+      (chargeRows.length
+        ? chargeRows.map((r) => chargeLine(escapeHtml(r.date), r.method, r)).join("") + chargeLine("মোট", "", totals, true)
+        : '<tr><td colspan="5" class="empty-cell">এই সময়ে বিকাশ বা কার্ডে আদায় নেই</td></tr>') +
+      "</tbody></table></div>";
 
     renderMount("expense-mount",
       '<form id="exp-form" class="acc-form-grid">' +
@@ -2328,7 +2409,8 @@
         '<div class="acc-field acc-span-2"><label for="exp-note">বিবরণ</label><input id="exp-note" type="text" placeholder="ঐচ্ছিক নোট" /></div>' +
         '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">খরচ যুক্ত করুন</button><span id="exp-msg" class="inline-msg"></span></div>' +
       "</form>" +
-      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>খাত</th><th>মাধ্যম</th><th>খরচ</th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div>"
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>খাত</th><th>মাধ্যম</th><th>খরচ</th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div>" +
+      chargeHtml
     );
 
     const expForm = $("exp-form");
