@@ -30,6 +30,7 @@ const STORAGE_KEYS = {
   BULK_STOCK: 'ts_bulk_stock_v1',
   ACTIVITY: 'ts_activity_v1',
   STOCK_MOVEMENT: 'ts_stock_movement_v1',
+  MIN_STOCK: 'ts_min_stock_v1',
   SYNC_META: 'townstore_cloud_sync_meta_v1'
 };
 
@@ -45,7 +46,8 @@ const SYNC_KEYS = [
   STORAGE_KEYS.DUES,
   STORAGE_KEYS.BULK_STOCK,
   STORAGE_KEYS.ACTIVITY,
-  STORAGE_KEYS.STOCK_MOVEMENT
+  STORAGE_KEYS.STOCK_MOVEMENT,
+  STORAGE_KEYS.MIN_STOCK
 ];
 
 const DEFAULT_KAYA_SVG =
