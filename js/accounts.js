@@ -3348,6 +3348,19 @@
     wrap.style.margin = "14px 0 22px";
     wrap.innerHTML =
       '<div id="ts-low-stock-alert" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px 14px;border-radius:10px;margin-bottom:14px;"></div>' +
+      '<div id="ts-req-card" style="display:none;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:14px;">' +
+        '<h3 style="margin:0 0 10px;font-size:1.05rem;">লো-স্টক পণ্যের চাহিদা WhatsApp-এ পাঠান</h3>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">' +
+          '<input id="ts-req-search" type="search" placeholder="পণ্য খুঁজুন..." style="flex:1;min-width:180px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />' +
+          '<label style="font-size:13px;font-weight:600;cursor:pointer;"><input type="checkbox" id="ts-req-all" /> দেখানো সব বাছুন</label>' +
+        "</div>" +
+        '<div id="ts-req-list" style="max-height:320px;overflow-y:auto;border-top:1px solid #e2e8f0;"></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;">' +
+          '<button type="button" id="ts-req-send" style="padding:9px 14px;border:none;border-radius:8px;background:#15803d;color:#fff;font-weight:700;cursor:pointer;">WhatsApp-এ পাঠান</button>' +
+          '<button type="button" id="ts-req-copy" style="padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font-weight:600;cursor:pointer;">লেখা কপি করুন</button>' +
+          '<span id="ts-req-msg" style="font-size:13px;font-weight:600;"></span>' +
+        "</div>" +
+      "</div>" +
       '<div id="ts-po-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;box-shadow:0 2px 8px rgba(15,23,42,0.04);">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
           '<h3 style="margin:0;font-size:1.05rem;">Purchase Order (PO) তৈরি ও তালিকা</h3>' +
@@ -3554,11 +3567,8 @@
     if (typeof loadAllState === "function") {
       try { loadAllState(); } catch (_) {}
     }
-    if (typeof renderAll === "function") {
-      renderAll();
-    } else {
-      renderLowStockAndPO();
-    }
+    window.TownStoreAccounts?.reload();
+    renderLowStockAndPO();
   };
 
   window.deletePO = function (poId) {
@@ -3598,6 +3608,118 @@
       .join("");
   }
   window.__tsRenderSupMenu = renderSupMenu;
+
+  // ===== লো-স্টক চাহিদা (WhatsApp) =====
+  const reqState = {}; // পণ্য id → { checked, qty, unit }; পেজ নতুন করে আঁকলেও টিক থাকে
+
+  function reqDefaults(p) {
+    let map = {};
+    try { map = JSON.parse(localStorage.getItem("ts_min_stock_v1")) || {}; } catch (_) {}
+    const v = map[p.sku || p.id];
+    const min = v === undefined ? LOW_STOCK_LIMIT : Number(v);
+    // প্রস্তাবিত পরিমাণ: সর্বনিম্নের দ্বিগুণ পর্যন্ত ভরতে যত লাগে
+    const qty = Math.max(1, Math.ceil(min * 2 - Number(p.stock || 0)));
+    return { checked: false, qty: String(qty), unit: detectDefaultUnit(p.name, p.size) };
+  }
+
+  function renderRequisition(lowItems) {
+    const card = document.getElementById("ts-req-card");
+    const list = document.getElementById("ts-req-list");
+    if (!card || !list) return;
+    card.style.display = lowItems.length ? "block" : "none";
+
+    const scroll = list.scrollTop;
+    list.innerHTML = lowItems
+      .map((p) => {
+        const id = String(p.id);
+        const def = reqDefaults(p);
+        const st = reqState[id] || def;
+        const opts = UNIT_OPTIONS.map((u) => `<option${u === st.unit ? " selected" : ""}>${escHtml(u)}</option>`).join("");
+        return `<div data-req-id="${escHtml(id)}" data-req-name="${escHtml(p.name)}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:13.5px;">` +
+          `<label style="flex:1;min-width:190px;cursor:pointer;"><input type="checkbox" class="ts-req-check"${st.checked ? " checked" : ""} /> <b>${escHtml(p.name)}</b> <span style="color:#991b1b;">(স্টক: ${escHtml(p.stock)})</span></label>` +
+          `<input type="number" class="ts-req-qty" min="0.01" step="any" value="${escHtml(st.qty)}" aria-label="পরিমাণ" style="width:80px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" />` +
+          `<select class="ts-req-unit" aria-label="একক" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">${opts}</select>` +
+        "</div>";
+      })
+      .join("");
+    filterRequisition();
+    list.scrollTop = scroll;
+  }
+
+  function filterRequisition() {
+    const q = (document.getElementById("ts-req-search")?.value || "").trim().toLowerCase();
+    document.querySelectorAll("[data-req-id]").forEach((row) => {
+      row.style.display = !q || row.getAttribute("data-req-name").toLowerCase().includes(q) ? "flex" : "none";
+    });
+  }
+
+  function rememberRow(row) {
+    reqState[row.getAttribute("data-req-id")] = {
+      checked: row.querySelector(".ts-req-check").checked,
+      qty: row.querySelector(".ts-req-qty").value,
+      unit: row.querySelector(".ts-req-unit").value
+    };
+  }
+
+  function sayReq(text, ok) {
+    const el = document.getElementById("ts-req-msg");
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = ok ? "#15803d" : "#b91c1c";
+  }
+
+  function buildRequisitionText() {
+    const lines = [];
+    let bad = "";
+    getAllProductsSafe().filter(isLowStock).forEach((p) => {
+      const st = reqState[String(p.id)];
+      if (!st || !st.checked) return;
+      const qty = Number(st.qty);
+      if (!(qty > 0)) { bad = p.name; return; }
+      lines.push(`${lines.length + 1}. ${p.name} — ${qty} ${st.unit.split(" (")[0]}`);
+    });
+    if (bad) { sayReq(`"${bad}" পণ্যের পরিমাণ ঠিক করুন।`); return ""; }
+    if (!lines.length) { sayReq("আগে অন্তত একটি পণ্যে টিক দিন।"); return ""; }
+    return `TownStore — পণ্যের চাহিদা (${new Date().toLocaleDateString("en-GB")})\n\n${lines.join("\n")}\n\nমোট ${lines.length}টি পণ্য`;
+  }
+
+  function copyRequisition(text, note) {
+    const fail = () => sayReq("কপি করা যায়নি।");
+    if (!navigator.clipboard) return fail();
+    navigator.clipboard.writeText(text).then(() => sayReq(note, true), fail);
+  }
+
+  function bindRequisitionEvents() {
+    const onEdit = (e) => {
+      const t = e.target;
+      if (t.id === "ts-req-search") return filterRequisition();
+      if (t.id === "ts-req-all") {
+        document.querySelectorAll("[data-req-id]").forEach((row) => {
+          if (row.style.display === "none") return;
+          row.querySelector(".ts-req-check").checked = t.checked;
+          rememberRow(row);
+        });
+        return;
+      }
+      const row = t.closest && t.closest("[data-req-id]");
+      if (row) rememberRow(row);
+    };
+    document.addEventListener("input", onEdit);
+    document.addEventListener("change", onEdit);
+
+    document.addEventListener("click", (e) => {
+      const send = e.target.closest("#ts-req-send");
+      if (!send && !e.target.closest("#ts-req-copy")) return;
+      const text = buildRequisitionText();
+      if (!text) return;
+      if (!send) return copyRequisition(text, "কপি হয়েছে।");
+      const encoded = encodeURIComponent(text);
+      // খুব লম্বা তালিকা লিংকে যায় না, তখন কপি করে পেস্ট করতে হবে
+      if (encoded.length > 6000) return copyRequisition(text, "তালিকা লম্বা, তাই কপি হয়েছে। WhatsApp-এ পেস্ট করুন।");
+      window.open("https://wa.me/?text=" + encoded, "_blank");
+      sayReq("WhatsApp খুলছে, সেখানে প্রাপক বেছে পাঠান।", true);
+    });
+  }
 
   function renderLowStockAndPO() {
     ensureContainer();
@@ -3656,6 +3778,8 @@
       }
     }
 
+    renderRequisition(lowItems);
+
     const prodSel = document.getElementById("ts-po-prod");
     if (prodSel) {
       const prevProd = prodSel.value;
@@ -3706,6 +3830,7 @@
   function bindAllPOEvents() {
     if (boundEvents) return;
     boundEvents = true;
+    bindRequisitionEvents();
 
     document.addEventListener("focusin", function (e) {
       if (e.target && e.target.id === "ts-po-sup") {
