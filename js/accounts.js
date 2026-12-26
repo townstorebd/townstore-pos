@@ -1591,12 +1591,99 @@
     }
   }
 
+  // ===== প্রতিটি পণ্যের আলাদা সর্বনিম্ন স্টক =====
+  const MIN_STOCK_KEY = "ts_min_stock_v1";
+
+  function readMinStock() {
+    try { return JSON.parse(localStorage.getItem(MIN_STOCK_KEY)) || {}; } catch (_) { return {}; }
+  }
+
+  function minStockOf(p, map) {
+    const v = (map || readMinStock())[p.sku || p.id];
+    return v === undefined ? LOW_STOCK_THRESHOLD : Number(v);
+  }
+
+  function saveMinStock(list, value) {
+    const map = readMinStock();
+    list.forEach((p) => { map[p.sku || p.id] = value; });
+    localStorage.setItem(MIN_STOCK_KEY, JSON.stringify(map));
+  }
+
+  function ensureMinStockForm() {
+    const tbody = $("stk-alert-tbody");
+    const wrap = tbody && tbody.closest(".acc-table-wrap");
+    if (!wrap || $("min-stock-box")) return;
+
+    const box = document.createElement("div");
+    box.id = "min-stock-box";
+    box.innerHTML =
+      '<form id="min-one-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="min-prod">পণ্য</label><input id="min-prod" type="text" list="min-prod-list" autocomplete="off" placeholder="নাম বা SKU লিখুন..." required /><datalist id="min-prod-list"></datalist></div>' +
+        '<div class="acc-field"><label for="min-qty">সর্বনিম্ন স্টক</label><input id="min-qty" type="number" min="0" step="any" required /></div>' +
+        '<button type="submit" class="btn-sm">এই পণ্যে সেভ</button>' +
+      "</form>" +
+      '<form id="min-cat-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="min-cat">অথবা পুরো ক্যাটাগরি</label><select id="min-cat"></select></div>' +
+        '<div class="acc-field"><label for="min-cat-qty">সর্বনিম্ন স্টক</label><input id="min-cat-qty" type="number" min="0" step="any" required /></div>' +
+        '<button type="submit" class="btn-sm">ক্যাটাগরিতে সেভ</button>' +
+      "</form>" +
+      '<p id="min-msg" style="margin:6px 0;font-weight:600"></p>';
+    wrap.parentNode.insertBefore(box, wrap);
+    const title = wrap.parentNode.querySelector("h2");
+    if (title) title.textContent = "স্টক অ্যালার্ট ও লো-স্টক তালিকা";
+
+    const say = (text) => { $("min-msg").textContent = text; };
+
+    $("min-prod").addEventListener("input", function () {
+      const p = resolveProductFromInput($("min-prod").value);
+      if (p) $("min-qty").value = minStockOf(p);
+      say(p ? p.name + " • এখন স্টক " + formatQty(p.stock) : "");
+    });
+
+    $("min-one-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const p = resolveProductFromInput($("min-prod").value);
+      if (!p) return say("তালিকা থেকে সঠিক পণ্য বাছুন।");
+      const v = Math.max(0, toNumber($("min-qty").value, 3));
+      saveMinStock([p], v);
+      renderInventoryStockPanel();
+      $("min-prod").value = "";
+      $("min-qty").value = "";
+      say("সেভ হয়েছে: " + p.name + " → " + formatQty(v));
+    });
+
+    $("min-cat-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const cat = $("min-cat").value;
+      const list = products.filter((p) => p.category === cat);
+      const v = Math.max(0, toNumber($("min-cat-qty").value, 3));
+      if (!cat || !list.length) return say("ক্যাটাগরি বাছুন।");
+      if (!window.confirm(cat + " ক্যাটাগরির " + list.length + "টি পণ্যে সর্বনিম্ন স্টক " + v + " করবেন?")) return;
+      saveMinStock(list, v);
+      renderInventoryStockPanel();
+      say("সেভ হয়েছে: " + list.length + "টি পণ্য → " + formatQty(v));
+    });
+  }
+
+  function fillMinStockLists() {
+    if (!$("min-stock-box")) return;
+    $("min-prod-list").innerHTML = products.map((p) => '<option value="' + escapeHtml(p.name) + '">' + escapeHtml(p.sku) + "</option>").join("");
+    const chosen = $("min-cat").value;
+    const cats = Array.from(new Set(products.map((p) => p.category).filter(Boolean))).sort();
+    $("min-cat").innerHTML = '<option value="">ক্যাটাগরি বাছুন...</option>' +
+      cats.map((c) => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + "</option>").join("");
+    $("min-cat").value = chosen;
+  }
+
   function renderInventoryStockPanel() {
     if (!$("panel-inventory-stock")) return;
 
     let totalCostVal = 0;
     let totalSellVal = 0;
     const lowStockItems = [];
+    const minMap = readMinStock();
+    ensureMinStockForm();
+    fillMinStockLists();
 
     products.forEach((p) => {
       const st = Math.max(0, toNumber(p.stock, 3));
@@ -1605,8 +1692,9 @@
       totalCostVal += st * cPrice;
       totalSellVal += st * sPrice;
 
-      if (st <= LOW_STOCK_THRESHOLD) {
+      if (st <= minStockOf(p, minMap)) {
         lowStockItems.push({
+          min: minStockOf(p, minMap),
           sku: p.sku || "-",
           name: p.name,
           stock: st,
@@ -1631,7 +1719,7 @@
             "<tr>" +
               "<td>" + escapeHtml(it.sku) + "</td>" +
               "<td><b>" + escapeHtml(it.name) + "</b></td>" +
-              '<td class="neg-val"><b>' + formatQty(it.stock) + "</b></td>" +
+              '<td class="neg-val"><b>' + formatQty(it.stock) + "</b><br><small>সর্বনিম্ন " + formatQty(it.min) + "</small></td>" +
               "<td>" + (it.isOut ? '<span class="badge-warn">স্টক শেষ (Out)</span>' : '<span class="badge-warn">লো স্টক</span>') + "</td>" +
             "</tr>"
           ).join("")
@@ -3038,6 +3126,14 @@
   })(); 
 (function attachLowStockAndPO() {
   const LOW_STOCK_LIMIT = 5;
+
+  // পণ্যের নিজের সর্বনিম্ন স্টক, না থাকলে ৫
+  function isLowStock(p) {
+    let map = {};
+    try { map = JSON.parse(localStorage.getItem("ts_min_stock_v1")) || {}; } catch (_) {}
+    const v = map[p.sku || p.id];
+    return Number(p.stock ?? 0) <= (v === undefined ? LOW_STOCK_LIMIT : Number(v));
+  }
   const PO_KEY = "ts_pos_v1";
   const SUP_KEY = "ts_suppliers_v1";
   const UNIT_OPTIONS = ["পিস (pcs)", "কেজি (kg)", "লিটার (L)", "গ্রাম (gm)", "মিলি (ml)", "বক্স/প্যাকেট"];
@@ -3258,7 +3354,7 @@
           '<button type="button" id="ts-toggle-new-sup" style="padding:6px 10px;border-radius:6px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;font-weight:600;cursor:pointer;">+ নতুন সাপ্লায়ার যোগ করুন</button>' +
         "</div>" +
         '<form id="ts-po-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;">' +
-          '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">পণ্য (স্টক ≤ ৫ হাইলাইটেড)</label><select id="ts-po-prod" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"></select></div>' +
+          '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">পণ্য (লো-স্টক হাইলাইটেড)</label><select id="ts-po-prod" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"></select></div>' +
           '<div><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">সাপ্লায়ার</label>' +
             '<div style="position:relative;">' +
               '<input id="ts-po-sup" type="text" autocomplete="off" placeholder="সাপ্লায়ার খুঁজুন বা ক্লিক করুন..." style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;box-sizing:border-box;" />' +
@@ -3514,7 +3610,7 @@
     if (sectionEl) sectionEl.style.display = "block";
 
     const allProds = getAllProductsSafe();
-    const lowItems = allProds.filter((p) => Number(p.stock ?? 0) < LOW_STOCK_LIMIT);
+    const lowItems = allProds.filter(isLowStock);
     const alertBox = document.getElementById("ts-low-stock-alert");
 
     if (alertBox) {
@@ -3539,7 +3635,7 @@
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
               '<span class="ts-blink-dot" title="লো-স্টক নোটিফিকেশন"></span>' +
-              `<span><b>লো-স্টক নোটিফিকেশন (${LOW_STOCK_LIMIT}টির কম):</b> ${lowItems.length}টি পণ্য</span>` +
+              `<span><b>লো-স্টক নোটিফিকেশন:</b> ${lowItems.length}টি পণ্য</span>` +
               '<select id="ts-lowstock-quick-select" onchange="if(this.value){window.createPOFromLowStock(this.value);this.value=\'\';}" style="padding:5px 8px;border:1px solid #f87171;border-radius:6px;background:#fff;color:#7f1d1d;font-size:12px;max-width:250px;">' +
                 '<option value="">দ্রুত PO নিতে পণ্য বাছুন...</option>' +
                 dropdownOptions +
@@ -3566,7 +3662,7 @@
       prodSel.innerHTML = allProds
         .map((p) => {
           const st = Number(p.stock ?? 0);
-          const tag = st < LOW_STOCK_LIMIT ? ` [LOW: ${st}]` : ` (স্টক: ${st})`;
+          const tag = isLowStock(p) ? ` [LOW: ${st}]` : ` (স্টক: ${st})`;
           return `<option value="${escHtml(String(p.id))}">${escHtml(p.name)}${escHtml(tag)}</option>`;
         })
         .join("");
