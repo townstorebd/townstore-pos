@@ -3539,6 +3539,59 @@
     win.document.close();
   };
 
+  // ফোন নম্বরকে WhatsApp-এর উপযোগী করে (01XXXXXXXXX → 8801XXXXXXXXX); ভুল হলে ""
+  function toWaNumber(phone) {
+    const first = String(phone || "")
+      .replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d))
+      .split(/[,/;]/)[0]
+      .trim();
+    const n = first.replace(/\D/g, "").replace(/^00/, "");
+    if (/^01\d{9}$/.test(n)) return "88" + n;
+    if (/^1[3-9]\d{8}$/.test(n)) return "880" + n;
+    if (/^8801\d{9}$/.test(n)) return n;
+    if (first.startsWith("+") && !n.startsWith("880") && n.length >= 10 && n.length <= 15) return n;
+    return "";
+  }
+
+  window.sendPOWhatsApp = function (poId) {
+    const pos = readList(PO_KEY);
+    const po = pos.find((item) => item.id === poId);
+    if (!po) return;
+    const supName = String(po.supplierName || "").trim();
+    const isGeneral = !supName || supName === "সাধারণ সাপ্লায়ার";
+    const sup = isGeneral ? null : getSuppliersSafe().find((s) => s.name.toLowerCase() === supName.toLowerCase());
+
+    // সাপ্লায়ারের বর্তমান নম্বর আগে, না থাকলে PO-তে থাকা নম্বর
+    let phone = toWaNumber(sup?.phone) ? sup.phone : po.supplierPhone;
+    if (!toWaNumber(phone)) {
+      const typed = window.prompt(`"${supName || "সাপ্লায়ার"}"-এর WhatsApp নম্বর দিন (01XXXXXXXXX):`, "");
+      if (typed === null) return;
+      if (!toWaNumber(typed)) return alert("নম্বরটি সঠিক নয়।");
+      phone = typed.trim();
+      po.supplierPhone = phone;
+      writeList(PO_KEY, pos);
+      if (!isGeneral) saveSupplierSafe(supName, sup?.address || po.supplierAddress, phone);
+    }
+
+    const money = (v) => "৳ " + Number(v || 0).toLocaleString("en-US");
+    const lines = [
+      "TownStore — Purchase Order",
+      `PO নং: ${po.id}`,
+      `তারিখ: ${po.date}`,
+      "",
+      `পণ্য: ${po.productName}`,
+      `পরিমাণ: ${po.qty} ${String(po.unit || "পিস").split(" (")[0]}`
+    ];
+    if (Number(po.unitCost) > 0) {
+      lines.push(`একক দর: ${money(po.unitCost)}`, `মোট: ${money(po.totalCost)}`);
+    }
+    if (po.note) lines.push(`নোট: ${po.note}`);
+    lines.push("", "ডেলিভারি: House 11, Road 12, DIT Project, Dhaka 1212", "যোগাযোগ: 01611581819, 01720003870");
+
+    window.open(`https://wa.me/${toWaNumber(phone)}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank");
+    renderLowStockAndPO();
+  };
+
   window.convertPOToPurchase = function (poId) {
     const pos = readList(PO_KEY);
     const idx = pos.findIndex((item) => item.id === poId);
@@ -3817,6 +3870,7 @@
               <td style="padding:8px;"><span style="padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:${isRec ? "#dcfce7" : "#fef3c7"};color:${isRec ? "#166534" : "#92400e"};">${isRec ? "ক্রয়ে যুক্ত" : "পেন্ডিং PO"}</span></td>
               <td style="padding:8px;text-align:right;white-space:nowrap;">
                 <button type="button" onclick="window.printPOOrder('${safePoId}')" style="padding:4px 8px;border:1px solid #0284c7;border-radius:6px;background:#f0f9ff;color:#0369a1;font-size:12px;font-weight:600;cursor:pointer;margin-right:4px;">প্রিন্ট / PDF</button>
+                ${!isRec ? `<button type="button" onclick="window.sendPOWhatsApp('${safePoId}')" style="padding:4px 8px;border:1px solid #15803d;border-radius:6px;background:#f0fdf4;color:#15803d;font-size:12px;font-weight:600;cursor:pointer;margin-right:4px;">WhatsApp</button>` : ""}
                 ${!isRec ? `<button type="button" onclick="window.convertPOToPurchase('${safePoId}')" style="padding:4px 8px;border:none;border-radius:6px;background:#15803d;color:#fff;font-size:12px;cursor:pointer;margin-right:4px;">ক্রয়ে নিন</button>` : ""}
                 <button type="button" onclick="window.deletePO('${safePoId}')" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#b91c1c;font-size:12px;cursor:pointer;">মুছুন</button>
               </td>
@@ -3936,7 +3990,7 @@
         e.preventDefault();
         const msgEl = document.getElementById("ts-po-msg");
         const prodId = document.getElementById("ts-po-prod")?.value || "";
-        const supName = (document.getElementById("ts-po-sup")?.value || "").trim();
+        let supName = (document.getElementById("ts-po-sup")?.value || "").trim();
         const qty = parseFloat(document.getElementById("ts-po-qty")?.value || "0");
         const unit = (document.getElementById("ts-po-unit")?.value || "পিস (pcs)").trim();
         const unitCost = parseFloat(document.getElementById("ts-po-cost")?.value || "0");
@@ -3949,6 +4003,20 @@
             msgEl.style.color = "#b91c1c";
           }
           return;
+        }
+
+        const newName = (document.getElementById("ts-new-sup-name")?.value || "").trim();
+        if (newName) {
+          saveSupplierSafe(
+            newName,
+            document.getElementById("ts-new-sup-addr")?.value,
+            document.getElementById("ts-new-sup-phone")?.value
+          );
+          supName = newName;
+          document.getElementById("ts-po-sup").value = newName;
+          ["ts-new-sup-name", "ts-new-sup-addr", "ts-new-sup-phone"].forEach((id) => {
+            document.getElementById(id).value = "";
+          });
         }
 
         const supObj = getSuppliersSafe().find((s) => s.name.toLowerCase() === supName.toLowerCase()) || {
