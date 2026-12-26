@@ -31,6 +31,8 @@ const STORAGE_KEYS = {
   ACTIVITY: 'ts_activity_v1',
   STOCK_MOVEMENT: 'ts_stock_movement_v1',
   MIN_STOCK: 'ts_min_stock_v1',
+  PURCHASE_ORDERS: 'ts_pos_v1',
+  SUPPLIERS: 'ts_suppliers_v1',
   SYNC_META: 'townstore_cloud_sync_meta_v1'
 };
 
@@ -47,7 +49,9 @@ const SYNC_KEYS = [
   STORAGE_KEYS.BULK_STOCK,
   STORAGE_KEYS.ACTIVITY,
   STORAGE_KEYS.STOCK_MOVEMENT,
-  STORAGE_KEYS.MIN_STOCK
+  STORAGE_KEYS.MIN_STOCK,
+  STORAGE_KEYS.PURCHASE_ORDERS,
+  STORAGE_KEYS.SUPPLIERS
 ];
 
 const DEFAULT_KAYA_SVG =
@@ -378,6 +382,49 @@ async function fetchCloudState() {
   return { ok: true, json: await res.json() };
 }
 
+// PO ও সাপ্লায়ার আগে সিঙ্ক হতো না। প্রথমবার এই ডিভাইসের তালিকা ক্লাউডের সাথে জোড়া হয়, যাতে কিছু না মোছে।
+const LIST_MERGE_FLAG = 'ts_po_sync_merged_v1';
+const MERGE_LISTS = { ts_pos_v1: 'id', ts_suppliers_v1: 'name' };
+
+function readRawList(raw) {
+  try {
+    const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Array.isArray(v) ? v : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+// ক্লাউডের ডেটা বসায়; ক্লাউডে নেই এমন কিছু জোড়া লাগলে true ফেরত দেয়
+function applyWithFirstMerge(data) {
+  const first = localStorage.getItem(LIST_MERGE_FLAG) === null;
+  const before = {};
+  for (const k in MERGE_LISTS) before[k] = readRawList(localStorage.getItem(k));
+
+  let changed = applyCloudSnapshot(data);
+  let needPush = false;
+
+  if (first) {
+    for (const k in MERGE_LISTS) {
+      const field = MERGE_LISTS[k];
+      const idOf = (x) => String((x && x[field]) || '').trim().toLowerCase();
+      const cloud = readRawList(data[k]);
+      const seen = new Set(cloud.map(idOf));
+      const extra = before[k].filter((x) => !seen.has(idOf(x)));
+      if (!extra.length) continue;
+      isApplyingCloudData = true;
+      try {
+        localStorage.setItem(k, JSON.stringify(cloud.concat(extra)));
+      } finally {
+        isApplyingCloudData = false;
+      }
+      needPush = true;
+    }
+    localStorage.setItem(LIST_MERGE_FLAG, '1');
+  }
+  return { changed, needPush };
+}
+
 // ক্লাউডের ডেটা সরাসরি এই ডিভাইসে বসায়
 async function applyCloudNow() {
   if (!CLOUD_SYNC_CONFIG.enabled || !CLOUD_SYNC_CONFIG.endpoint) return null;
@@ -386,7 +433,7 @@ async function applyCloudNow() {
     if (!r.ok) return r;
     const json = r.json;
     if (json && json.ok && json.data && Object.keys(json.data).length > 0) {
-      const changed = applyCloudSnapshot(json.data);
+      const { changed, needPush } = applyWithFirstMerge(json.data);
       const nextMeta = {
         updatedAt: json.updatedAt || new Date().toISOString(),
         updatedBy: json.updatedBy || 'Cloud',
@@ -396,6 +443,11 @@ async function applyCloudNow() {
       syncReady = true;
       cloudAhead = false;
       setUi('saved');
+      if (needPush) {
+        changeSeq += 1;
+        setSyncMeta({ ...nextMeta, dirty: true });
+        scheduleCloudPush();
+      }
       return { ok: true, changed, updatedAt: nextMeta.updatedAt, updatedBy: nextMeta.updatedBy };
     }
     // ক্লাউড এখনো খালি: এই ডিভাইসের ডেটাই প্রথম সেভ হবে
