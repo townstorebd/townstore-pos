@@ -1609,6 +1609,15 @@
     localStorage.setItem(MIN_STOCK_KEY, JSON.stringify(map));
   }
 
+  // অর্ডার দেওয়া কিন্তু এখনো ক্রয়ে না আসা পণ্য: নাম → তারিখ
+  function orderedMap() {
+    const map = new Map();
+    (readJSON("ts_pos_v1", []) || []).forEach((po) => {
+      if (po && po.orderedAt && po.status !== "received" && !map.has(po.productName)) map.set(po.productName, po.orderedAt);
+    });
+    return map;
+  }
+
   function ensureMinStockForm() {
     const tbody = $("stk-alert-tbody");
     const wrap = tbody && tbody.closest(".acc-table-wrap");
@@ -1682,6 +1691,7 @@
     let totalSellVal = 0;
     const lowStockItems = [];
     const minMap = readMinStock();
+    const ordered = orderedMap();
     ensureMinStockForm();
     fillMinStockLists();
 
@@ -1720,7 +1730,8 @@
               "<td>" + escapeHtml(it.sku) + "</td>" +
               "<td><b>" + escapeHtml(it.name) + "</b></td>" +
               '<td class="neg-val"><b>' + formatQty(it.stock) + "</b><br><small>সর্বনিম্ন " + formatQty(it.min) + "</small></td>" +
-              "<td>" + (it.isOut ? '<span class="badge-warn">স্টক শেষ (Out)</span>' : '<span class="badge-warn">লো স্টক</span>') + "</td>" +
+              "<td>" + (it.isOut ? '<span class="badge-warn">স্টক শেষ (Out)</span>' : '<span class="badge-warn">লো স্টক</span>') +
+                (ordered.has(it.name) ? '<br><small style="color:#1d4ed8;font-weight:700;">অর্ডার দেওয়া হয়েছে • ' + escapeHtml(ordered.get(it.name)) + "</small>" : "") + "</td>" +
             "</tr>"
           ).join("")
         : '<tr><td colspan="4" class="empty-cell"><span class="badge-ok">সব পণ্যের স্টক স্বাভাবিক আছে</span></td></tr>';
@@ -3540,6 +3551,36 @@
   };
 
   // PO-র বার্তা লিখে WhatsApp খোলে; সাপ্লায়ারের গ্রুপ সেখানে বেছে নিতে হয়
+  let askPOId = ""; // যে PO পাঠানো হলো, তার পাশে "পাঠিয়েছেন?" দেখাবে
+
+  function orderedDate(productName) {
+    const po = readList(PO_KEY).find((x) => x.productName === productName && x.orderedAt && x.status !== "received");
+    return po ? po.orderedAt : "";
+  }
+
+  window.markPOOrdered = function (poId, ordered) {
+    askPOId = "";
+    const pos = readList(PO_KEY);
+    const po = pos.find((item) => item.id === poId);
+    if (po && po.status !== "received") {
+      if (ordered) {
+        po.orderedAt = new Date().toLocaleDateString("en-GB");
+        po.orderedBy = typeof currentUserName === "function" ? currentUserName() : "";
+      } else {
+        delete po.orderedAt;
+        delete po.orderedBy;
+      }
+      writeList(PO_KEY, pos);
+      window.TownStoreAccounts?.reload();
+    }
+    renderLowStockAndPO();
+  };
+
+  window.dismissPOAsk = function () {
+    askPOId = "";
+    renderLowStockAndPO();
+  };
+
   window.sendPOWhatsApp = function (poId) {
     const pos = readList(PO_KEY);
     const po = pos.find((item) => item.id === poId);
@@ -3560,6 +3601,8 @@
     lines.push("", "ডেলিভারি: House 11, Road 12, DIT Project, Dhaka 1212", "যোগাযোগ: 01611581819, 01720003870");
 
     window.open(`https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`, "_blank");
+    if (!po.orderedAt) askPOId = po.id;
+    renderLowStockAndPO();
   };
 
   window.convertPOToPurchase = function (poId) {
@@ -3659,7 +3702,7 @@
         const st = reqState[id] || def;
         const opts = UNIT_OPTIONS.map((u) => `<option${u === st.unit ? " selected" : ""}>${escHtml(u)}</option>`).join("");
         return `<div data-req-id="${escHtml(id)}" data-req-name="${escHtml(p.name)}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:13.5px;">` +
-          `<label style="flex:1;min-width:190px;cursor:pointer;"><input type="checkbox" class="ts-req-check"${st.checked ? " checked" : ""} /> <b>${escHtml(p.name)}</b> <span style="color:#991b1b;">(স্টক: ${escHtml(p.stock)})</span></label>` +
+          `<label style="flex:1;min-width:190px;cursor:pointer;"><input type="checkbox" class="ts-req-check"${st.checked ? " checked" : ""} /> <b>${escHtml(p.name)}</b> <span style="color:#991b1b;">(স্টক: ${escHtml(p.stock)})</span>${orderedDate(p.name) ? ` <span style="color:#1d4ed8;font-weight:700;font-size:12px;">অর্ডার দেওয়া হয়েছে • ${escHtml(orderedDate(p.name))}</span>` : ""}</label>` +
           `<input type="number" class="ts-req-qty" min="0.01" step="any" value="${escHtml(st.qty)}" aria-label="পরিমাণ" style="width:80px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" />` +
           `<select class="ts-req-unit" aria-label="একক" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">${opts}</select>` +
         "</div>";
@@ -3718,7 +3761,8 @@
       if (t.id === "ts-req-search") return filterRequisition();
       if (t.id === "ts-req-all") {
         document.querySelectorAll("[data-req-id]").forEach((row) => {
-          if (row.style.display === "none") return;
+          // আগে অর্ডার দেওয়া পণ্য "সব বাছুন"-এ বাদ থাকে
+          if (row.style.display === "none" || (t.checked && orderedDate(row.getAttribute("data-req-name")))) return;
           row.querySelector(".ts-req-check").checked = t.checked;
           rememberRow(row);
         });
@@ -3764,7 +3808,7 @@
         const dropdownOptions = lowItems
           .map((p) => {
             const st = Number(p.stock ?? 0);
-            return `<option value="${escHtml(String(p.id))}">${escHtml(p.name)} (স্টক: ${st})</option>`;
+            return `<option value="${escHtml(String(p.id))}">${escHtml(p.name)} (স্টক: ${st})${orderedDate(p.name) ? " ✓ অর্ডার দেওয়া" : ""}</option>`;
           })
           .join("");
 
@@ -3772,7 +3816,7 @@
           .map((p) => {
             const st = Number(p.stock ?? 0);
             const safeId = String(p.id).replace(/'/g, "\\'");
-            return `<button type="button" data-lowstock-chip="${escHtml(p.name || "")}" onclick="window.createPOFromLowStock('${safeId}')" style="margin:3px 5px 0 0;padding:4px 9px;border-radius:999px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:600;cursor:pointer;">+ PO: ${escHtml(p.name)} (${st})</button>`;
+            return `<button type="button" data-lowstock-chip="${escHtml(p.name || "")}" onclick="window.createPOFromLowStock('${safeId}')" style="margin:3px 5px 0 0;padding:4px 9px;border-radius:999px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:600;cursor:pointer;">+ PO: ${escHtml(p.name)} (${st})${orderedDate(p.name) ? " ✓ অর্ডার দেওয়া" : ""}</button>`;
           })
           .join("");
 
@@ -3810,7 +3854,7 @@
         .map((p) => {
           const st = Number(p.stock ?? 0);
           const tag = isLowStock(p) ? ` [LOW: ${st}]` : ` (স্টক: ${st})`;
-          return `<option value="${escHtml(String(p.id))}">${escHtml(p.name)}${escHtml(tag)}</option>`;
+          return `<option value="${escHtml(String(p.id))}">${escHtml(p.name)}${escHtml(tag)}${orderedDate(p.name) ? " ✓ অর্ডার দেওয়া" : ""}</option>`;
         })
         .join("");
       if (prevProd) prodSel.value = prevProd;
@@ -3837,10 +3881,16 @@
               <td style="padding:8px;"><div><b>${escHtml(po.supplierName || "সাধারণ সাপ্লায়ার")}</b></div>${supMeta ? `<div style="font-size:11.5px;color:#64748b;">${escHtml(supMeta)}</div>` : ""}</td>
               <td style="padding:8px;"><b>${escHtml(po.qty)}</b> <span style="font-size:12px;color:#334155;">${escHtml(unitLabel)}</span></td>
               <td style="padding:8px;"><b>৳ ${totalVal.toLocaleString("en-US")}</b><div style="font-size:11px;color:#64748b;">দর: ৳ ${Number(po.unitCost || 0).toLocaleString("en-US")}</div></td>
-              <td style="padding:8px;"><span style="padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:${isRec ? "#dcfce7" : "#fef3c7"};color:${isRec ? "#166534" : "#92400e"};">${isRec ? "ক্রয়ে যুক্ত" : "পেন্ডিং PO"}</span></td>
+              <td style="padding:8px;"><span style="padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:${isRec ? "#dcfce7" : po.orderedAt ? "#dbeafe" : "#fef3c7"};color:${isRec ? "#166534" : po.orderedAt ? "#1d4ed8" : "#92400e"};">${isRec ? "ক্রয়ে যুক্ত" : po.orderedAt ? "অর্ডার দেওয়া হয়েছে" : "পেন্ডিং PO"}</span>
+                ${!isRec && po.orderedAt ? `<div style="font-size:11px;color:#64748b;margin-top:4px;">${escHtml([po.orderedAt, po.orderedBy].filter(Boolean).join(" • "))}</div>` : ""}
+                ${!isRec && askPOId === po.id ? `<div style="margin-top:6px;font-size:12px;font-weight:700;">গ্রুপে পাঠিয়েছেন?
+                  <button type="button" onclick="window.markPOOrdered('${safePoId}', true)" style="padding:3px 9px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;cursor:pointer;">হ্যাঁ</button>
+                  <button type="button" onclick="window.dismissPOAsk()" style="padding:3px 9px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer;">না</button></div>` : ""}
+              </td>
               <td style="padding:8px;text-align:right;white-space:nowrap;">
                 <button type="button" onclick="window.printPOOrder('${safePoId}')" style="padding:4px 8px;border:1px solid #0284c7;border-radius:6px;background:#f0f9ff;color:#0369a1;font-size:12px;font-weight:600;cursor:pointer;margin-right:4px;">প্রিন্ট / PDF</button>
                 ${!isRec ? `<button type="button" onclick="window.sendPOWhatsApp('${safePoId}')" style="padding:4px 8px;border:none;border-radius:6px;background:#15803d;color:#fff;font-size:12px;font-weight:600;cursor:pointer;margin-right:4px;">গ্রুপে পাঠান</button>` : ""}
+                ${!isRec ? `<button type="button" onclick="window.markPOOrdered('${safePoId}', ${!po.orderedAt})" style="padding:4px 8px;border:1px solid #1d4ed8;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:12px;cursor:pointer;margin-right:4px;">${po.orderedAt ? "চিহ্ন তুলুন" : "অর্ডার দিয়েছি"}</button>` : ""}
                 ${!isRec ? `<button type="button" onclick="window.convertPOToPurchase('${safePoId}')" style="padding:4px 8px;border:none;border-radius:6px;background:#15803d;color:#fff;font-size:12px;cursor:pointer;margin-right:4px;">ক্রয়ে নিন</button>` : ""}
                 <button type="button" onclick="window.deletePO('${safePoId}')" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#b91c1c;font-size:12px;cursor:pointer;">মুছুন</button>
               </td>
@@ -3988,6 +4038,9 @@
             document.getElementById(id).value = "";
           });
         }
+
+        const already = orderedDate(prod.name);
+        if (already && !window.confirm(`"${prod.name}" ${already} তারিখে অর্ডার দেওয়া হয়েছে, এখনো ক্রয়ে আসেনি। আবার PO করবেন?`)) return;
 
         const supObj = getSuppliersSafe().find((s) => s.name.toLowerCase() === supName.toLowerCase()) || {
           name: supName || "সাধারণ সাপ্লায়ার",
