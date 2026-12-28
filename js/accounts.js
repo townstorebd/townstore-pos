@@ -2259,6 +2259,79 @@
     }
   }
 
+  // ===== পেজ সাজানো: আলাদা ট্যাব, পুরো চওড়া, ফর্ম বামে ও তালিকা ডানে =====
+  const LAYOUT_TABS = [
+    ["buy", "ক্রয় ও স্টক"],
+    ["expense", "খরচ"],
+    ["customer", "গ্রাহকের বাকি"],
+    ["supplier", "সাপ্লায়ার বাকি"],
+    ["pnl", "লাভ-ক্ষতি"]
+  ];
+  let layoutTab = "buy";
+
+  function showLayoutTab(key) {
+    layoutTab = key;
+    document.querySelectorAll(".acct-tab").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === key));
+    document.querySelectorAll(".accounts-grid > .acc-card").forEach((c) => { c.style.display = c.getAttribute("data-tab") === key ? "" : "none"; });
+  }
+
+  function organizeLayout() {
+    const grid = document.querySelector(".accounts-grid");
+    if (!grid || document.querySelector(".acct-tabs")) return;
+
+    const style = document.createElement("style");
+    style.textContent =
+      ".page-container{max-width:1560px}" +
+      ".accounts-grid{display:block}" +
+      ".acct-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;border-bottom:2px solid #e2e8f0}" +
+      ".acct-tab{padding:9px 16px;border:none;background:none;font-family:inherit;font-weight:700;color:#475569;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}" +
+      ".acct-tab.active{color:#0f766e;border-bottom-color:#0f766e}" +
+      ".acct-two{display:grid;grid-template-columns:minmax(320px,440px) minmax(0,1fr);gap:20px;align-items:start}" +
+      ".acct-two>div{min-width:0}" +
+      ".acct-two>div>:first-child{margin-top:0}" +
+      ".acct-row+.acct-row{margin-top:18px;padding-top:14px;border-top:1px solid #e2e8f0}" +
+      "#panel-accounts .acc-table-wrap{max-height:60vh}" +
+      "@media (max-width:900px){.acct-two{grid-template-columns:minmax(0,1fr)}}";
+    document.head.appendChild(style);
+
+    const cardOf = (mountId) => $(mountId) && $(mountId).closest(".acc-card");
+    const tag = (card, key, title) => {
+      if (!card) return;
+      card.setAttribute("data-tab", key);
+      const h = card.querySelector(".acc-card-head h2");
+      if (h && title) h.textContent = title;
+    };
+    tag(cardOf("purchase-mount"), "buy", "ক্রয় ও বাল্ক প্যাকেট স্টক");
+    tag(cardOf("expense-mount"), "expense", "খরচ");
+    tag(cardOf("due-mount"), "customer", "গ্রাহকের বাকি ও হোম ডেলিভারি");
+    tag(cardOf("pnl-mount"), "pnl", "লাভ-ক্ষতির হিসাব");
+
+    const nav = document.createElement("div");
+    nav.className = "acct-tabs no-print";
+    nav.innerHTML = LAYOUT_TABS.map(([k, label]) => '<button type="button" class="acct-tab" data-tab="' + k + '">' + label + "</button>").join("");
+    nav.addEventListener("click", (e) => {
+      const b = e.target.closest(".acct-tab");
+      if (b) showLayoutTab(b.getAttribute("data-tab"));
+    });
+    grid.parentNode.insertBefore(nav, grid);
+  }
+
+  // অংশগুলো সারি ধরে দুই কলামে বসায়; উপাদান সরানো হয় শুধু, তাই বাটনগুলো আগের মতোই কাজ করে
+  function twoColumns(host, rows) {
+    if (!host) return;
+    const built = rows.map(([left, right]) => {
+      const row = document.createElement("div");
+      row.className = "acct-row acct-two";
+      [left, right].forEach((list) => {
+        const col = document.createElement("div");
+        list.forEach((el) => { if (el) col.appendChild(el); });
+        row.appendChild(col);
+      });
+      return row;
+    });
+    built.forEach((row) => host.appendChild(row));
+  }
+
   // ===== সাপ্লায়ার বাকি ও পেমেন্ট =====
   const supReport = { from: "", to: "", name: "" };
   let supPayKey = ""; // যে সাপ্লায়ারের পরিশোধ ফর্ম খোলা
@@ -2376,6 +2449,8 @@
       card = document.createElement("article");
       card.className = "acc-card";
       card.id = "supplier-pay-card";
+      card.setAttribute("data-tab", "supplier");
+      card.style.display = layoutTab === "supplier" ? "" : "none";
       dueCard.parentNode.insertBefore(card, dueCard);
     }
     if (!supReport.from) {
@@ -2433,7 +2508,31 @@
           names.map((n) => '<option value="' + escapeHtml(n) + '"' + (n === supReport.name ? " selected" : "") + ">" + escapeHtml(n) + "</option>").join("") + "</select></div>" +
       "</div>" +
       '<div style="margin-top:8px;font-weight:700;">' + sumText + "</div>" +
-      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>সাপ্লায়ার</th><th>টাকা</th><th>মাধ্যম</th><th></th></tr></thead><tbody>' + payRows + "</tbody></table></div>";
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>সাপ্লায়ার</th><th>টাকা</th><th>মাধ্যম</th><th></th></tr></thead><tbody>' + payRows + "</tbody></table></div>" +
+      '<h3 class="acc-subhead sup-detail-head">বাকির বিস্তারিত</h3>' +
+      '<div class="acc-table-wrap sup-detail"><table class="acc-table"><thead><tr><th>তারিখ</th><th>সাপ্লায়ার</th><th>বিবরণ</th><th>বাকি</th></tr></thead><tbody>' +
+        (dues.filter((d) => d.direction === "payable" && toNumber(d.balance, 2) > 0).map((d) =>
+          "<tr><td>" + escapeHtml(d.date) + "</td><td>" + escapeHtml(d.partyName) + "</td><td>" + escapeHtml(d.note || "") + '</td><td class="neg-val">' + formatMoney(d.balance) + "</td></tr>"
+        ).join("") || '<tr><td colspan="4" class="empty-cell">কোনো বাকি নেই</td></tr>') +
+      "</tbody></table></div>" +
+      '<h3 class="acc-subhead sup-add-head">পুরোনো বা অন্য বাকি যোগ করুন</h3>' +
+      '<form id="sup-add-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="sup-add-name">সাপ্লায়ার</label><input id="sup-add-name" list="acc-supplier-list" type="text" autocomplete="off" required /></div>' +
+        '<div class="acc-field"><label for="sup-add-amt">বাকি টাকা (৳)</label><input id="sup-add-amt" type="text" inputmode="decimal" required /></div>' +
+        '<div class="acc-field"><label for="sup-add-date">তারিখ</label><input id="sup-add-date" type="date" value="' + todayISO() + '" required /></div>' +
+        '<div class="acc-field"><label for="sup-add-note">বিবরণ</label><input id="sup-add-note" type="text" placeholder="ঐচ্ছিক" /></div>' +
+        '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm outline">বাকি যোগ করুন</button></div>' +
+      "</form>";
+
+    const pick = (sel) => card.querySelector(sel);
+    const all$ = Array.from(card.children);
+    const reportStart = all$.findIndex((el) => el.tagName === "H3");
+    const detailStart = all$.indexOf(pick(".sup-detail-head"));
+    const addStart = all$.indexOf(pick(".sup-add-head"));
+    twoColumns(card, [[
+      all$.slice(1, reportStart).concat(all$.slice(addStart)),
+      all$.slice(detailStart, addStart).concat(all$.slice(reportStart, detailStart))
+    ]]);
 
     const say = (text, ok) => {
       const el = $("sup-pay-msg");
@@ -2461,6 +2560,20 @@
     });
     [["sup-from", "from"], ["sup-to", "to"], ["sup-name", "name"]].forEach(([id, field]) => {
       $(id)?.addEventListener("change", (e) => { supReport[field] = e.target.value; renderSupplierMount(); });
+    });
+    $("sup-add-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const res = addDue({
+        date: $("sup-add-date").value,
+        partyType: "supplier",
+        direction: "payable",
+        partyName: $("sup-add-name").value,
+        amount: $("sup-add-amt").value,
+        note: $("sup-add-note").value,
+        paymentMethod: "বাকি"
+      });
+      if (!res.ok) return say(res.message);
+      renderAll();
     });
     card.querySelectorAll(".sup-pay-cancel").forEach((btn) => btn.addEventListener("click", () => {
       if (!window.confirm("এই পেমেন্টটি বাতিল করবেন? টাকা আবার বাকিতে যোগ হবে।")) return;
@@ -2616,6 +2729,18 @@
       "</form>" +
       '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>পণ্য</th><th>তৈরি প্যাকেট</th><th>বাল্কে বাকি</th></tr></thead><tbody>' + bulkRows + "</tbody></table></div>"
     );
+
+    const buy = $("purchase-mount");
+    if (buy) {
+      const q = (sel) => buy.querySelector(":scope > " + sel);
+      const tables = buy.querySelectorAll(":scope > .acc-table-wrap");
+      const hr = q("hr");
+      const bulkHead = q("h3");
+      const bulk = q("#bulk-form");
+      const purForm0 = q("#pur-form");
+      hr?.remove();
+      twoColumns(buy, [[[purForm0], [tables[0]]], [[bulkHead, bulk], [tables[1]]]]);
+    }
 
     const supInput = $("pur-sup");
     const supAddrInput = $("pur-sup-addr");
@@ -2787,6 +2912,12 @@
       chargeHtml
     );
 
+    const exp = $("expense-mount");
+    if (exp) {
+      const kids = Array.from(exp.children);
+      twoColumns(exp, [[kids.slice(0, 1), kids.slice(1)]]);
+    }
+
     const expForm = $("exp-form");
     if (expForm) {
       expForm.addEventListener("submit", function (e) {
@@ -2838,7 +2969,7 @@
       "</tr>"
     ).join("") || '<tr><td colspan="4" class="empty-cell">কোনো গ্রাহকের বকেয়া নেই</td></tr>';
 
-    const recentDueRows = dues.slice(0, 10).map((d) => {
+    const recentDueRows = dues.filter((d) => d.direction !== "payable").slice(0, 30).map((d) => {
       const dirLabel = d.direction === "payable" ? "সাপ্লায়ারকে দেবো" : "গ্রাহকের কাছে পাবো";
       const settled = d.balance <= 0;
       const pmBadge = d.paymentMethod ? '<div class="muted-sub">' + escapeHtml(d.paymentMethod) + "</div>" : "";
@@ -2855,8 +2986,8 @@
     renderMount("due-mount",
       '<form id="due-form" class="acc-form-grid">' +
         '<div class="acc-field"><label for="due-date">তারিখ</label><input id="due-date" type="date" value="' + todayISO() + '" required /></div>' +
-        '<div class="acc-field"><label for="due-dir">ধরন</label><select id="due-dir"><option value="receivable">গ্রাহকের কাছে পাবো / ডেলিভারি</option><option value="payable">সাপ্লায়ারকে দেবো</option></select></div>' +
-        '<div class="acc-field"><label for="due-name">নাম</label><input id="due-name" type="text" placeholder="কাস্টমার বা সাপ্লায়ারের নাম" required /></div>' +
+        '<input id="due-dir" type="hidden" value="receivable" />' +
+        '<div class="acc-field"><label for="due-name">নাম</label><input id="due-name" type="text" placeholder="কাস্টমারের নাম" required /></div>' +
         '<div class="acc-field"><label for="due-phone">ফোন</label><input id="due-phone" type="text" inputmode="tel" placeholder="01XXXXXXXXX" /></div>' +
         '<div class="acc-field"><label for="due-amt">বাকি / ডেলিভারি টাকা (৳)</label><input id="due-amt" type="text" inputmode="decimal" placeholder="0" required /></div>' +
         '<div class="acc-field"><label for="due-pm">পেমেন্ট মাধ্যম</label><select id="due-pm">' + pmOptions + "</select></div>" +
@@ -2906,6 +3037,12 @@
         to: activeStatementState.toDate
       });
       renderCustomerStatementPanel(activeStatementState);
+    }
+
+    const due = $("due-mount");
+    if (due) {
+      const kids = Array.from(due.children);
+      twoColumns(due, [[kids.slice(0, 1), kids.slice(1)]]);
     }
 
     let activeSettleContext = null;
@@ -3336,8 +3473,10 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     loadAllState();
+    organizeLayout();
     bindControls();
     renderAll();
+    showLayoutTab(layoutTab);
   });
 
   window.addEventListener("storage", function (e) {
