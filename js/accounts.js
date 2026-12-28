@@ -3743,7 +3743,7 @@
           '<input id="ts-req-search" type="search" placeholder="পণ্য খুঁজুন..." style="flex:1;min-width:180px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />' +
           '<label style="font-size:13px;font-weight:600;cursor:pointer;"><input type="checkbox" id="ts-req-all" /> দেখানো সব বাছুন</label>' +
         "</div>" +
-        '<div id="ts-req-list" style="max-height:320px;overflow-y:auto;border-top:1px solid #e2e8f0;"></div>' +
+        '<div id="ts-req-list" style="max-height:320px;overflow-y:auto;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));column-gap:28px;align-content:start;"></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;">' +
           '<button type="button" id="ts-req-send" style="padding:9px 14px;border:none;border-radius:8px;background:#15803d;color:#fff;font-weight:700;cursor:pointer;">WhatsApp-এ পাঠান</button>' +
           '<button type="button" id="ts-req-copy" style="padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font-weight:600;cursor:pointer;">লেখা কপি করুন</button>' +
@@ -3782,7 +3782,18 @@
         '<div style="overflow-x:auto;margin-top:12px;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">PO নং ও তারিখ</th><th style="padding:8px;">পণ্য ও নোট</th><th style="padding:8px;">সাপ্লায়ার তথ্য</th><th style="padding:8px;">পরিমাণ ও একক</th><th style="padding:8px;">মোট</th><th style="padding:8px;">স্ট্যাটাস</th><th style="padding:8px;text-align:right;">অ্যাকশন / প্রিন্ট</th></tr></thead><tbody id="ts-po-tbody"></tbody></table></div>' +
       "</div>";
 
-    anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+    // ইনভেন্টরি প্যানেলের ভেতরে বসে, যাতে ওপরের বক্সগুলোর সমান চওড়া থাকে
+    const host = document.getElementById("panel-inventory-stock");
+    if (host) {
+      wrap.style.padding = "0";
+      wrap.style.margin = "14px 0 0";
+      wrap.style.maxWidth = "none";
+      wrap.style.background = "none";
+      wrap.style.border = "none";
+      host.appendChild(wrap);
+    } else {
+      anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+    }
   }
 
   window.toggleLowStockPanel = function () {
