@@ -1900,6 +1900,11 @@
       dueAmount: dueAmt,
       note: String(opts.note || "").trim()
     };
+    if (paid > 0) {
+      entry.paymentMethod = normalizePaymentLabel(opts.paymentMethod);
+      entry.paymentRef = String(opts.paymentRef || "").trim();
+      entry.paidBy = typeof currentUserName === "function" ? currentUserName() : "";
+    }
     purchases.unshift(entry);
 
     if (dueAmt > 0) {
@@ -2254,6 +2259,216 @@
     }
   }
 
+  // ===== সাপ্লায়ার বাকি ও পেমেন্ট =====
+  const supReport = { from: "", to: "", name: "" };
+  let supPayKey = ""; // যে সাপ্লায়ারের পরিশোধ ফর্ম খোলা
+
+  const supKeyOf = (name) => String(name || "").trim().toLowerCase();
+
+  // ক্রয়ের বর্তমান অবস্থা: পরে পরিশোধ করা টাকাও ধরা হয়
+  function purchaseStatusCell(p) {
+    const due = dues.find((d) => d.refId === p.id && d.direction === "payable");
+    const left = due ? toNumber(due.balance, 2) : toNumber(p.dueAmount, 2);
+    if (left <= 0) return '<td class="pos-val">পেইড</td>';
+    const paidSome = toNumber(p.paidAmount, 2) > 0 || (due && toNumber(due.paid, 2) > 0);
+    return '<td class="neg-val">' + (paidSome ? "আংশিক • " : "") + "বাকি " + formatMoney(left) + "</td>";
+  }
+
+  function supplierBalances() {
+    const map = new Map();
+    dues.forEach((d) => {
+      if (d.direction !== "payable" || !(toNumber(d.balance, 2) > 0)) return;
+      const key = supKeyOf(d.partyName);
+      const row = map.get(key) || { key: key, name: d.partyName, total: 0, count: 0, oldest: d.date };
+      row.total += toNumber(d.balance, 2);
+      row.count += 1;
+      if (d.date < row.oldest) row.oldest = d.date;
+      map.set(key, row);
+    });
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }
+
+  // পুরোনো বাকি থেকে আগে কাটে
+  function paySupplier(key, opts) {
+    const open = dues
+      .filter((d) => d.direction === "payable" && toNumber(d.balance, 2) > 0 && supKeyOf(d.partyName) === key)
+      .reverse()
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const total = open.reduce((t, d) => t + toNumber(d.balance, 2), 0);
+    const amount = Math.round(toNumber(opts.amount, 2));
+    if (!open.length) return { ok: false, message: "এই সাপ্লায়ারের কোনো বাকি নেই।" };
+    if (amount <= 0) return { ok: false, message: "সঠিক টাকা লিখুন।" };
+    if (amount > total) return { ok: false, message: "বাকির চেয়ে বেশি দেওয়া যাবে না (বাকি " + formatMoney(total) + ")।" };
+
+    const batch = "PAY-" + Date.now();
+    const method = normalizePaymentLabel(opts.method);
+    const date = opts.date || todayISO();
+    let left = amount;
+    open.forEach((d) => {
+      if (left <= 0) return;
+      const cut = Math.min(toNumber(d.balance, 2), left);
+      left -= cut;
+      d.paid = Math.round(toNumber(d.paid, 2) + cut);
+      d.balance = Math.max(0, Math.round(d.amount - d.paid));
+      d.status = d.balance <= 0 ? "paid" : "partial";
+      d.paymentMethod = method;
+      d.settledAt = date;
+      if (!Array.isArray(d.payments)) d.payments = [];
+      d.payments.push({
+        batch: batch,
+        date: date,
+        amount: cut,
+        method: method,
+        splits: [{ method: method, amount: cut }],
+        ref: String(opts.ref || "").trim(),
+        by: typeof currentUserName === "function" ? currentUserName() : ""
+      });
+    });
+    saveAccountsState();
+    return { ok: true, amount: amount, method: method };
+  }
+
+  // ভুল পরিশোধ বাতিল: টাকা আবার বাকিতে ফেরে
+  function cancelSupplierPayment(batch) {
+    dues.forEach((d) => {
+      if (!Array.isArray(d.payments)) return;
+      const mine = d.payments.filter((p) => p.batch === batch);
+      if (!mine.length) return;
+      d.payments = d.payments.filter((p) => p.batch !== batch);
+      d.paid = Math.max(0, Math.round(toNumber(d.paid, 2) - mine.reduce((t, p) => t + p.amount, 0)));
+      d.balance = Math.max(0, Math.round(d.amount - d.paid));
+      d.status = d.balance <= 0 ? "paid" : d.paid > 0 ? "partial" : "due";
+      const last = d.payments[d.payments.length - 1];
+      d.paymentMethod = last ? last.method : "বাকি";
+      if (!last) delete d.settledAt;
+    });
+    saveAccountsState();
+  }
+
+  function supplierPaymentRows() {
+    const rows = [];
+    const batches = new Map();
+    purchases.forEach((p) => {
+      if (!(toNumber(p.paidAmount, 2) > 0)) return;
+      rows.push({ date: p.date, name: p.supplierName, amount: toNumber(p.paidAmount, 2), method: p.paymentMethod || "মাধ্যম লেখা নেই", ref: p.paymentRef || "", by: p.paidBy || "", note: "ক্রয়ের সময় • " + p.productName, batch: "" });
+    });
+    dues.forEach((d) => {
+      if (d.direction !== "payable" || !Array.isArray(d.payments)) return;
+      d.payments.forEach((p) => {
+        const splits = Array.isArray(p.splits) && p.splits.length ? p.splits : [{ method: p.method, amount: p.amount }];
+        splits.forEach((sp) => {
+          const id = p.batch ? p.batch + "|" + sp.method : "";
+          if (id && batches.has(id)) { batches.get(id).amount += toNumber(sp.amount, 2); return; }
+          const row = { date: p.date, name: d.partyName, amount: toNumber(sp.amount, 2), method: sp.method, ref: p.ref || "", by: p.by || "", note: "বাকি পরিশোধ", batch: p.batch || "" };
+          if (id) batches.set(id, row);
+          rows.push(row);
+        });
+      });
+    });
+    return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+
+  function renderSupplierMount() {
+    let card = $("supplier-pay-card");
+    if (!card) {
+      const dueCard = $("due-mount") && $("due-mount").closest(".acc-card");
+      if (!dueCard) return;
+      card = document.createElement("article");
+      card.className = "acc-card";
+      card.id = "supplier-pay-card";
+      dueCard.parentNode.insertBefore(card, dueCard);
+    }
+    if (!supReport.from) {
+      supReport.to = todayISO();
+      supReport.from = supReport.to.slice(0, 8) + "01";
+    }
+
+    const balances = supplierBalances();
+    const grand = balances.reduce((t, r) => t + r.total, 0);
+    const open = balances.find((r) => r.key === supPayKey);
+
+    const balRows = balances.map((r) =>
+      "<tr><td><b>" + escapeHtml(r.name) + '</b><div class="muted-sub">' + r.count + "টি বাকি • পুরোনো " + escapeHtml(r.oldest) + "</div></td>" +
+      '<td class="neg-val"><b>' + formatMoney(r.total) + "</b></td>" +
+      '<td><button type="button" class="btn-sm sup-pay-open" data-key="' + escapeHtml(r.key) + '">পরিশোধ</button></td></tr>'
+    ).join("") || '<tr><td colspan="3" class="empty-cell">কোনো সাপ্লায়ারের বাকি নেই</td></tr>';
+
+    const methodOptions = SETTLE_METHODS.map((m) => '<option value="' + escapeHtml(m) + '">' + escapeHtml(m) + "</option>").join("");
+    const payForm = !open ? "" :
+      '<form id="sup-pay-form" class="acc-form-grid" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:10px 0;">' +
+        '<div class="acc-field acc-span-full"><b>' + escapeHtml(open.name) + "</b> — মোট বাকি " + formatMoney(open.total) + "</div>" +
+        '<div class="acc-field"><label for="sup-pay-date">তারিখ</label><input id="sup-pay-date" type="date" value="' + todayISO() + '" required /></div>' +
+        '<div class="acc-field"><label for="sup-pay-amt">টাকা (৳)</label><input id="sup-pay-amt" type="text" inputmode="decimal" placeholder="' + open.total + '" required /></div>' +
+        '<div class="acc-field"><label for="sup-pay-method">মাধ্যম</label><select id="sup-pay-method">' + methodOptions + "</select></div>" +
+        '<div class="acc-field"><label for="sup-pay-ref">রেফারেন্স (ঐচ্ছিক)</label><input id="sup-pay-ref" type="text" placeholder="চেক নং / ট্রানজেকশন আইডি / কার হাতে" /></div>' +
+        '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">পরিশোধ সেভ করুন</button> <button type="button" class="btn-sm outline" id="sup-pay-close">বন্ধ করুন</button></div>' +
+      "</form>";
+
+    const all = supplierPaymentRows();
+    const names = Array.from(new Set(all.map((r) => r.name))).sort();
+    const shown = all.filter((r) => r.date >= supReport.from && r.date <= supReport.to && (!supReport.name || r.name === supReport.name));
+    const sums = new Map([["ক্যাশ", 0], ["ব্যাংক", 0]]);
+    shown.forEach((r) => sums.set(r.method, (sums.get(r.method) || 0) + r.amount));
+    const sumText = Array.from(sums.entries()).map(([m, v]) => escapeHtml(m) + ": " + formatMoney(v)).join(" • ") +
+      " • মোট: " + formatMoney(shown.reduce((t, r) => t + r.amount, 0));
+    const payRows = shown.map((r) =>
+      "<tr><td>" + escapeHtml(r.date) + "</td>" +
+      "<td><b>" + escapeHtml(r.name) + '</b><div class="muted-sub">' + escapeHtml(r.note) + "</div></td>" +
+      "<td>" + formatMoney(r.amount) + "</td>" +
+      "<td>" + escapeHtml(r.method) + '<div class="muted-sub">' + escapeHtml([r.ref, r.by].filter(Boolean).join(" • ")) + "</div></td>" +
+      "<td>" + (r.batch ? '<button type="button" class="btn-sm outline sup-pay-cancel" data-batch="' + escapeHtml(r.batch) + '">বাতিল</button>' : "") + "</td></tr>"
+    ).join("") || '<tr><td colspan="5" class="empty-cell">এই সময়ে কোনো পেমেন্ট নেই</td></tr>';
+
+    card.innerHTML =
+      '<div class="acc-card-head"><h2>সাপ্লায়ার বাকি ও পেমেন্ট</h2></div>' +
+      "<div><b>মোট দেনা: " + formatMoney(grand) + "</b></div>" +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>সাপ্লায়ার</th><th>বাকি</th><th></th></tr></thead><tbody>' + balRows + "</tbody></table></div>" +
+      payForm +
+      '<div id="sup-pay-msg" class="inline-msg"></div>' +
+      '<h3 class="acc-subhead" style="margin-top:14px;">পেমেন্ট রিপোর্ট</h3>' +
+      '<div class="acc-form-grid">' +
+        '<div class="acc-field"><label for="sup-from">থেকে</label><input id="sup-from" type="date" value="' + supReport.from + '" /></div>' +
+        '<div class="acc-field"><label for="sup-to">পর্যন্ত</label><input id="sup-to" type="date" value="' + supReport.to + '" /></div>' +
+        '<div class="acc-field"><label for="sup-name">সাপ্লায়ার</label><select id="sup-name"><option value="">সবাই</option>' +
+          names.map((n) => '<option value="' + escapeHtml(n) + '"' + (n === supReport.name ? " selected" : "") + ">" + escapeHtml(n) + "</option>").join("") + "</select></div>" +
+      "</div>" +
+      '<div style="margin-top:8px;font-weight:700;">' + sumText + "</div>" +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>সাপ্লায়ার</th><th>টাকা</th><th>মাধ্যম</th><th></th></tr></thead><tbody>' + payRows + "</tbody></table></div>";
+
+    const say = (text, ok) => {
+      const el = $("sup-pay-msg");
+      if (el) { el.textContent = text; el.style.color = ok ? "var(--gr)" : "var(--rd)"; }
+    };
+    card.querySelectorAll(".sup-pay-open").forEach((btn) => btn.addEventListener("click", () => {
+      supPayKey = btn.getAttribute("data-key");
+      renderSupplierMount();
+      $("sup-pay-amt")?.focus();
+    }));
+    $("sup-pay-close")?.addEventListener("click", () => { supPayKey = ""; renderSupplierMount(); });
+    $("sup-pay-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const opts = { date: $("sup-pay-date").value, amount: $("sup-pay-amt").value, method: $("sup-pay-method").value, ref: $("sup-pay-ref").value };
+      const amount = Math.round(toNumber(opts.amount, 2));
+      if (amount > 0 && amount <= open.total && !window.confirm(open.name + " — " + opts.method + " " + formatMoney(amount) + " পরিশোধ সেভ করবেন?")) return;
+      const res = paySupplier(supPayKey, opts);
+      if (!res.ok) return say(res.message);
+      supPayKey = "";
+      // রিপোর্টের বাইরের তারিখ হলেও যেন দেখা যায়
+      if (opts.date < supReport.from) supReport.from = opts.date;
+      if (opts.date > supReport.to) supReport.to = opts.date;
+      renderAll();
+      say("সংরক্ষিত: " + res.method + " " + formatMoney(res.amount), true);
+    });
+    [["sup-from", "from"], ["sup-to", "to"], ["sup-name", "name"]].forEach(([id, field]) => {
+      $(id)?.addEventListener("change", (e) => { supReport[field] = e.target.value; renderSupplierMount(); });
+    });
+    card.querySelectorAll(".sup-pay-cancel").forEach((btn) => btn.addEventListener("click", () => {
+      if (!window.confirm("এই পেমেন্টটি বাতিল করবেন? টাকা আবার বাকিতে যোগ হবে।")) return;
+      cancelSupplierPayment(btn.getAttribute("data-batch"));
+      renderAll();
+    }));
+  }
+
   function renderPurchaseAndBulkMount() {
     const SUPPLIERS_KEY = "ts_suppliers_v1";
 
@@ -2357,7 +2572,7 @@
         "<td><b>" + escapeHtml(p.productName) + '</b><div class="muted-sub">' + escapeHtml(supMeta) + "</div></td>" +
         "<td>" + formatQty(p.qty) + "</td>" +
         "<td>" + formatMoney(p.totalCost) + "</td>" +
-        '<td class="' + (p.dueAmount > 0 ? "neg-val" : "pos-val") + '">' + (p.dueAmount > 0 ? "বাকি " + formatMoney(p.dueAmount) : "পেইড") + "</td>" +
+        purchaseStatusCell(p) +
         '<td><button type="button" class="btn-sm pur-del" data-id="' + escapeHtml(p.id) + '">মুছুন</button></td>' +
       "</tr>";
     }).join("") || '<tr><td colspan="6" class="empty-cell">কোনো ক্রয় এন্ট্রি নেই</td></tr>';
@@ -2383,6 +2598,8 @@
         '<div class="acc-field"><label for="pur-sup-addr">সাপ্লায়ারের ঠিকানা</label><input id="pur-sup-addr" type="text" placeholder="ঠিকানা..." /></div>' +
         '<div class="acc-field"><label for="pur-sup-phone">সাপ্লায়ারের ফোন নম্বর</label><input id="pur-sup-phone" type="text" inputmode="tel" placeholder="01XXXXXXXXX" /></div>' +
         '<div class="acc-field"><label for="pur-paid">পরিশোধ (৳)</label><input id="pur-paid" type="text" inputmode="decimal" placeholder="বাকি থাকলে কম দিন" /></div>' +
+        '<div class="acc-field"><label for="pur-pm">পরিশোধের মাধ্যম</label><select id="pur-pm">' + SETTLE_METHODS.map((m) => '<option value="' + escapeHtml(m) + '">' + escapeHtml(m) + "</option>").join("") + "</select></div>" +
+        '<div class="acc-field"><label for="pur-ref">রেফারেন্স (ঐচ্ছিক)</label><input id="pur-ref" type="text" placeholder="চেক নং / ট্রানজেকশন আইডি / কার হাতে" /></div>' +
         '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">ক্রয় যুক্ত করুন</button><span id="pur-msg" class="inline-msg"></span></div>' +
       "</form>" +
       '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>পণ্য</th><th>পরিমাণ</th><th>মোট</th><th>অবস্থা</th><th></th></tr></thead><tbody>' + purRows + "</tbody></table></div>" +
@@ -2450,7 +2667,9 @@
           supplierName: supName,
           supplierAddress: supAddr,
           supplierPhone: supPhone,
-          paidAmount: paid
+          paidAmount: paid,
+          paymentMethod: $("pur-pm") ? $("pur-pm").value : "ক্যাশ",
+          paymentRef: $("pur-ref") ? $("pur-ref").value : ""
         });
         if (!res.ok) {
           if ($("pur-msg")) { $("pur-msg").textContent = res.message; $("pur-msg").style.color = "var(--rd)"; }
@@ -3082,6 +3301,7 @@
     renderPurchaseAndBulkMount();
     renderExpenseMount();
     renderDueMount();
+    renderSupplierMount();
     renderPnlMount();
     renderSalesReportPanel();
     renderInventoryStockPanel();
