@@ -2286,10 +2286,14 @@
       ".acct-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;border-bottom:2px solid #e2e8f0}" +
       ".acct-tab{padding:9px 16px;border:none;background:none;font-family:inherit;font-weight:700;color:#475569;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}" +
       ".acct-tab.active{color:#0f766e;border-bottom-color:#0f766e}" +
-      ".acct-two{display:grid;grid-template-columns:minmax(320px,440px) minmax(0,1fr);gap:20px;align-items:start}" +
-      ".acct-two>div{min-width:0}" +
-      ".acct-two>div>:first-child{margin-top:0}" +
-      ".acct-row+.acct-row{margin-top:18px;padding-top:14px;border-top:1px solid #e2e8f0}" +
+      ".acct-two{display:grid;grid-template-columns:minmax(320px,440px) minmax(0,1fr);gap:14px;align-items:stretch}" +
+      ".acct-row+.acct-row{margin-top:14px}" +
+      ".acct-box{min-width:0;display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px}" +
+      ".acct-box>*{flex-shrink:0;margin:0!important}" +
+      ".acct-box>.acct-title{font-size:1.05rem;line-height:1.5;padding-bottom:8px;border-bottom:1px solid #e2e8f0}" +
+      ".acct-box>.acc-subhead:not(.acct-title){margin-top:8px!important}" +
+      ".accounts-grid>.acc-card[data-tab]:not([data-tab=pnl]){background:none;border:none;padding:0}" +
+      ".accounts-grid>.acc-card[data-tab]:not([data-tab=pnl])>.acc-card-head{display:none}" +
       "#panel-accounts .acc-table-wrap{max-height:60vh}" +
       "@media (max-width:900px){.acct-two{grid-template-columns:minmax(0,1fr)}}";
     document.head.appendChild(style);
@@ -2316,16 +2320,22 @@
     grid.parentNode.insertBefore(nav, grid);
   }
 
-  // অংশগুলো সারি ধরে দুই কলামে বসায়; উপাদান সরানো হয় শুধু, তাই বাটনগুলো আগের মতোই কাজ করে
+  // প্রতিটি সারিতে পাশাপাশি দুটো সমান উচ্চতার বক্স; উপাদান সরানো হয় শুধু, তাই বাটনগুলো আগের মতোই কাজ করে
+  // rows: [[বামের শিরোনাম, উপাদান], [ডানের শিরোনাম, উপাদান]]
   function twoColumns(host, rows) {
     if (!host) return;
-    const built = rows.map(([left, right]) => {
+    const built = rows.map((boxes) => {
       const row = document.createElement("div");
       row.className = "acct-row acct-two";
-      [left, right].forEach((list) => {
-        const col = document.createElement("div");
-        list.forEach((el) => { if (el) col.appendChild(el); });
-        row.appendChild(col);
+      boxes.forEach(([title, list]) => {
+        const box = document.createElement("div");
+        box.className = "acct-box";
+        const head = document.createElement("h3");
+        head.className = "acct-title";
+        head.textContent = title;
+        box.appendChild(head);
+        list.forEach((el) => { if (el) box.appendChild(el); });
+        row.appendChild(box);
       });
       return row;
     });
@@ -2524,15 +2534,17 @@
         '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm outline">বাকি যোগ করুন</button></div>' +
       "</form>";
 
-    const pick = (sel) => card.querySelector(sel);
-    const all$ = Array.from(card.children);
-    const reportStart = all$.findIndex((el) => el.tagName === "H3");
-    const detailStart = all$.indexOf(pick(".sup-detail-head"));
-    const addStart = all$.indexOf(pick(".sup-add-head"));
-    twoColumns(card, [[
-      all$.slice(1, reportStart).concat(all$.slice(addStart)),
-      all$.slice(detailStart, addStart).concat(all$.slice(reportStart, detailStart))
-    ]]);
+    const kids = Array.from(card.children);
+    const at = (sel) => kids.indexOf(card.querySelector(sel));
+    const report = kids.findIndex((el) => el.tagName === "H3");
+    const detail = at(".sup-detail-head");
+    const add = at(".sup-add-head");
+    kids[0].remove(); // কার্ডের পুরোনো শিরোনাম; এখন বক্সের শিরোনাম আছে
+    [report, detail, add].forEach((i) => kids[i].remove());
+    twoColumns(card, [
+      [["সাপ্লায়ার বাকি ও পেমেন্ট", kids.slice(1, report)], ["বাকির বিস্তারিত", kids.slice(detail + 1, add)]],
+      [["পুরোনো বা অন্য বাকি যোগ করুন", kids.slice(add + 1)], ["পেমেন্ট রিপোর্ট", kids.slice(report + 1, detail)]]
+    ]);
 
     const say = (text, ok) => {
       const el = $("sup-pay-msg");
@@ -2739,7 +2751,11 @@
       const bulk = q("#bulk-form");
       const purForm0 = q("#pur-form");
       hr?.remove();
-      twoColumns(buy, [[[purForm0], [tables[0]]], [[bulkHead, bulk], [tables[1]]]]);
+      bulkHead?.remove();
+      twoColumns(buy, [
+        [["নতুন ক্রয়", [purForm0]], ["ক্রয়ের তালিকা", [tables[0]]]],
+        [["বাল্ক → প্যাকেট স্টক", [bulk]], ["বাল্ক স্টকের তালিকা", [tables[1]]]]
+      ]);
     }
 
     const supInput = $("pur-sup");
@@ -2915,7 +2931,7 @@
     const exp = $("expense-mount");
     if (exp) {
       const kids = Array.from(exp.children);
-      twoColumns(exp, [[kids.slice(0, 1), kids.slice(1)]]);
+      twoColumns(exp, [[["নতুন খরচ", kids.slice(0, 1)], ["খরচের তালিকা", kids.slice(1)]]]);
     }
 
     const expForm = $("exp-form");
@@ -3042,7 +3058,10 @@
     const due = $("due-mount");
     if (due) {
       const kids = Array.from(due.children);
-      twoColumns(due, [[kids.slice(0, 1), kids.slice(1)]]);
+      const custHead = due.querySelector(":scope > h3"); // "কাস্টমারভিত্তিক মোট বকেয়া" এখন বক্সের শিরোনাম
+      const title = custHead ? custHead.textContent : "বকেয়া";
+      custHead?.remove();
+      twoColumns(due, [[["নতুন বাকি / হোম ডেলিভারি", kids.slice(0, 1)], [title, kids.slice(1).filter((el) => el !== custHead)]]]);
     }
 
     let activeSettleContext = null;
