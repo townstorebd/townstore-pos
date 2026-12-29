@@ -145,6 +145,7 @@
       font-weight: 600;
     }
   </style>
+  <link rel="stylesheet" href="css/header.css" />
 </head>
 <body>
   <!-- লগইন ওভারলে -->
@@ -167,20 +168,15 @@
     </div>
   </div>
 
-  <header class="top-nav">
-    <div class="brand-wrap">
-      <b>TownStore</b>
-      <span class="sub-badge">POS &amp; হিসাব</span>
-    </div>
-    <nav class="nav-actions" aria-label="প্রধান মেনু">
-      <a href="index.html" class="nav-btn" data-admin-only="true">পণ্য ও বারকোড</a>
-      <a href="pos.html" class="nav-btn active">POS সেল</a>
-      <a href="accounts.html" class="nav-btn" data-admin-only="true">ক্রয়, খরচ ও বাকি</a>
+  <header id="ts-bar" class="top-nav">
+    <a class="ts-logo" href="pos.html"><img src="images/townstore-png1.png" alt="TownStore" width="159" height="38" /></a>
+    <nav class="ts-nav nav-actions" aria-label="প্রধান মেনু">
+      <a href="index.html" class="nav-btn ts-tab" data-admin-only="true">পণ্য ও বারকোড</a>
+      <a href="pos.html" class="nav-btn ts-tab active">POS সেল</a>
+      <a href="accounts.html" class="nav-btn ts-tab" data-admin-only="true">ক্রয়, খরচ ও বাকি</a>
     </nav>
-    <div class="meta">
-      <span id="inv"></span>
-      <span>·</span>
-      <span id="dt"></span>
+    <div class="ts-right">
+      <span><span id="inv"></span> · <span id="dt"></span></span>
       <div id="user-session-bar" class="user-session-bar" style="display: none;">
         <span id="current-user-label" class="user-badge"></span>
         <button type="button" id="ts-logout-btn" class="logout-mini-btn">লগআউট</button>
