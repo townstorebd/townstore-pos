@@ -17,7 +17,7 @@
     return s?.name || 'অজানা';
   }
 
-  const row = (e) => [new Date(e.at).toLocaleString('bn-BD'), e.by + (e.login && e.login !== e.by ? ` (লগইন: ${e.login})` : ''),
+  const row = (e) => [new Date(e.at).toLocaleString('en-GB'), e.by + (e.login && e.login !== e.by ? ` (লগইন: ${e.login})` : ''),
     e.action, e.product || '', e.detail || '', e.stickers || ''];
 
   function render() {
