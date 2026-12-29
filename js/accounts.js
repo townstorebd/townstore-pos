@@ -503,7 +503,7 @@
     const found = findStockProduct(opts.sku);
     if (!found) return { ok: false, message: "এই SKU-র কোনো পণ্য পাওয়া যায়নি।" };
     if (!type) return { ok: false, message: "অ্যাডজাস্টমেন্টের ধরন নির্বাচন করুন।" };
-    if (!(qty > 0)) return { ok: false, message: "সঠিক পরিমাণ লিখুন (০-এর বেশি)।" };
+    if (!(qty > 0)) return { ok: false, message: "সঠিক পরিমাণ লিখুন (0-এর বেশি)।" };
 
     const before = toNumber(found.stock, 3);
     const after = toNumber(before + type.sign * qty, 3);
@@ -2037,7 +2037,7 @@
 
     const requestedTotal = rawSplits.reduce((s, sp) => s + sp.amount, 0);
     const pay = Math.min(item.balance, Math.max(0, requestedTotal));
-    if (pay <= 0) return { ok: false, message: "পরিশোধের পরিমাণ ০-এর বেশি হতে হবে।" };
+    if (pay <= 0) return { ok: false, message: "পরিশোধের পরিমাণ 0-এর বেশি হতে হবে।" };
 
     const splitsQueue = rawSplits.map((sp) => ({ method: sp.method, amount: sp.amount }));
     const appliedSplits = allocateSplitsToCut(splitsQueue, pay);
@@ -2156,7 +2156,7 @@
       return { ok: false, message: "একক মিলছে না। ওজন, লিটার আর পিস একসাথে মেশানো যাবে না।" };
     }
     const result = calcBulkToPacket(opts);
-    if (result.packetsCount <= 0) return { ok: false, message: "অন্তত ১টি প্যাকেট হওয়ার মতো পরিমাণ দিন।" };
+    if (result.packetsCount <= 0) return { ok: false, message: "অন্তত 1টি প্যাকেট হওয়ার মতো পরিমাণ দিন।" };
 
     const unitSize = toBaseUnits(1, opts.bulkUnit).baseQty; // বাল্ক স্টক এই এককে গোনা হয়
     const perPacket = result.packetBaseSize / unitSize;
@@ -3023,13 +3023,13 @@
         "</div>" +
         '<div id="settle-modal-info" class="muted-sub" style="margin-bottom:8px;"></div>' +
         '<div class="acc-form-grid">' +
-          '<div class="acc-field"><label for="settle-pay-amt">১ম মাধ্যমে টাকা (৳)</label><input id="settle-pay-amt" type="text" inputmode="decimal" /></div>' +
-          '<div class="acc-field"><label for="settle-pay-method">১ম পেমেন্ট মাধ্যম</label><select id="settle-pay-method">' + settleMethods1 + "</select></div>" +
+          '<div class="acc-field"><label for="settle-pay-amt">1ম মাধ্যমে টাকা (৳)</label><input id="settle-pay-amt" type="text" inputmode="decimal" /></div>' +
+          '<div class="acc-field"><label for="settle-pay-method">1ম পেমেন্ট মাধ্যম</label><select id="settle-pay-method">' + settleMethods1 + "</select></div>" +
           '<div class="acc-field acc-span-full" id="split-toggle-row">' +
-            '<button type="button" class="btn-sm outline" id="btn-toggle-split">+ ২য় মাধ্যমে পেমেন্ট যোগ করুন (ক্যাশ + বিকাশ/নগদ)</button>' +
+            '<button type="button" class="btn-sm outline" id="btn-toggle-split">+ 2য় মাধ্যমে পেমেন্ট যোগ করুন (ক্যাশ + বিকাশ/নগদ)</button>' +
           "</div>" +
-          '<div class="acc-field" id="split-row-amt" style="display:none;"><label for="settle-pay-amt-2">২য় মাধ্যমে টাকা (৳)</label><input id="settle-pay-amt-2" type="text" inputmode="decimal" placeholder="0" /></div>' +
-          '<div class="acc-field" id="split-row-method" style="display:none;"><label for="settle-pay-method-2">২য় পেমেন্ট মাধ্যম</label><select id="settle-pay-method-2">' + settleMethods2 + "</select></div>" +
+          '<div class="acc-field" id="split-row-amt" style="display:none;"><label for="settle-pay-amt-2">2য় মাধ্যমে টাকা (৳)</label><input id="settle-pay-amt-2" type="text" inputmode="decimal" placeholder="0" /></div>' +
+          '<div class="acc-field" id="split-row-method" style="display:none;"><label for="settle-pay-method-2">2য় পেমেন্ট মাধ্যম</label><select id="settle-pay-method-2">' + settleMethods2 + "</select></div>" +
           '<div class="acc-field acc-span-full" id="settle-split-live-summary" style="font-size:12px;font-weight:600;"></div>' +
           '<div class="acc-field acc-span-full" style="display:flex;gap:8px;flex-wrap:wrap;">' +
             '<button type="button" class="btn-sm" id="btn-settle-full">সব একবারে পরিশোধ</button>' +
@@ -3152,8 +3152,8 @@
       if ($("split-row-method")) $("split-row-method").style.display = isSplitOpen ? "" : "none";
       if ($("btn-toggle-split")) {
         $("btn-toggle-split").textContent = isSplitOpen
-          ? "− ২য় পেমেন্ট মাধ্যম বাদ দিন"
-          : "+ ২য় মাধ্যমে পেমেন্ট যোগ করুন (ক্যাশ + বিকাশ/নগদ)";
+          ? "− 2য় পেমেন্ট মাধ্যম বাদ দিন"
+          : "+ 2য় মাধ্যমে পেমেন্ট যোগ করুন (ক্যাশ + বিকাশ/নগদ)";
       }
       if (!isSplitOpen && $("settle-pay-amt-2")) {
         $("settle-pay-amt-2").value = "";
@@ -3243,7 +3243,7 @@
 
         if (totalPay <= 0 || totalPay > activeSettleContext.maxBalance) {
           if ($("due-msg")) {
-            $("due-msg").textContent = "১ থেকে " + activeSettleContext.maxBalance + " ৳ এর মধ্যে সঠিক টাকা লিখুন।";
+            $("due-msg").textContent = "1 থেকে " + activeSettleContext.maxBalance + " ৳ এর মধ্যে সঠিক টাকা লিখুন।";
             $("due-msg").style.color = "var(--rd)";
           }
           return;
