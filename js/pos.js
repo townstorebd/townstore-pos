@@ -456,13 +456,13 @@
 
     if (!S.splitEnabled || dueSelected) {
       bodyEl.style.display = "none";
-      toggleBtn.textContent = "+ ২য় মাধ্যম যোগ করুন";
+      toggleBtn.textContent = "+ 2য় মাধ্যম যোগ করুন";
       if (sumEl) sumEl.textContent = "";
       return;
     }
 
     bodyEl.style.display = "grid";
-    toggleBtn.textContent = "− ২য় মাধ্যম বাদ দিন";
+    toggleBtn.textContent = "− 2য় মাধ্যম বাদ দিন";
 
     if (pm2El && pm2El.value !== S.splitMethod2) {
       pm2El.value = S.splitMethod2;
@@ -490,8 +490,8 @@
       rvEl.value = String(amt1 + amt2);
     }
 
-    const m1Name = PM[getPayMode()] || "১ম মাধ্যম";
-    const m2Name = PM[S.splitMethod2] || "২য় মাধ্যম";
+    const m1Name = PM[getPayMode()] || "1ম মাধ্যম";
+    const m2Name = PM[S.splitMethod2] || "2য় মাধ্যম";
     if (sumEl) {
       sumEl.textContent = `${m1Name}: ${tk(amt1)} + ${m2Name}: ${tk(amt2)} = মোট পরিশোধ ${tk(amt1 + amt2)}`;
     }
@@ -706,7 +706,7 @@
     const badPhone = !!cust.phone && !validPhone(cust.phone);
     if ($("cph-msg")) {
       $("cph-msg").style.display = badPhone ? "" : "none";
-      $("cph-msg").textContent = badPhone ? "মোবাইল নম্বর সঠিক নয়: +880 এর পরে 1 দিয়ে শুরু ১০ ডিজিট দিন" : "";
+      $("cph-msg").textContent = badPhone ? "মোবাইল নম্বর সঠিক নয়: +880 এর পরে 1 দিয়ে শুরু 10 ডিজিট দিন" : "";
     }
 
     const f = $("fin");
