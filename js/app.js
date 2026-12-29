@@ -370,7 +370,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!cloudSyncStatusSpan) return;
     const meta = getCurrentSyncMeta();
     const timeText = meta.updatedAt
-      ? new Date(meta.updatedAt).toLocaleString('bn-BD')
+      ? new Date(meta.updatedAt).toLocaleString('en-GB')
       : 'এখনও সিঙ্ক হয়নি';
     const byText = meta.updatedBy ? ` (${meta.updatedBy})` : '';
     cloudSyncStatusSpan.textContent = `সর্বশেষ ক্লাউড আপডেট: ${timeText}${byText}${extraMsg ? ' — ' + extraMsg : ''}`;
