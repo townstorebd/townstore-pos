@@ -107,6 +107,7 @@
       box-sizing: border-box;
     }
   </style>
+  <link rel="stylesheet" href="css/header.css" />
 </head>
 <body>
 
@@ -131,19 +132,19 @@
   </div>
 
   <!-- টপ বার (প্রিন্টের সময় লুকানো থাকবে) -->
-  <header class="topbar no-print">
-    <div class="brand-area">
-      <h1>TownStore <span>POS & হিসাব</span></h1>
-    </div>
-    <nav class="nav-tabs">
-      <button class="tab-btn active" data-tab="products-tab" data-admin-only="true">পণ্য ও বারকোড</button>
-      <a href="pos.html" class="tab-btn nav-btn">POS সেল</a>
-      <a href="accounts.html" class="tab-btn nav-btn" data-admin-only="true">ক্রয়, খরচ ও বাকি</a>
+  <header id="ts-bar" class="topbar no-print">
+    <a class="ts-logo" href="pos.html"><img src="images/townstore-png1.png" alt="TownStore" width="159" height="38" /></a>
+    <nav class="ts-nav nav-tabs" aria-label="প্রধান মেনু">
+      <button type="button" class="tab-btn ts-tab active" data-tab="products-tab" data-admin-only="true">পণ্য ও বারকোড</button>
+      <a href="pos.html" class="tab-btn nav-btn ts-tab">POS সেল</a>
+      <a href="accounts.html" class="tab-btn nav-btn ts-tab" data-admin-only="true">ক্রয়, খরচ ও বাকি</a>
+    </nav>
+    <div class="ts-right">
       <div id="user-session-bar" class="user-session-bar" style="display: none;">
         <span id="current-user-label" class="user-badge"></span>
         <button type="button" id="ts-logout-btn" class="logout-mini-btn">লগআউট</button>
       </div>
-    </nav>
+    </div>
   </header>
 
   <main class="container no-print" id="main-protected-content" style="display: none;">
