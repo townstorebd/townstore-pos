@@ -168,6 +168,7 @@
       white-space: nowrap;
     }
   </style>
+  <link rel="stylesheet" href="css/header.css" />
 </head>
 <body>
   <!-- লগইন ওভারলে -->
@@ -190,24 +191,16 @@
     </div>
   </div>
 
-  <header class="app-header no-print">
-    <div class="brand-wrap">
-      <div class="brand-logo" aria-hidden="true">TS</div>
-      <div>
-        <div class="brand-name">TownStore Accounts</div>
-        <div class="brand-sub">Purchase, Expense, Due, Reports &amp; Stock</div>
-      </div>
-    </div>
-
-    <nav class="main-nav" aria-label="Primary Navigation">
-      <a href="index.html" class="nav-link">পণ্য ও বারকোড</a>
-      <a href="pos.html" class="nav-link">POS সেল</a>
-      <a href="accounts.html" class="nav-link active" aria-current="page">ক্রয়, খরচ ও বাকি</a>
+  <header id="ts-bar" class="app-header no-print">
+    <a class="ts-logo" href="pos.html"><img src="images/townstore-png1.png" alt="TownStore" width="159" height="38" /></a>
+    <nav class="ts-nav main-nav" aria-label="প্রধান মেনু">
+      <a href="index.html" class="nav-link ts-tab">পণ্য ও বারকোড</a>
+      <a href="pos.html" class="nav-link ts-tab">POS সেল</a>
+      <a href="accounts.html" class="nav-link ts-tab active" aria-current="page">ক্রয়, খরচ ও বাকি</a>
     </nav>
-
-    <div class="header-actions">
-      <span id="cloud-sync-status" class="sync-badge">Sync Ready</span>
-      <div id="user-session-bar" style="display: none; align-items: center; gap: 8px;">
+    <div class="ts-right">
+      <span id="cloud-sync-status" hidden></span>
+      <div id="user-session-bar" class="user-session-bar" style="display: none;">
         <span id="current-user-label" class="user-badge"></span>
         <button type="button" id="ts-logout-btn" class="logout-mini-btn">লগআউট</button>
       </div>
