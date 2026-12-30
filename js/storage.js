@@ -34,6 +34,7 @@ const STORAGE_KEYS = {
   PURCHASE_ORDERS: 'ts_pos_v1',
   SUPPLIERS: 'ts_suppliers_v1',
   LOANS: 'ts_loans_v1',
+  CASHBOX: 'ts_cashbox_v1',
   SYNC_META: 'townstore_cloud_sync_meta_v1'
 };
 
@@ -53,7 +54,8 @@ const SYNC_KEYS = [
   STORAGE_KEYS.MIN_STOCK,
   STORAGE_KEYS.PURCHASE_ORDERS,
   STORAGE_KEYS.SUPPLIERS,
-  STORAGE_KEYS.LOANS
+  STORAGE_KEYS.LOANS,
+  STORAGE_KEYS.CASHBOX
 ];
 
 const DEFAULT_KAYA_SVG =
