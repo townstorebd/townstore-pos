@@ -2266,6 +2266,7 @@
     ["customer", "গ্রাহকের বাকি"],
     ["supplier", "সাপ্লায়ার বাকি"],
     ["loan", "ধার ও অগ্রিম"],
+    ["cash", "ক্যাশ বাক্স"],
     ["pnl", "লাভ-ক্ষতি"]
   ];
   let layoutTab = "buy";
@@ -2273,6 +2274,7 @@
   function showLayoutTab(key) {
     layoutTab = key;
     document.querySelectorAll(".acct-tab").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === key));
+    if (key === "cash") renderCashMount();
     document.querySelectorAll(".accounts-grid > .acc-card").forEach((c) => { c.style.display = c.getAttribute("data-tab") === key ? "" : "none"; });
   }
 
@@ -2475,6 +2477,7 @@
       if (amount <= 0) return say("সঠিক টাকা লিখুন।");
       if (amount > open.left) return say("পাওনার চেয়ে বেশি হয়ে যাচ্ছে (পাওনা " + formatMoney(open.left) + ")।");
       const how = $("ret-how").value;
+      const cashCut = LOAN_CUTS.includes(how) && window.confirm("বাকি বেতন/ভাড়া কি ক্যাশ বাক্স থেকে দিচ্ছেন?\n\nOK = ক্যাশে, Cancel = ব্যাংক/বিকাশে");
       const all = readLoans();
       const batch = "RET-" + Date.now();
       let rest = amount;
@@ -2485,7 +2488,7 @@
           if (rest <= 0) return;
           const cut = Math.min(loanLeft(l), rest);
           rest -= cut;
-          (l.returns = l.returns || []).push({ batch: batch, date: $("ret-date").value, amount: cut, how: how, note: $("ret-note").value.trim(), by: userName() });
+          (l.returns = l.returns || []).push({ batch: batch, date: $("ret-date").value, amount: cut, how: how, cashCut: cashCut, note: $("ret-note").value.trim(), by: userName() });
         });
       writeLoans(all);
       loanOpenKey = "";
@@ -2504,6 +2507,209 @@
       writeLoans(all);
       renderLoanMount();
     }));
+  }
+
+  // ===== ক্যাশ বাক্স =====
+  // দিন শেষে বাক্সে যত টাকা থাকার কথা, তা গোনা টাকার সাথে মেলানো। শুধু "ক্যাশ" লেনদেন ধরা হয়।
+  const CASH_KEY = "ts_cashbox_v1";
+  const CASH_MOVES = ["ব্যাংকে জমা", "মালিক নিলেন", "অন্য কারণে বের", "বাক্সে টাকা যোগ"];
+  const CASH = "ক্যাশ";
+  let cashDate = "";
+
+  function readCash() {
+    const v = readJSON(CASH_KEY, null) || {};
+    return { start: v.start || null, days: v.days || {}, moves: v.moves || [] };
+  }
+  const writeCash = (v) => localStorage.setItem(CASH_KEY, JSON.stringify(v));
+  const cashOf = (splits) => normalizeSplitsArray(splits).filter((s) => s.method === CASH).reduce((t, s) => t + s.amount, 0);
+  const paymentSplitsOf = (p) => (Array.isArray(p.splits) && p.splits.length ? p.splits : [{ method: p.method, amount: p.amount }]);
+  const nextDay = (iso) => new Date(Date.parse(iso + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+
+  // বিক্রির সময় হাতে আসা ক্যাশ। পরে আদায় হওয়া টাকা বিক্রির রেকর্ডেও যোগ হয়, তাই এখানে বাদ দেওয়া হয়
+  function cashAtSale(s) {
+    const id = String(s.id || s.invoiceId || s.receiptNo || "");
+    let laterCash = 0;
+    let laterAll = 0;
+    dues.forEach((d) => {
+      if (!id || String(d.saleId || "") !== id) return;
+      (d.payments || []).forEach((p) => {
+        laterAll += toNumber(p.amount, 2);
+        laterCash += cashOf(paymentSplitsOf(p));
+      });
+    });
+    const splits = getSaleEffectiveSplits(s);
+    const total = toNumber(s.total ?? s.amount ?? 0, 2);
+    const paid = Math.max(0, toNumber(s.paidAmount ?? s.paid ?? total, 2) - laterAll);
+    const cash = Math.max(0, cashOf(splits) - laterCash);
+    const other = Math.max(0, splits.reduce((t, x) => t + toNumber(x.amount, 2), 0) - laterAll - cash);
+    return Math.min(cash, Math.max(0, paid - other));
+  }
+
+  // তারিখ অনুযায়ী ক্যাশের আসা-যাওয়া
+  function cashFlows(box) {
+    const days = new Map();
+    const add = (date, label, amount) => {
+      if (!date || !amount) return;
+      const day = days.get(date) || new Map();
+      day.set(label, (day.get(label) || 0) + amount);
+      days.set(date, day);
+    };
+    sales.forEach((s) => add(s.date, "ক্যাশ বিক্রি", cashAtSale(s)));
+    dues.forEach((d) => (d.payments || []).forEach((p) => {
+      const amt = cashOf(paymentSplitsOf(p));
+      if (d.direction === "payable") add(p.date, "সাপ্লায়ার পরিশোধ", -amt);
+      else add(p.date, "গ্রাহকের বাকি আদায়", amt);
+    }));
+    purchases.forEach((p) => {
+      if (normalizePaymentLabel(p.paymentMethod) === CASH) add(p.date, "নগদ ক্রয়", -toNumber(p.paidAmount, 2));
+    });
+    expenses.forEach((x) => {
+      if (normalizePaymentLabel(x.paymentMethod) === CASH) add(x.date, "খরচ", -toNumber(x.amount, 2));
+    });
+    readLoans().forEach((l) => {
+      if (l.method === CASH) add(l.date, "ধার / অগ্রিম দেওয়া", -toNumber(l.amount, 2));
+      (l.returns || []).forEach((r) => {
+        if (r.how === CASH) add(r.date, "ধার ফেরত", toNumber(r.amount, 2));
+        else if (r.cashCut) add(r.date, "বেতন/ভাড়া থেকে কাটা", toNumber(r.amount, 2));
+      });
+    });
+    box.moves.forEach((m) => add(m.date, m.type, (m.type === "বাক্সে টাকা যোগ" ? 1 : -1) * toNumber(m.amount, 2)));
+    return days;
+  }
+
+  const netOf = (flows, date) => Array.from((flows.get(date) || new Map()).values()).reduce((t, v) => t + v, 0);
+
+  // দিনের শুরুর টাকা: আগের শেষ গোনা টাকা (না থাকলে শুরুর টাকা), তার পরের দিনগুলোর লেনদেন সহ
+  function openingFor(box, flows, date) {
+    const counted = Object.keys(box.days).filter((d) => d < date && d >= box.start.date).sort();
+    const last = counted[counted.length - 1];
+    let amount = last ? box.days[last].counted : box.start.amount;
+    for (let d = last ? nextDay(last) : box.start.date; d < date; d = nextDay(d)) amount += netOf(flows, d);
+    return amount;
+  }
+
+  const signed = (v) => (v < 0 ? "− " : "+ ") + formatMoney(Math.abs(v));
+  const diffText = (v) => (Math.round(v) === 0 ? "মিলেছে ✓" : v < 0 ? "কম " + formatMoney(-v) : "বেশি " + formatMoney(v));
+
+  function renderCashMount() {
+    let card = $("cash-card");
+    if (!card) {
+      const grid = document.querySelector(".accounts-grid");
+      if (!grid) return;
+      card = document.createElement("article");
+      card.className = "acc-card";
+      card.id = "cash-card";
+      card.setAttribute("data-tab", "cash");
+      card.style.display = layoutTab === "cash" ? "" : "none";
+      grid.appendChild(card);
+    }
+    const box = readCash();
+    card.innerHTML = "";
+
+    // প্রথমবার: শুরুর টাকা
+    if (!box.start) {
+      card.innerHTML =
+        '<form id="cash-start-form" class="acc-form-grid">' +
+          '<div class="acc-field"><label for="cash-start-date">কোন তারিখ থেকে হিসাব শুরু</label><input id="cash-start-date" type="date" value="' + todayISO() + '" required /></div>' +
+          '<div class="acc-field"><label for="cash-start-amt">ওই দিন সকালে বাক্সে কত ছিল (৳)</label><input id="cash-start-amt" type="text" inputmode="decimal" placeholder="10000" required /></div>' +
+          '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">হিসাব শুরু করুন</button></div>' +
+        "</form>";
+      twoColumns(card, [[["ক্যাশ বাক্স শুরু করুন", Array.from(card.children)], ["নিয়ম", [Object.assign(document.createElement("div"), { textContent: "বিক্রি শুরুর আগে বাক্সে যত টাকা আছে, সেটা একবারই লিখবেন। পরের দিনগুলোতে আগের দিনের গোনা টাকা নিজে থেকে শুরুর টাকা হবে।" })]]]]);
+      $("cash-start-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const raw = $("cash-start-amt").value.trim();
+        const amount = Math.round(toNumber(raw, 2));
+        if (!raw || amount < 0) return window.alert("সঠিক টাকা লিখুন।");
+        writeCash({ start: { date: $("cash-start-date").value, amount: amount, by: userName() }, days: box.days, moves: box.moves });
+        renderCashMount();
+      });
+      return;
+    }
+
+    const date = cashDate && cashDate >= box.start.date ? cashDate : (todayISO() > box.start.date ? todayISO() : box.start.date);
+    const flows = cashFlows(box);
+    const opening = openingFor(box, flows, date);
+    const expected = opening + netOf(flows, date);
+    const saved = box.days[date];
+    const row = (label, value, bold) => "<tr" + (bold ? ' style="font-weight:700"' : "") + "><td>" + escapeHtml(label) + '</td><td style="text-align:right">' + value + "</td></tr>";
+    const flowRows = Array.from((flows.get(date) || new Map()).entries()).map(([label, v]) => row(label, signed(v))).join("");
+
+    const history = Object.keys(box.days).sort().reverse().slice(0, 31).map((d) => {
+      const rec = box.days[d];
+      const now = openingFor(box, flows, d) + netOf(flows, d);
+      const diff = rec.counted - now;
+      return "<tr><td>" + escapeHtml(d) + '<div class="muted-sub">' + escapeHtml([rec.by, rec.note].filter(Boolean).join(" • ")) + "</div></td>" +
+        "<td>" + formatMoney(now) + (Math.round(now) !== Math.round(rec.expected) ? '<div class="muted-sub">মেলানোর সময় ছিল ' + formatMoney(rec.expected) + "</div>" : "") + "</td>" +
+        "<td>" + formatMoney(rec.counted) + "</td>" +
+        '<td class="' + (Math.round(diff) === 0 ? "pos-val" : "neg-val") + '">' + diffText(diff) + "</td></tr>";
+    }).join("") || '<tr><td colspan="4" class="empty-cell">এখনো কোনো দিন মেলানো হয়নি</td></tr>';
+
+    const moveRows = box.moves.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 30).map((m) =>
+      "<tr><td>" + escapeHtml(m.date) + "</td><td><b>" + escapeHtml(m.type) + '</b><div class="muted-sub">' + escapeHtml([m.note, m.by].filter(Boolean).join(" • ")) + "</div></td>" +
+      "<td>" + formatMoney(m.amount) + '</td><td><button type="button" class="btn-sm outline cash-del" data-id="' + escapeHtml(m.id) + '">মুছুন</button></td></tr>'
+    ).join("") || '<tr><td colspan="4" class="empty-cell">কোনো এন্ট্রি নেই</td></tr>';
+
+    const host = document.createElement("div");
+    host.innerHTML =
+      '<div id="cash-day">' +
+        '<div class="acc-field"><label for="cash-date">তারিখ</label><input id="cash-date" type="date" min="' + box.start.date + '" value="' + date + '" /></div>' +
+        '<table class="acc-table"><tbody>' + row("শুরুর টাকা", formatMoney(opening)) + flowRows + row("বাক্সে থাকার কথা", formatMoney(expected), true) + "</tbody></table>" +
+      "</div>" +
+      '<form id="cash-close-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="cash-counted">গুনে পেলাম (৳)</label><input id="cash-counted" type="text" inputmode="decimal" value="' + (saved ? saved.counted : "") + '" required /></div>' +
+        '<div class="acc-field"><label for="cash-note">নোট (ঐচ্ছিক)</label><input id="cash-note" type="text" value="' + escapeHtml(saved ? saved.note : "") + '" /></div>' +
+        '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">হিসাব মেলান ও সেভ করুন</button></div>' +
+      "</form>" +
+      '<div id="cash-result" style="font-weight:700">' + (saved ? diffText(saved.counted - expected) : "") + "</div>" +
+      '<div class="muted-sub">শুরু: ' + escapeHtml(box.start.date) + ", " + formatMoney(box.start.amount) + ' <button type="button" class="btn-sm outline" id="cash-restart">শুরুর হিসাব বদলান</button></div>' +
+      '<div class="acc-table-wrap" id="cash-history"><table class="acc-table"><thead><tr><th>তারিখ</th><th>থাকার কথা</th><th>গোনা</th><th>ফলাফল</th></tr></thead><tbody>' + history + "</tbody></table></div>" +
+      '<form id="cash-move-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="move-date">তারিখ</label><input id="move-date" type="date" value="' + date + '" required /></div>' +
+        '<div class="acc-field"><label for="move-type">ধরন</label><select id="move-type">' + CASH_MOVES.map((m) => "<option>" + m + "</option>").join("") + "</select></div>" +
+        '<div class="acc-field"><label for="move-amt">টাকা (৳)</label><input id="move-amt" type="text" inputmode="decimal" required /></div>' +
+        '<div class="acc-field"><label for="move-note">বিবরণ</label><input id="move-note" type="text" placeholder="ঐচ্ছিক" /></div>' +
+        '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">সেভ করুন</button></div>' +
+      "</form>" +
+      '<div class="acc-table-wrap" id="cash-moves"><table class="acc-table"><thead><tr><th>তারিখ</th><th>ধরন</th><th>টাকা</th><th></th></tr></thead><tbody>' + moveRows + "</tbody></table></div>";
+    const pick = (sel) => host.querySelector(sel);
+    const restart = pick("#cash-restart").parentNode;
+    twoColumns(card, [
+      [["দিনের হিসাব", [pick("#cash-day"), pick("#cash-close-form"), pick("#cash-result"), restart]], ["মেলানো দিনের তালিকা", [pick("#cash-history")]]],
+      [["জমা / উত্তোলন", [pick("#cash-move-form")]], ["জমা ও উত্তোলনের তালিকা", [pick("#cash-moves")]]]
+    ]);
+
+    $("cash-date").addEventListener("change", (e) => { cashDate = e.target.value; renderCashMount(); });
+    $("cash-close-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const counted = Math.round(toNumber($("cash-counted").value, 2));
+      if (counted < 0) return window.alert("সঠিক টাকা লিখুন।");
+      const v = readCash();
+      v.days[date] = { counted: counted, expected: Math.round(expected), note: $("cash-note").value.trim(), by: userName() };
+      writeCash(v);
+      renderCashMount();
+    });
+    $("cash-move-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amount = Math.round(toNumber($("move-amt").value, 2));
+      if (amount <= 0) return window.alert("সঠিক টাকা লিখুন।");
+      const v = readCash();
+      v.moves.push({ id: "MOVE-" + Date.now(), date: $("move-date").value, type: $("move-type").value, amount: amount, note: $("move-note").value.trim(), by: userName() });
+      writeCash(v);
+      renderCashMount();
+    });
+    card.querySelectorAll(".cash-del").forEach((b) => b.addEventListener("click", () => {
+      if (!window.confirm("এই এন্ট্রি মুছবেন?")) return;
+      const v = readCash();
+      v.moves = v.moves.filter((m) => m.id !== b.getAttribute("data-id"));
+      writeCash(v);
+      renderCashMount();
+    }));
+    $("cash-restart").addEventListener("click", () => {
+      if (!window.confirm("শুরুর তারিখ ও টাকা নতুন করে দেবেন? আগের মেলানো দিনগুলোর রেকর্ড মুছে যাবে।")) return;
+      writeCash({ start: null, days: {}, moves: readCash().moves });
+      cashDate = "";
+      renderCashMount();
+    });
   }
 
   // ===== সাপ্লায়ার বাকি ও পেমেন্ট =====
@@ -3633,6 +3839,7 @@
     renderDueMount();
     renderSupplierMount();
     renderLoanMount();
+    renderCashMount();
     renderPnlMount();
     renderSalesReportPanel();
     renderInventoryStockPanel();
