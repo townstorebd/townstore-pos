@@ -2265,6 +2265,7 @@
     ["expense", "খরচ"],
     ["customer", "গ্রাহকের বাকি"],
     ["supplier", "সাপ্লায়ার বাকি"],
+    ["loan", "ধার ও অগ্রিম"],
     ["pnl", "লাভ-ক্ষতি"]
   ];
   let layoutTab = "buy";
@@ -2340,6 +2341,169 @@
       return row;
     });
     built.forEach((row) => host.appendChild(row));
+  }
+
+  // ===== ধার ও অগ্রিম =====
+  // খরচ বা বিক্রি নয়: দেওয়া টাকা ফেরত আসবে, তাই লাভ-ক্ষতিতে ধরা হয় না
+  const LOAN_KEY = "ts_loans_v1";
+  const LOAN_TYPES = ["ধার", "বেতন অগ্রিম", "অন্য অগ্রিম"];
+  const LOAN_CUTS = ["বেতন থেকে কাটা", "ভাড়া থেকে কাটা"];
+  let loanOpenKey = ""; // যার ফেরত ফর্ম খোলা
+
+  const readLoans = () => readJSON(LOAN_KEY, []) || [];
+  const writeLoans = (list) => localStorage.setItem(LOAN_KEY, JSON.stringify(list));
+  const loanReturned = (l) => (l.returns || []).reduce((t, r) => t + toNumber(r.amount, 2), 0);
+  const loanLeft = (l) => Math.max(0, toNumber(l.amount, 2) - loanReturned(l));
+  const userName = () => (typeof currentUserName === "function" ? currentUserName() : "");
+
+  function loanPeople(list) {
+    const map = new Map();
+    list.forEach((l) => {
+      const left = loanLeft(l);
+      if (left <= 0) return;
+      const key = supKeyOf(l.person);
+      const row = map.get(key) || { key: key, name: l.person, left: 0, since: l.date };
+      row.left += left;
+      if (l.date < row.since) row.since = l.date;
+      map.set(key, row);
+    });
+    return Array.from(map.values()).sort((a, b) => b.left - a.left);
+  }
+
+  function renderLoanMount() {
+    let card = $("loan-card");
+    if (!card) {
+      const grid = document.querySelector(".accounts-grid");
+      if (!grid) return;
+      card = document.createElement("article");
+      card.className = "acc-card";
+      card.id = "loan-card";
+      card.setAttribute("data-tab", "loan");
+      card.style.display = layoutTab === "loan" ? "" : "none";
+      grid.appendChild(card);
+    }
+
+    const list = readLoans();
+    const people = loanPeople(list);
+    const open = people.find((p) => p.key === loanOpenKey);
+    const options = (arr) => arr.map((m) => '<option value="' + escapeHtml(m) + '">' + escapeHtml(m) + "</option>").join("");
+    const names = Array.from(new Set(list.map((l) => l.person)));
+
+    const rows = people.map((p) =>
+      "<tr><td><b>" + escapeHtml(p.name) + '</b><div class="muted-sub">' + escapeHtml(p.since) + " থেকে</div></td>" +
+      '<td class="neg-val"><b>' + formatMoney(p.left) + "</b></td>" +
+      '<td><button type="button" class="btn-sm loan-open" data-key="' + escapeHtml(p.key) + '">ফেরত নিন</button></td></tr>'
+    ).join("") || '<tr><td colspan="3" class="empty-cell">কারো কাছে কোনো পাওনা নেই</td></tr>';
+
+    const history = [];
+    const batches = new Map();
+    list.forEach((l) => {
+      history.push({ date: l.date, name: l.person, kind: l.type, amount: l.amount, how: l.method, note: l.note, by: l.by, id: l.id, batch: "" });
+      (l.returns || []).forEach((r) => {
+        if (batches.has(r.batch)) { batches.get(r.batch).amount += r.amount; return; }
+        const row = { date: r.date, name: l.person, kind: "ফেরত", amount: r.amount, how: r.how, note: r.note, by: r.by, id: "", batch: r.batch };
+        batches.set(r.batch, row);
+        history.push(row);
+      });
+    });
+    history.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const historyRows = history.slice(0, 50).map((h) =>
+      "<tr><td>" + escapeHtml(h.date) + "</td>" +
+      "<td><b>" + escapeHtml(h.name) + '</b><div class="muted-sub">' + escapeHtml([h.note, h.by].filter(Boolean).join(" • ")) + "</div></td>" +
+      "<td>" + escapeHtml(h.kind) + '<div class="muted-sub">' + escapeHtml(h.how) + "</div></td>" +
+      '<td class="' + (h.batch ? "pos-val" : "neg-val") + '">' + formatMoney(h.amount) + "</td>" +
+      '<td><button type="button" class="btn-sm outline loan-del" data-id="' + escapeHtml(h.id) + '" data-batch="' + escapeHtml(h.batch) + '">মুছুন</button></td></tr>'
+    ).join("") || '<tr><td colspan="5" class="empty-cell">কোনো এন্ট্রি নেই</td></tr>';
+
+    card.innerHTML =
+      '<form id="loan-form" class="acc-form-grid">' +
+        '<div class="acc-field"><label for="loan-date">তারিখ</label><input id="loan-date" type="date" value="' + todayISO() + '" required /></div>' +
+        '<div class="acc-field"><label for="loan-type">ধরন</label><select id="loan-type">' + options(LOAN_TYPES) + "</select></div>" +
+        '<div class="acc-field"><label for="loan-person">নাম</label><input id="loan-person" list="loan-names" type="text" autocomplete="off" required /><datalist id="loan-names">' + options(names) + "</datalist></div>" +
+        '<div class="acc-field"><label for="loan-amt">টাকা (৳)</label><input id="loan-amt" type="text" inputmode="decimal" required /></div>' +
+        '<div class="acc-field"><label for="loan-method">কীভাবে দিলেন</label><select id="loan-method">' + options(SETTLE_METHODS) + "</select></div>" +
+        '<div class="acc-field"><label for="loan-note">বিবরণ</label><input id="loan-note" type="text" placeholder="ঐচ্ছিক" /></div>' +
+        '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">সেভ করুন</button></div>' +
+      "</form>" +
+      '<div class="loan-total"><b>মোট পাওনা: ' + formatMoney(people.reduce((t, p) => t + p.left, 0)) + "</b></div>" +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>নাম</th><th>পাওনা</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+      (!open ? "" :
+        '<form id="loan-ret-form" class="acc-form-grid">' +
+          '<div class="acc-field acc-span-full"><b>' + escapeHtml(open.name) + "</b> — পাওনা " + formatMoney(open.left) + "</div>" +
+          '<div class="acc-field"><label for="ret-date">তারিখ</label><input id="ret-date" type="date" value="' + todayISO() + '" required /></div>' +
+          '<div class="acc-field"><label for="ret-amt">টাকা (৳)</label><input id="ret-amt" type="text" inputmode="decimal" placeholder="' + open.left + '" required /></div>' +
+          '<div class="acc-field"><label for="ret-how">কীভাবে ফেরত</label><select id="ret-how">' + options(SETTLE_METHODS.concat(LOAN_CUTS)) + "</select></div>" +
+          '<div class="acc-field"><label for="ret-note">বিবরণ</label><input id="ret-note" type="text" placeholder="ঐচ্ছিক" /></div>' +
+          '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">ফেরত সেভ করুন</button> <button type="button" class="btn-sm outline" id="ret-close">বন্ধ করুন</button></div>' +
+        "</form>") +
+      '<div id="loan-msg" class="inline-msg"></div>' +
+      '<h3 class="acc-subhead">দেওয়া ও ফেরতের হিসাব</h3>' +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>নাম</th><th>ধরন</th><th>টাকা</th><th></th></tr></thead><tbody>' + historyRows + "</tbody></table></div>";
+
+    const kids = Array.from(card.children);
+    twoColumns(card, [[["নতুন ধার / অগ্রিম", kids.slice(0, 1)], ["কার কাছে কত পাবো", kids.slice(1)]]]);
+
+    const say = (text, ok) => {
+      const el = $("loan-msg");
+      if (el) { el.textContent = text; el.style.color = ok ? "var(--gr)" : "var(--rd)"; }
+    };
+
+    $("loan-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const person = $("loan-person").value.trim();
+      const amount = Math.round(toNumber($("loan-amt").value, 2));
+      if (!person || amount <= 0) return say("নাম ও সঠিক টাকা লিখুন।");
+      const all = readLoans();
+      all.unshift({ id: "LOAN-" + Date.now(), date: $("loan-date").value, type: $("loan-type").value, person: person, amount: amount, method: $("loan-method").value, note: $("loan-note").value.trim(), by: userName(), returns: [] });
+      writeLoans(all);
+      renderLoanMount();
+      $("loan-msg").textContent = "সেভ হয়েছে: " + person + " " + formatMoney(amount);
+      $("loan-msg").style.color = "var(--gr)";
+    });
+
+    card.querySelectorAll(".loan-open").forEach((b) => b.addEventListener("click", () => {
+      loanOpenKey = b.getAttribute("data-key");
+      renderLoanMount();
+      $("ret-amt")?.focus();
+    }));
+    $("ret-close")?.addEventListener("click", () => { loanOpenKey = ""; renderLoanMount(); });
+
+    // ফেরতের টাকা সবচেয়ে পুরোনো ধার থেকে আগে কাটে
+    $("loan-ret-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amount = Math.round(toNumber($("ret-amt").value, 2));
+      if (amount <= 0) return say("সঠিক টাকা লিখুন।");
+      if (amount > open.left) return say("পাওনার চেয়ে বেশি হয়ে যাচ্ছে (পাওনা " + formatMoney(open.left) + ")।");
+      const how = $("ret-how").value;
+      const all = readLoans();
+      const batch = "RET-" + Date.now();
+      let rest = amount;
+      all.filter((l) => supKeyOf(l.person) === loanOpenKey && loanLeft(l) > 0)
+        .reverse()
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+        .forEach((l) => {
+          if (rest <= 0) return;
+          const cut = Math.min(loanLeft(l), rest);
+          rest -= cut;
+          (l.returns = l.returns || []).push({ batch: batch, date: $("ret-date").value, amount: cut, how: how, note: $("ret-note").value.trim(), by: userName() });
+        });
+      writeLoans(all);
+      loanOpenKey = "";
+      renderLoanMount();
+      if (LOAN_CUTS.includes(how)) window.alert("মনে রাখবেন: খরচ ট্যাবে পুরো বেতন বা ভাড়া লিখুন (কেটে রাখা টাকাসহ)।");
+    });
+
+    card.querySelectorAll(".loan-del").forEach((b) => b.addEventListener("click", () => {
+      const id = b.getAttribute("data-id");
+      const batch = b.getAttribute("data-batch");
+      let all = readLoans();
+      if (id && all.some((l) => l.id === id && (l.returns || []).length)) return say("আগে এই ধারের ফেরত এন্ট্রি মুছুন।");
+      if (!window.confirm("এই এন্ট্রি মুছবেন?")) return;
+      if (id) all = all.filter((l) => l.id !== id);
+      else all.forEach((l) => { l.returns = (l.returns || []).filter((r) => r.batch !== batch); });
+      writeLoans(all);
+      renderLoanMount();
+    }));
   }
 
   // ===== সাপ্লায়ার বাকি ও পেমেন্ট =====
@@ -3468,6 +3632,7 @@
     renderExpenseMount();
     renderDueMount();
     renderSupplierMount();
+    renderLoanMount();
     renderPnlMount();
     renderSalesReportPanel();
     renderInventoryStockPanel();
