@@ -1153,23 +1153,7 @@
       const info = (label, val) => "<div><b>" + label + "</b><span>" + escapeHtml(val) + "</span></div>";
       const sum = (label, val, cls) => '<tr class="' + (cls || "") + '"><td colspan="3" class="n">' + label + '</td><td class="n">' + formatMoney(val) + "</td></tr>";
       $("print-body").innerHTML =
-        "<style>" +
-          "@media print{.print-sheet .print-header{display:none}}" +
-          ".st{color:#111;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
-          ".st-head{display:flex;justify-content:space-between;align-items:center;background:#1f4e79;color:#fff;padding:12px 16px}" +
-          ".st-head h1{margin:0;font-size:22px}.st-head small{display:block;font-size:12px;font-weight:400}" +
-          ".st-head img{height:54px;background:#fff;border-radius:6px;padding:4px 10px}" +
-          ".st-shop{text-align:center;padding:8px;border-bottom:2px solid #9db3d1}" +
-          ".st-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;padding:10px 0}" +
-          ".st-meta b{display:inline-block;width:130px}" +
-          ".st h3{margin:12px 0 6px;font-size:13px;color:#1f4e79}" +
-          ".st table{width:100%;border-collapse:collapse}" +
-          ".st th{background:#2f5597;color:#fff;border:1px solid #1f4e79;padding:7px 6px;text-align:center}" +
-          ".st td{border:1px solid #9db3d1;padding:6px 8px;vertical-align:middle}" +
-          ".st .c{text-align:center}.st .n{text-align:right;white-space:nowrap}" +
-          ".st tr{break-inside:avoid}" +
-          ".st .total td{background:#dfe6f3;font-weight:700}.st .due td{color:#b02418;font-weight:700;font-size:14px}" +
-        "</style>" +
+        printStyle() +
         '<div class="st">' +
           '<div class="st-head"><h1>কাস্টমার স্টেটমেন্ট<small>Purchase &amp; Due Statement</small></h1><img src="images/townstore-logo.png" alt="TownStore"></div>' +
           '<div class="st-shop">H-11, R-12, Merul Badda, DIT project, Dhaka &nbsp;•&nbsp; 01720003870</div>' +
@@ -1770,38 +1754,76 @@
     URL.revokeObjectURL(url);
   }
 
+  // কাস্টমার স্টেটমেন্ট ও বিক্রয় রিপোর্টের একই সাজ
+  function printStyle() {
+    return (
+        "<style>" +
+          "@media print{.print-sheet .print-header{display:none}}" +
+          ".st{color:#111;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+          ".st-head{display:flex;justify-content:space-between;align-items:center;background:#1f4e79;color:#fff;padding:12px 16px}" +
+          ".st-head h1{margin:0;font-size:22px}.st-head small{display:block;font-size:12px;font-weight:400}" +
+          ".st-head img{height:54px;background:#fff;border-radius:6px;padding:4px 10px}" +
+          ".st-shop{text-align:center;padding:8px;border-bottom:2px solid #9db3d1}" +
+          ".st-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;padding:10px 0}" +
+          ".st-meta b{display:inline-block;width:130px}" +
+          ".st h3{margin:12px 0 6px;font-size:13px;color:#1f4e79}" +
+          ".st table{width:100%;border-collapse:collapse}" +
+          ".st th{background:#2f5597;color:#fff;border:1px solid #1f4e79;padding:7px 6px;text-align:center}" +
+          ".st td{border:1px solid #9db3d1;padding:6px 8px;vertical-align:middle}" +
+          ".st .c{text-align:center}.st .n{text-align:right;white-space:nowrap}" +
+          ".st tr{break-inside:avoid}" +
+          ".st .total td{background:#dfe6f3;font-weight:700}.st .due td{color:#b02418;font-weight:700;font-size:14px}" +
+        "</style>"
+    );
+  }
+
   function printSalesReportSection() {
     const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
     const rep = computeDetailedSalesReport(bounds);
-
-    if ($("print-title")) $("print-title").textContent = "TownStore — বিক্রয় ও বাকি রিপোর্ট";
-    if ($("print-meta")) {
-      $("print-meta").textContent = "Period: " + bounds.from + " to " + bounds.to + " | Bills: " + rep.billCount;
-    }
+    if (!$("print-body")) return;
+    const dmy = (iso) => String(iso || "").split("-").reverse().join("/");
+    const info = (label, val) => "<div><b>" + label + "</b><span>" + escapeHtml(val) + "</span></div>";
+    const line = (label, val, cls) => '<tr class="' + (cls || "") + '"><td class="n">' + label + '</td><td class="n" style="width:22%">' + val + "</td></tr>";
+    const empty = (cols, text) => '<tr><td colspan="' + cols + '" class="c">' + text + "</td></tr>";
 
     const pmRows = rep.payments.map((pm) =>
-      "<tr><td>" + escapeHtml(pm.method) + "</td><td>" + pm.count + '</td><td style="text-align:right">' + formatMoney(pm.collected) + "</td></tr>"
-    ).join("") || '<tr><td colspan="3" style="text-align:center">No payment data</td></tr>';
+      "<tr><td>" + escapeHtml(pm.method) + '</td><td class="c">' + pm.count + '</td><td class="n">' + formatMoney(pm.collected) + "</td></tr>"
+    ).join("") || empty(3, "কোনো পেমেন্ট নেই");
 
-    const prRows = rep.products.map((pr) =>
-      "<tr><td>" + escapeHtml(pr.sku) + "</td><td>" + escapeHtml(pr.name) + "</td><td>" + formatQty(pr.qty) + '</td><td style="text-align:right">' + formatMoney(pr.revenue) + '</td><td style="text-align:right">' + formatMoney(pr.profit) + "</td></tr>"
-    ).join("") || '<tr><td colspan="5" style="text-align:center">No product sales</td></tr>';
+    const prRows = rep.products.map((pr, i) =>
+      '<tr><td class="c">' + (i + 1) + "</td><td>" + escapeHtml(pr.sku) + "</td><td>" + escapeHtml(pr.name) + '</td><td class="c">' + formatQty(pr.qty) +
+      '</td><td class="n">' + formatMoney(pr.revenue) + '</td><td class="n">' + formatMoney(pr.profit) + "</td></tr>"
+    ).join("") || empty(6, "কোনো বিক্রি নেই");
 
-    if ($("print-body")) {
-      $("print-body").innerHTML =
-        '<table class="print-table"><tbody>' +
-          '<tr><td><b>Total Sales</b></td><td style="text-align:right"><b>' + formatMoney(rep.totalSales) + '</b></td><td><b>Paid / Due</b></td><td style="text-align:right">' + formatMoney(rep.totalPaid) + " / " + formatMoney(rep.totalDue) + "</td></tr>" +
-          '<tr><td><b>Total Discount</b></td><td style="text-align:right">' + formatMoney(rep.totalDiscount) + '</td><td><b>Delivery Charge</b></td><td style="text-align:right">' + formatMoney(rep.totalDelivery) + "</td></tr>" +
-          '<tr><td><b>Est. Gross Profit</b></td><td style="text-align:right">' + formatMoney(rep.grossProfit) + '</td><td><b>Est. Net Profit</b></td><td style="text-align:right"><b>' + formatMoney(rep.netProfit) + "</b></td></tr>" +
+    $("print-body").innerHTML =
+      printStyle() +
+      '<div class="st">' +
+        '<div class="st-head"><h1>বিক্রয় ও বাকি রিপোর্ট<small>Sales &amp; Due Report</small></h1><img src="images/townstore-logo.png" alt="TownStore"></div>' +
+        '<div class="st-shop">H-11, R-12, Merul Badda, DIT project, Dhaka &nbsp;•&nbsp; 01720003870</div>' +
+        '<div class="st-meta">' +
+          info("হিসাবের সময়", dmy(bounds.from) + " – " + dmy(bounds.to)) + info("মোট বিল", rep.billCount + "টি") +
+          info("রিপোর্টের তারিখ", new Date().toLocaleDateString("en-GB")) +
+        "</div>" +
+        "<h3>পেমেন্ট মাধ্যম অনুযায়ী আদায়</h3>" +
+        '<table><thead><tr><th>মাধ্যম</th><th style="width:16%">বিল সংখ্যা</th><th style="width:22%">আদায়</th></tr></thead><tbody>' + pmRows + "</tbody></table>" +
+        "<h3>পণ্যভিত্তিক বিক্রি</h3>" +
+        '<table><thead><tr><th style="width:7%">ক্রমিক</th><th style="width:12%">SKU</th><th>প্রোডাক্টের নাম</th><th style="width:10%">পরিমাণ</th><th style="width:15%">বিক্রি</th><th style="width:15%">আনুমানিক লাভ</th></tr></thead><tbody>' + prRows + "</tbody></table>" +
+        "<h3>সারসংক্ষেপ</h3>" +
+        "<table><tbody>" +
+          line("মোট ছাড়", formatMoney(rep.totalDiscount)) +
+          line("ডেলিভারি চার্জ", formatMoney(rep.totalDelivery)) +
+          line("মোট বিক্রি", formatMoney(rep.totalSales), "total") +
+          line("পরিশোধ", formatMoney(rep.totalPaid)) +
+          line("আনুমানিক মোট লাভ", formatMoney(rep.grossProfit)) +
+          line("আনুমানিক নিট লাভ", formatMoney(rep.netProfit), "total") +
+          line("এই সময়ের বিক্রিতে বাকি", formatMoney(rep.totalDue), "due") +
         "</tbody></table>" +
-        '<h3 style="margin:14px 0 6px">Payment Method Breakdown</h3>' +
-        '<table class="print-table"><thead><tr><th>Method</th><th>Bills</th><th style="text-align:right">Collected</th></tr></thead><tbody>' + pmRows + "</tbody></table>" +
-        '<h3 style="margin:14px 0 6px">Product-wise Sales</h3>' +
-        '<table class="print-table"><thead><tr><th>SKU</th><th>Product</th><th>Qty</th><th style="text-align:right">Revenue</th><th style="text-align:right">Est. Profit</th></tr></thead><tbody>' + prRows + "</tbody></table>";
-    }
+      "</div>";
 
     if ($("print-sheet")) $("print-sheet").setAttribute("aria-hidden", "false");
-    window.print();
+    const logo = $("print-body").querySelector("img");
+    if (logo && !logo.complete) logo.onload = logo.onerror = () => window.print();
+    else window.print();
   }
 
   function printStockSummarySection() {
