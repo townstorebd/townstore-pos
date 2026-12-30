@@ -2898,8 +2898,9 @@
         "<td><b>" + escapeHtml(ex.category) + "</b>" + (ex.note ? '<div class="muted-sub">' + escapeHtml(ex.note) + "</div>" : "") + "</td>" +
         "<td>" + escapeHtml(ex.paymentMethod) + "</td>" +
         '<td class="neg-val">' + (Number(ex.amount) % 1 ? money2(ex.amount) : formatMoney(ex.amount)) + "</td>" +
+        '<td data-exp-action>' + (expenses.some((e) => e.id === ex.id) ? '<button type="button" class="btn-sm outline exp-del" data-id="' + escapeHtml(ex.id) + '">মুছুন</button>' : "") + "</td>" +
       "</tr>"
-    ).join("") || '<tr><td colspan="4" class="empty-cell">কোনো খরচ এন্ট্রি নেই</td></tr>';
+    ).join("") || '<tr><td colspan="5" class="empty-cell">কোনো খরচ এন্ট্রি নেই</td></tr>';
 
     const bounds = getRangeBounds(activeRange.mode, activeRange.from, activeRange.to);
     const chargeRows = getChargeRows().filter((r) => inRange(r.date, bounds));
@@ -2924,7 +2925,7 @@
         '<div class="acc-field acc-span-2"><label for="exp-note">বিবরণ</label><input id="exp-note" type="text" placeholder="ঐচ্ছিক নোট" /></div>' +
         '<div class="acc-field acc-span-full"><button type="submit" class="btn-sm">খরচ যুক্ত করুন</button><span id="exp-msg" class="inline-msg"></span></div>' +
       "</form>" +
-      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>খাত</th><th>মাধ্যম</th><th>খরচ</th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div>" +
+      '<div class="acc-table-wrap"><table class="acc-table"><thead><tr><th>তারিখ</th><th>খাত</th><th>মাধ্যম</th><th>খরচ</th><th></th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div>" +
       chargeHtml
     );
 
@@ -2956,6 +2957,15 @@
         }
       });
     }
+  
+    document.querySelectorAll(".exp-del").forEach((btn) => btn.addEventListener("click", () => {
+      const i = expenses.findIndex((e) => e.id === btn.getAttribute("data-id"));
+      if (i < 0) return;
+      if (!window.confirm("এই খরচটি মুছবেন? " + expenses[i].category + " — " + formatMoney(expenses[i].amount))) return;
+      expenses.splice(i, 1);
+      saveAccountsState();
+      renderAll();
+    }));
   }
 
   function renderDueMount() {
