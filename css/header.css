@@ -1,5 +1,6 @@
 /* তিন পেজের একই ওপরের বার */
 @import url("https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap");
 
 header#ts-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 52px; margin: 0; padding: 5px 20px; background: #1e5b3c; color: #fff; border: 0; border-radius: 0; box-shadow: none; font-family: "Hind Siliguri", "Segoe UI", sans-serif; }
 #ts-bar .ts-logo { justify-self: start; display: inline-flex; background: #fff; border-radius: 8px; padding: 2px 10px; }
@@ -19,3 +20,11 @@ header#ts-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items:
   #ts-bar .ts-tab { min-width: 0; padding: 0 10px; }
 }
 @media print { header#ts-bar { display: none !important; } }
+
+/* ===== স্পষ্ট বাংলা ফন্ট ও বড় ছোট-লেখা (তিন পেজেই) ===== */
+body, body *:not(code):not(pre):not(svg):not(svg *) { font-family: "Noto Sans Bengali", "Hind Siliguri", "Segoe UI", sans-serif !important; }
+@media screen {
+  .muted-sub, .acc-table small, .acc-table div.muted-sub { font-size: 13px !important; color: #475569 !important; }
+  .acc-field label { font-size: 13.5px !important; color: #334155 !important; }
+  .acc-table th, .acc-table td { font-size: 14px; }
+}
